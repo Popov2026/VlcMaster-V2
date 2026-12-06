@@ -73,6 +73,9 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
   - sans l'option, un message indique comment avoir le son ; décocher la case revient à VLC seul ;
   - image principale seulement (pas le PIP), sans pause en différé sur ces chaînes ; journal du dernier relais :
     `%TEMP%\HomeRunPlayer-ffmpeg.log`. Le décodeur AC-4 de librempeg n'est pas un décodeur Dolby officiel.
+  - **journaux** (bouton *Journaux AC-4…*) : `%TEMP%\HomeRunPlayer-ac4.log` (pistes vues, relais, lancement de ffmpeg,
+    octets relayés, code de sortie, événements de libVLC, téléchargement) et `%TEMP%\HomeRunPlayer-ffmpeg.log` (ffmpeg en
+    mode détaillé) ; si le relais échoue, l'image affiche l'erreur précise de ffmpeg.
   - même option sous Linux (⚙ Paramètres › Lecture, x86_64) et macOS (Apple et Intel) avec leur propre ffmpeg téléchargé ;
     sous Android, ffmpeg est inclus dans l'apk (arm64, armv7, x86_64) et l'option s'active dans les paramètres.
 - **Moteur de lecture au choix** (⚙ Paramètres › Moteur de lecture) : **VLC** (libVLC intégré, par défaut), **MPC-HC** ou **MPC-BE** :

@@ -12,7 +12,13 @@
  *  - option désactivée ou ffmpeg absent : message expliquant comment avoir le son.
  * Image principale seulement (pas le PIP) ; la pause en différé n'est pas utilisée sur ces chaînes.
  * ffmpeg tourne dans un « job » Windows : il s'arrête avec l'appli, même en cas de plantage.
- * Journal du dernier relais : %TEMP%\HomeRunPlayer-ffmpeg.log.
+ * Journaux (⚙ Paramètres › Moteur › Journaux AC-4) :
+ *  - %TEMP%\HomeRunPlayer-ac4.log : ce que fait l'appli (détection et pistes vues, adresse du relais,
+ *    connexions de libVLC, lancement de ffmpeg et sa ligne de commande, octets relayés, fin et code de sortie,
+ *    événements de libVLC pendant le relais, téléchargement) ;
+ *  - %TEMP%\HomeRunPlayer-ffmpeg.log : la sortie de ffmpeg en mode détaillé (-loglevel level+verbose,
+ *    statistiques toutes les 10 s), chaque lancement précédé d'un en-tête.
+ * Si la lecture par le relais échoue, l'image affiche la dernière erreur utile de ffmpeg.
  */
 
 #define AC4_ZIP_URL  L"https://github.com/Popov2026/VlcMaster-V2/releases/download/ffmpeg-ac4-1/ffmpeg-ac4-win64.zip"
@@ -27,6 +33,79 @@ static LONG     g_acGen;
 static char     g_acSrc[1024];
 static HANDLE   g_acJob, g_acProc;           /* processus ffmpeg en cours (g_acCs) */
 static CRITICAL_SECTION g_acCs;
+static CRITICAL_SECTION g_acLogCs;
+static wchar_t  g_acLog[MAX_PATH], g_acFfLog[MAX_PATH];   /* journaux de l'appli et de ffmpeg */
+static wchar_t  g_acLastErr[400];          /* dernière erreur utile de ffmpeg (fin de relais) */
+static DWORD    g_acLastExit = (DWORD)-1;  /* code de sortie du dernier ffmpeg */
+
+/* Ajoute une ligne horodatée au journal de l'appli (UTF-8). */
+static void Ac4Log(const char *fmt, ...)
+{
+    if (!g_acLog[0]) return;
+    char line[2600]; SYSTEMTIME st; GetLocalTime(&st);
+    int n = snprintf(line, sizeof line, "%04u-%02u-%02u %02u:%02u:%02u.%03u  ", st.wYear, st.wMonth, st.wDay,
+                     st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);
+    va_list ap; va_start(ap, fmt);
+    int k = vsnprintf(line + n, sizeof line - (size_t)n - 3, fmt, ap);
+    va_end(ap);
+    if (k < 0) k = 0;
+    n += k; if (n > (int)sizeof line - 3) n = (int)sizeof line - 3;
+    line[n++] = '\r'; line[n++] = '\n';
+    EnterCriticalSection(&g_acLogCs);
+    HANDLE f = CreateFileW(g_acLog, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_ALWAYS, 0, NULL);
+    if (f != INVALID_HANDLE_VALUE) { DWORD w; WriteFile(f, line, (DWORD)n, &w, NULL); CloseHandle(f); }
+    LeaveCriticalSection(&g_acLogCs);
+}
+
+/* Chaîne large → UTF-8 (pour le journal). */
+static const char *Ac4U8(const wchar_t *w, char *b, int cap)
+{
+    if (!WideCharToMultiByte(CP_UTF8, 0, w, -1, b, cap, NULL, NULL)) b[0] = 0;
+    return b;
+}
+
+/* Dernière ligne utile du journal de ffmpeg : non vide, sans les avertissements sans importance, sans le
+   préfixe « [xxx @ 0x…] » ni le niveau « [error] ». */
+static void Ac4LastFfError(wchar_t *o, int cap)
+{
+    o[0] = 0;
+    HANDLE f = CreateFileW(g_acFfLog, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (f == INVALID_HANDLE_VALUE) return;
+    LARGE_INTEGER sz; GetFileSizeEx(f, &sz);
+    DWORD want = sz.QuadPart > 65536 ? 65536 : (DWORD)sz.QuadPart, rd = 0;
+    LARGE_INTEGER pos; pos.QuadPart = sz.QuadPart - want; SetFilePointerEx(f, pos, NULL, FILE_BEGIN);
+    char *b = (char *)malloc(want + 1);
+    if (b && ReadFile(f, b, want, &rd, NULL)) {
+        b[rd] = 0;
+        for (DWORD i = 0; i < rd; i++) if (b[i] == '\r') b[i] = '\n';
+        char *best = NULL, *firstErr = NULL;     /* dernier lancement : première erreur (la plus précise), sinon la dernière ligne */
+        for (char *l = strtok(b, "\n"); l; l = strtok(NULL, "\n")) {
+            while (*l == ' ') l++;
+            if (!strncmp(l, "===", 3)) { best = firstErr = NULL; continue; }
+            if (!*l || strstr(l, "non-existing PPS") || strstr(l, "Last message repeated")
+                || !strncmp(l, "frame=", 6) || !strncmp(l, "size=", 5) || strstr(l, "[info]") || strstr(l, "[verbose]")) continue;
+            if (!firstErr && (strstr(l, "[error]") || strstr(l, "[fatal]"))) firstErr = l;
+            best = l;
+        }
+        if (firstErr) best = firstErr;
+        if (best) {
+            for (int pass = 0; pass < 3 && *best == '['; pass++) {      /* [mpegts @ 0x…] [error] */
+                char *e = strchr(best, ']'); if (!e) break;
+                best = e + 1; while (*best == ' ') best++;
+            }
+            Utf8ToW(best, o, cap);
+        }
+    }
+    free(b); CloseHandle(f);
+}
+
+/* Texte à afficher quand la lecture par le relais échoue ; 0 si rien de connu. */
+static int Ac4FailText(wchar_t *o, int cap)
+{
+    if (!g_acLastErr[0]) return 0;
+    swprintf(o, (size_t)cap, L"%ls", g_acLastErr);
+    return 1;
+}
 
 static int Ac4Installed(void)
 {
@@ -57,6 +136,7 @@ static void Ac4Kill(void)
 static void Ac4Stop(void)
 {
     if (!g_acOn) return;
+    Ac4Log("relais arrêté (zapping vers une chaîne normale, arrêt ou fichier)");
     g_acOn = 0;
     InterlockedIncrement(&g_acGen);
     Ac4Kill();
@@ -69,14 +149,19 @@ static HANDLE Ac4Spawn(const char *src)
     HANDLE rd = NULL, wr = NULL;
     if (!CreatePipe(&rd, &wr, &sa, 1 << 20)) return NULL;
     SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
-    wchar_t log[MAX_PATH]; GetTempPathW(MAX_PATH, log); wcscat(log, L"HomeRunPlayer-ffmpeg.log");
-    HANDLE lg = CreateFileW(log, GENERIC_WRITE, FILE_SHARE_READ, &sa, CREATE_ALWAYS, 0, NULL);
+    HANDLE lg = CreateFileW(g_acFfLog, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_ALWAYS, 0, NULL);
     HANDLE nul = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, NULL);
     wchar_t wsrc[1024]; Utf8ToW(src, wsrc, 1024);
     wchar_t cmd[2048];
-    swprintf(cmd, 2048, L"\"%ls\\ffmpeg.exe\" -hide_banner -nostdin -loglevel warning -fflags +genpts+discardcorrupt "
+    swprintf(cmd, 2048, L"\"%ls\\ffmpeg.exe\" -hide_banner -nostdin -loglevel level+verbose -stats -stats_period 10 -fflags +genpts+discardcorrupt "
              L"-probesize 5000000 -analyzeduration 3000000 -i \"%ls\" -map 0:v:0? -map 0:a? "
              L"-c:v copy -c:a ac3 -b:a 384k -f mpegts pipe:1", g_acDir, wsrc);
+    if (lg != INVALID_HANDLE_VALUE) {                  /* en-tête de ce lancement dans le journal de ffmpeg */
+        char h[2600], c8[2400]; SYSTEMTIME st; GetLocalTime(&st);
+        int n = snprintf(h, sizeof h, "\r\n=== %04u-%02u-%02u %02u:%02u:%02u  HomeRun Player " "%ls" " — %s\r\n",
+                         st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, APP_VER, Ac4U8(cmd, c8, sizeof c8));
+        DWORD w; if (n > 0) WriteFile(lg, h, (DWORD)(n < (int)sizeof h ? n : (int)sizeof h - 1), &w, NULL);
+    }
     STARTUPINFOW si; memset(&si, 0, sizeof si); si.cb = sizeof si;
     si.dwFlags = STARTF_USESTDHANDLES;
     si.hStdInput = nul; si.hStdOutput = wr; si.hStdError = lg != INVALID_HANDLE_VALUE ? lg : nul;
@@ -85,7 +170,15 @@ static HANDLE Ac4Spawn(const char *src)
     CloseHandle(wr);
     if (lg != INVALID_HANDLE_VALUE) CloseHandle(lg);
     if (nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
-    if (!ok) { CloseHandle(rd); return NULL; }
+    if (!ok) {
+        DWORD e = GetLastError(); char c8[2400];
+        Ac4Log("ÉCHEC du lancement de ffmpeg (CreateProcess, erreur %lu) : %s", e, Ac4U8(cmd, c8, sizeof c8));
+        swprintf(g_acLastErr, 400, TR(L"Son AC-4 : ffmpeg n'a pas pu démarrer (%ls)"), L"CreateProcess");
+        { wchar_t t[64]; swprintf(t, 64, L"CreateProcess %lu", e);
+          swprintf(g_acLastErr, 400, TR(L"Son AC-4 : ffmpeg n'a pas pu démarrer (%ls)"), t); }
+        CloseHandle(rd); return NULL;
+    }
+    { char c8[2400]; Ac4Log("ffmpeg lancé, pid %lu : %s", pi.dwProcessId, Ac4U8(cmd, c8, sizeof c8)); }
     if (g_acJob) AssignProcessToJobObject(g_acJob, pi.hProcess);
     ResumeThread(pi.hThread); CloseHandle(pi.hThread);
     EnterCriticalSection(&g_acCs);
@@ -106,30 +199,62 @@ static DWORD WINAPI Ac4Client(LPVOID pv)
     }
     req[n] = 0;
     long gen = -1;
+    { char l1[200]; int i = 0; while (req[i] && req[i] != '\r' && req[i] != '\n' && i < 199) { l1[i] = req[i]; i++; } l1[i] = 0;
+      Ac4Log("connexion de libVLC : « %s » (génération attendue %ld)", l1, g_acGen); }
     if (sscanf(req, "GET /ac4/%ld", &gen) != 1 || gen != g_acGen) {
+        Ac4Log("  → 404 (ancienne génération ou requête inconnue)");
         static const char nf[] = "HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\n\r\n";
         send(s, nf, (int)sizeof nf - 1, 0); closesocket(s); return 0;
     }
     char src[1024];
     EnterCriticalSection(&g_acCs); memcpy(src, g_acSrc, sizeof src); LeaveCriticalSection(&g_acCs);
+    Ac4Log("  source : %s", src);
     HANDLE out = Ac4Spawn(src);
     if (!out) {
+        Ac4Log("  → 503 (ffmpeg non lancé)");
         static const char er[] = "HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n";
         send(s, er, (int)sizeof er - 1, 0); closesocket(s); return 0;
     }
     static const char ok[] = "HTTP/1.0 200 OK\r\nContent-Type: video/mp2t\r\nCache-Control: no-cache\r\n\r\n";
+    ULONGLONG t0 = GetTickCount64(), total = 0, lastLog = t0;
+    const char *why = "réponse 200 non envoyée à libVLC";
+    HANDLE proc = NULL;
+    EnterCriticalSection(&g_acCs);
+    if (g_acProc) DuplicateHandle(GetCurrentProcess(), g_acProc, GetCurrentProcess(), &proc, 0, FALSE, DUPLICATE_SAME_ACCESS);
+    LeaveCriticalSection(&g_acCs);
     if (send(s, ok, (int)sizeof ok - 1, 0) > 0) {
         char *buf = (char *)malloc(188 * 1024);
         DWORD rd;
-        while (buf && gen == g_acGen && ReadFile(out, buf, 188 * 1024, &rd, NULL) && rd) {
+        why = "fin de la sortie de ffmpeg (ffmpeg arrêté)";
+        for (;;) {
+            if (!buf) { why = "mémoire insuffisante"; break; }
+            if (gen != g_acGen) { why = "zapping (nouvelle génération)"; break; }
+            if (!ReadFile(out, buf, 188 * 1024, &rd, NULL) || !rd) break;
+            if (!total) Ac4Log("  premiers octets de ffmpeg après %llu ms", GetTickCount64() - t0);
+            total += rd;
             DWORD k = 0;
             while (k < rd) { int sn = send(s, buf + k, (int)(rd - k), 0); if (sn <= 0) break; k += (DWORD)sn; }
-            if (k < rd) break;
+            if (k < rd) { why = "libVLC a fermé la connexion"; break; }
+            if (GetTickCount64() - lastLog >= 30000) { lastLog = GetTickCount64(); Ac4Log("  … %llu Ko relayés en %llu s", total / 1024, (lastLog - t0) / 1000); }
         }
         free(buf);
     }
     CloseHandle(out);
-    if (gen == g_acGen) Ac4Kill();
+    int mine = gen == g_acGen;
+    if (!mine && !strncmp(why, "fin de la sortie", 16)) why = "zapping (ffmpeg arrêté par l'appli)";
+    if (mine) Ac4Kill();
+    DWORD code = (DWORD)-1;
+    if (proc) { WaitForSingleObject(proc, 2000); GetExitCodeProcess(proc, &code); CloseHandle(proc); }
+    Ac4Log("  relais terminé : %s ; %llu Ko en %llu s ; code de sortie de ffmpeg %ld", why, total / 1024,
+           (GetTickCount64() - t0) / 1000, (long)code);
+    if (mine && !strncmp(why, "fin de la sortie", 16)) {          /* ffmpeg s'est arrêté tout seul : cause pour l'écran */
+        wchar_t e[300]; Ac4LastFfError(e, 300);
+        g_acLastExit = code;
+        if (!e[0]) swprintf(e, 300, L"code %ld", (long)code);
+        else if (code != (DWORD)-1 && code != 0) { size_t l = wcslen(e); swprintf(e + l, 300 - l, L" (code %ld)", (long)code); }
+        swprintf(g_acLastErr, 400, TR(L"Son AC-4 : ffmpeg s'est arrêté — %ls"), e);
+        char e8[900]; Ac4Log("  erreur affichée : %s", Ac4U8(g_acLastErr, e8, sizeof e8));
+    }
     closesocket(s);
     return 0;
 }
@@ -174,6 +299,8 @@ static int Ac4PlayUrl(const Channel *c, char *out, size_t cap)
     long gen = InterlockedIncrement(&g_acGen);
     Ac4Kill();
     g_acOn = 1;
+    g_acLastErr[0] = 0;
+    { char n8[300]; Ac4Log("relais pour « %s » (%s) : génération %ld, http://127.0.0.1:%d/ac4/%ld", Ac4U8(c->name, n8, sizeof n8), c->url, gen, g_acPort, gen); }
     snprintf(out, cap, "http://127.0.0.1:%d/ac4/%ld", g_acPort, gen);
     return 1;
 }
@@ -200,10 +327,18 @@ static void Ac4Check(void)
     libvlc_media_track_t **tr = NULL;
     unsigned n = p_libvlc_media_tracks_get(m, &tr);
     int video = 0, audioOk = 0;
+    char seen[600] = ""; size_t sl = 0;
     for (unsigned i = 0; i < n; i++) {
         if (tr[i]->i_type == 1) video++;
         else if (tr[i]->i_type == 0 && Ac4AudioCodecOk(tr[i]->i_codec)) audioOk++;
+        char fc[5]; memcpy(fc, &tr[i]->i_codec, 4); fc[4] = 0;
+        for (int k = 0; k < 4; k++) if ((unsigned char)fc[k] < 32 || (unsigned char)fc[k] > 126) fc[k] = '?';
+        if (sl < sizeof seen - 40) sl += (size_t)snprintf(seen + sl, sizeof seen - sl, "%s%s:%s%s%s", i ? ", " : "",
+                                   tr[i]->i_type == 0 ? "audio" : tr[i]->i_type == 1 ? "vidéo" : tr[i]->i_type == 2 ? "texte" : "?", fc,
+                                   tr[i]->psz_language ? "/" : "", tr[i]->psz_language ? tr[i]->psz_language : "");
     }
+    { char n8[300]; Ac4Log("pistes de « %s » : %s → %s", Ac4U8(g_ch[g_cur].name, n8, sizeof n8), n ? seen : "(aucune)",
+                          !video ? "pas d'image, rien à faire" : audioOk ? "son lisible par VLC" : "AUCUN son lisible : chaîne notée AC-4"); }
     if (tr) p_libvlc_media_tracks_release(tr, n);
     p_libvlc_media_release(m);
     if (!video || audioOk) return;
@@ -285,7 +420,9 @@ static DWORD WINAPI Ac4DlThread(LPVOID pv)
     Ac4DlResult *r = (Ac4DlResult *)calloc(1, sizeof *r);
     if (!r) return 0;
     size_t len = 0;
+    Ac4Log("téléchargement de ffmpeg AC-4 : %ls", AC4_ZIP_URL);
     char *buf = ReadHttpEx(AC4_ZIP_URL, &len, r->err, (size_t)128 << 20);
+    { char e8[600]; Ac4Log("  reçu %zu octets%s%s", len, buf ? "" : ", erreur : ", buf ? "" : Ac4U8(r->err, e8, sizeof e8)); }
     if (buf) {
         char hex[65] = "";
         if (!AC4_ZIP_SHA[0] || !Sha256Hex(buf, len, hex) || _stricmp(hex, AC4_ZIP_SHA))
@@ -309,6 +446,7 @@ static DWORD WINAPI Ac4DlThread(LPVOID pv)
         }
         free(buf);
     }
+    { char e8[600]; Ac4Log("  installation : %s", r->err[0] ? Ac4U8(r->err, e8, sizeof e8) : "réussie"); }
     PostMessageW(g_main, WM_APP_AC4DL, 0, (LPARAM)r);
     return 0;
 }
@@ -344,9 +482,25 @@ static void OnAc4Dl(Ac4DlResult *r)
 static void Ac4Init(void)
 {
     InitializeCriticalSection(&g_acCs);
+    InitializeCriticalSection(&g_acLogCs);
+    { wchar_t t[MAX_PATH]; GetTempPathW(MAX_PATH, t);
+      swprintf(g_acLog, MAX_PATH, L"%lsHomeRunPlayer-ac4.log", t);
+      swprintf(g_acFfLog, MAX_PATH, L"%lsHomeRunPlayer-ffmpeg.log", t);
+      /* journaux bornés : au-delà de 4 Mo, on repart de zéro (l'ancien est gardé en .old) */
+      for (int i = 0; i < 2; i++) {
+          const wchar_t *p = i ? g_acFfLog : g_acLog;
+          WIN32_FILE_ATTRIBUTE_DATA fa;
+          if (GetFileAttributesExW(p, GetFileExInfoStandard, &fa) && (fa.nFileSizeHigh || fa.nFileSizeLow > (4u << 20))) {
+              wchar_t o[MAX_PATH + 8]; swprintf(o, MAX_PATH + 8, L"%ls.old", p); MoveFileExW(p, o, MOVEFILE_REPLACE_EXISTING);
+          }
+      } }
     wcscpy(g_acDir, g_ini);
     wchar_t *s = wcsrchr(g_acDir, L'\\');
     if (s) wcscpy(s + 1, L"ffmpeg-ac4"); else wcscpy(g_acDir, L"ffmpeg-ac4");
+    { char d8[600]; wchar_t fe[MAX_PATH]; swprintf(fe, MAX_PATH, L"%ls\\ffmpeg.exe", g_acDir);
+      WIN32_FILE_ATTRIBUTE_DATA fa; int has = GetFileAttributesExW(fe, GetFileExInfoStandard, &fa);
+      Ac4Log("=== HomeRun Player %ls — option son AC-4 %s ; ffmpeg %s (%s, %lu octets)", APP_VER, C.ac4 ? "ACTIVÉE" : "désactivée",
+             has ? "présent" : "ABSENT", Ac4U8(fe, d8, sizeof d8), has ? fa.nFileSizeLow : 0ul); }
     g_acJob = CreateJobObjectW(NULL, NULL);
     if (g_acJob) {
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION li; memset(&li, 0, sizeof li);

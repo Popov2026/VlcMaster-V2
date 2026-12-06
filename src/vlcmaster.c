@@ -107,7 +107,7 @@ enum {
     IDS_RECDIR, IDS_RECBROWSE, IDS_RECMARGIN, IDS_RECMARGINSPIN,
     IDS_ENGINE, IDS_MPCPATH, IDS_MPCBROWSE, IDS_TAB, IDS_LANG, IDS_PIPPOS, IDS_PIPSIZE, IDS_PIPSIZESPIN, IDS_SCAN, IDS_TUNERPAGE, IDS_UPDCHK, IDS_UPDNOW, IDS_TIMESHIFT, IDS_VLCDL, IDS_DETECT,
     IDS_PLSEL, IDS_PLNAME, IDS_EPG, IDS_EPGBROWSE,
-    IDS_AC4, IDS_AC4DL, IDS_TIMEFMT,
+    IDS_AC4, IDS_AC4DL, IDS_TIMEFMT, IDS_AC4LOG,
 
     IDM_PLAY = 300, IDM_RENAME, IDM_HIDE, IDM_SHOWWEB,
     IDM_ASPECT0 = 400, IDM_DEINT0 = 450,
@@ -263,7 +263,7 @@ static struct {
     HWND tunerInfo, scanBtn, tunerPage, scanInfo;
     HWND updChk, updNow, updInfo;
     HWND timeshift, tsInfo;
-    HWND ac4Chk, ac4Dl, ac4Info;                                  /* son ATSC 3.0 (ac4.h) */
+    HWND ac4Chk, ac4Dl, ac4Info, ac4Logs;                                  /* son ATSC 3.0 (ac4.h) */
     HWND lv, up, down, rename, orig, showall, hint, close;
 } U;
 static HFONT g_sfont, g_sfontBold;
@@ -2018,6 +2018,12 @@ static int DeadIptv(void)
    coupure, langue mémorisée. */
 static void OnVlcEvent(int type, int val)
 {
+    if (g_acOn && type != EV_Buffering) {      /* relais AC-4 : tout ce que fait libVLC va au journal */
+        const char *nm = type == EV_Opening ? "Opening" : type == EV_Playing ? "Playing" : type == EV_Paused ? "Paused" :
+                         type == EV_Stopped ? "Stopped" : type == EV_EndReached ? "EndReached" : type == EV_Error ? "Error" :
+                         type == EV_Vout ? "Vout" : "?";
+        Ac4Log("libVLC : %s (essai %d)", nm, g_retries);
+    }
     switch (type) {
     case EV_Opening:   g_playing = 0; g_paused = 0; g_mediaUp = 1; SetState(TR(L"Ouverture…")); break;
     case EV_Buffering:
@@ -2064,7 +2070,11 @@ static void OnVlcEvent(int type, int val)
             SetHostMsg(TR(L"Fin de l'enregistrement.\nEspace pour le revoir, ou choisissez une chaîne."));
         } else if (!g_userStopped && !g_fileMode && g_cur >= 0 && g_retries < (DeadIptv() ? 0 : 5)) {
             wchar_t t[96]; swprintf(t, 96, TR(L"%ls — nouvelle tentative…"), type == EV_Error ? TR(L"Erreur de lecture") : TR(L"Flux interrompu"));
-            SetState(t); SetHostMsg(t);
+            wchar_t why[400];
+            if (g_acOn && Ac4FailText(why, 400)) {        /* relais AC-4 : la cause donnée par ffmpeg */
+                wchar_t m[520]; swprintf(m, 520, L"%ls\n%ls", why, t);
+                SetState(why); SetHostMsg(m);
+            } else { SetState(t); SetHostMsg(t); }
             SetTimer(g_main, TMR_RETRY, 1500u * (unsigned)(g_retries + 1), NULL);
         } else {
             SetState(type == EV_Error ? TR(L"Erreur de lecture") : TR(L"Fin du flux"));
@@ -2073,7 +2083,9 @@ static void OnVlcEvent(int type, int val)
                 EnterCriticalSection(&g_cs); g_req.has = 1; g_req.stop = 1; LeaveCriticalSection(&g_cs);
                 SetEvent(g_wake);
             }
-            if (DeadIptv())
+            wchar_t why[400];
+            if (g_acOn && Ac4FailText(why, 400)) { SetState(why); SetHostMsg(why); }
+            else if (DeadIptv())
                 SetHostMsg(TR(L"Cette chaîne ne répond pas : son flux est peut-être arrêté ou réservé à un autre pays.\nChoisissez une autre chaîne."));
             else SetHostMsg(TR(L"Impossible de lire cette chaîne.\nVérifiez le tuner / la playlist, ou augmentez le cache dans ⚙ Paramètres."));
         }
@@ -2933,7 +2945,8 @@ static int LayoutSettings(int W, int H, BOOL apply)
     P(U.vlcDl, x, y, SS(250), rh); y += rh + SS(16);
     P(U.ac4Chk, x, y, lw, rh); y += rh + SS(4);                      /* son ATSC 3.0 (AC-4) */
     P(U.ac4Info, x, y, lw, lh * 3 + SS(2)); y += lh * 3 + SS(8);
-    P(U.ac4Dl, x, y, SS(300), rh); y += rh;
+    P(U.ac4Dl, x, y, SS(300), rh);
+    P(U.ac4Logs, x + SS(310), y, SS(200), rh); y += rh;
 
     int closeY = H - m - rh;
     PAGE(4);                                          /* Chaînes : toute la largeur */
@@ -3195,6 +3208,7 @@ static void CreateSettingsControls(HWND h)
     U.ac4Chk  = Mk(h, WC_BUTTONW, TR(L"Son des chaînes ATSC 3.0 (AC-4, États-Unis) : conversion par ffmpeg"), BS_AUTOCHECKBOX | WS_TABSTOP, 0, IDS_AC4);
     U.ac4Info = Mk(h, WC_STATICW, L"", SS_LEFT | SS_NOPREFIX, 0, -1);
     U.ac4Dl   = Mk(h, WC_BUTTONW, TR(L"Télécharger ffmpeg AC-4 et activer"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_AC4DL);
+    U.ac4Logs = Mk(h, WC_BUTTONW, TR(L"Journaux AC-4…"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_AC4LOG);
     U.vlcInfo = Mk(h, WC_STATICW, L"", SS_LEFT | SS_NOPREFIX, 0, -1);
     U.lblEng  = Mk(h, WC_STATICW, TR(L"Moteur"), SS_LEFT, 0, -1);
     U.engine  = Mk(h, WC_COMBOBOXW, NULL, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 0, IDS_ENGINE);
@@ -3380,6 +3394,13 @@ static void SettingsCommand(HWND h, int id, int code)
         Ac4SettingsInfo();
         break;
     case IDS_AC4DL: Ac4Download(); break;
+    case IDS_AC4LOG: {                          /* ouvre les journaux du relais AC-4 (bloc-notes ou éditeur par défaut) */
+        int any = 0;
+        const wchar_t *f[2] = { g_acLog, g_acFfLog };
+        for (int i = 0; i < 2; i++)
+            if (GetFileAttributesW(f[i]) != INVALID_FILE_ATTRIBUTES) { ShellExecuteW(h, NULL, L"notepad.exe", f[i], NULL, SW_SHOWNORMAL); any = 1; }
+        if (!any) MessageBoxW(h, TR(L"Aucun journal AC-4 pour l'instant."), APP_NAME, MB_ICONINFORMATION);
+        break; }
     case IDS_TIMESHIFT:
         C.timeshift = Button_GetCheck(U.timeshift) == BST_CHECKED;
         /* Chaîne en cours : on la rouvre tout de suite par le bon chemin (direct ou différé). */

@@ -548,3 +548,9 @@
 { { L"24 heures (20:30)", L"24-hour (20:30)", L"24 horas (20:30)", L"24 Stunden (20:30)", L"24 ore (20:30)", L"24 horas (20:30)" } },
 { { L"12 heures (8:30 PM)", L"12-hour (8:30 PM)", L"12 horas (8:30 PM)", L"12 Stunden (8:30 PM)", L"12 ore (8:30 PM)", L"12 horas (8:30 PM)" } },
 { { L"réponse inattendue du service guide (%u octets) : %ls%ls", L"unexpected reply from the guide service (%u bytes): %ls%ls", L"respuesta inesperada del servicio de guía (%u bytes): %ls%ls", L"unerwartete Antwort des Programmdienstes (%u Bytes): %ls%ls", L"risposta inattesa del servizio guida (%u byte): %ls%ls", L"resposta inesperada do serviço de guia (%u bytes): %ls%ls" } },
+
+/* ---- Journaux et erreurs du relais AC-4 ---- */
+{ { L"Journaux AC-4…", L"AC-4 logs…", L"Registros AC-4…", L"AC-4-Protokolle…", L"Log AC-4…", L"Registos AC-4…" } },
+{ { L"Aucun journal AC-4 pour l'instant.", L"No AC-4 log yet.", L"Todavía no hay registro AC-4.", L"Noch kein AC-4-Protokoll.", L"Nessun log AC-4 per ora.", L"Ainda não há registo AC-4." } },
+{ { L"Son AC-4 : ffmpeg s'est arrêté — %ls", L"AC-4 sound: ffmpeg stopped — %ls", L"Sonido AC-4: ffmpeg se detuvo — %ls", L"AC-4-Ton: ffmpeg wurde beendet — %ls", L"Audio AC-4: ffmpeg si è fermato — %ls", L"Som AC-4: o ffmpeg parou — %ls" } },
+{ { L"Son AC-4 : ffmpeg n'a pas pu démarrer (%ls)", L"AC-4 sound: ffmpeg could not start (%ls)", L"Sonido AC-4: ffmpeg no pudo iniciarse (%ls)", L"AC-4-Ton: ffmpeg konnte nicht starten (%ls)", L"Audio AC-4: ffmpeg non è riuscito ad avviarsi (%ls)", L"Som AC-4: o ffmpeg não conseguiu arrancar (%ls)" } },
