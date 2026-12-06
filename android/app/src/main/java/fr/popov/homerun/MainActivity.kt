@@ -319,7 +319,7 @@ class MainActivity : AppCompatActivity() {
         h.removeCallbacks(ac4Run)
         prefs.lastChannel = ch.url
         // Son AC-4 (ATSC 3.0) : chaîne déjà repérée → relue par ffmpeg (Ac4.kt)
-        val relay = Ac4.playUrl(this, ch.url)
+        val relay = Ac4.playUrl(this, ch.url, ch.name)
         ac4Relay = relay != null
         // Pause en différé : lecture par le serveur local (pas avec le relais AC-4) ; nouvelle connexion = direct
         tsBase = 0; tsPauseAt = 0
@@ -344,6 +344,20 @@ class MainActivity : AppCompatActivity() {
             android.util.Log.i("HomeRun", "event 0x" + Integer.toHexString(ev.type) + " vout=" + ev.voutCount +
                 " audio=" + mp?.audioTracks?.joinToString { "${it.id}:${it.name}" } +
                 " spu=" + mp?.spuTracks?.joinToString { "${it.id}:${it.name}" } + " cur=" + mp?.audioTrack + "/" + mp?.spuTrack)
+        }
+        if (ac4Relay && ev.type != MediaPlayer.Event.TimeChanged && ev.type != MediaPlayer.Event.PositionChanged &&
+            ev.type != MediaPlayer.Event.Buffering) {
+            // relais AC-4 : tout ce que fait libVLC va au journal
+            val nm = when (ev.type) {
+                MediaPlayer.Event.MediaChanged -> "MediaChanged"
+                MediaPlayer.Event.Opening -> "Opening"; MediaPlayer.Event.Playing -> "Playing"
+                MediaPlayer.Event.Paused -> "Paused"; MediaPlayer.Event.Stopped -> "Stopped"
+                MediaPlayer.Event.EndReached -> "EndReached"; MediaPlayer.Event.EncounteredError -> "EncounteredError"
+                MediaPlayer.Event.Vout -> "Vout(${ev.voutCount})"; MediaPlayer.Event.ESAdded -> "ESAdded"
+                MediaPlayer.Event.ESDeleted -> "ESDeleted"; MediaPlayer.Event.ESSelected -> "ESSelected"
+                else -> "0x" + Integer.toHexString(ev.type)
+            }
+            Ac4.log("libVLC : $nm (essai $retries)")
         }
         when (ev.type) {
             MediaPlayer.Event.Opening -> mediaUp = true
@@ -379,7 +393,7 @@ class MainActivity : AppCompatActivity() {
         val ch = curCh ?: return
         if (!playing || ac4Relay || !p.isPlaying) return
         val m = p.media ?: return
-        val ac4 = try { Ac4.looksLikeAc4(m) } finally { m.release() }
+        val ac4 = try { Ac4.looksLikeAc4(m, ch.name) } finally { m.release() }
         if (!ac4) return
         Ac4.remember(this, ch.url)
         if (Ac4.enabled(this) && Ac4.binary(this) != null) {
@@ -397,6 +411,9 @@ class MainActivity : AppCompatActivity() {
     /** Chaîne IPTV (pas un tuner HDHomeRun) qui n'a encore donné aucune image : flux sans doute mort ou géo-bloqué. */
     private fun deadIptv() = !everPlayed && curCh?.let { !Iptv.isTuner(it.url) } == true
 
+    /** Relais AC-4 en échec : la cause donnée par ffmpeg (gardée pendant les nouvelles tentatives). */
+    private fun ac4Why(): String? = if (ac4Relay) Ac4.failText() else null
+
     /** Le flux a coupé : nouvelle tentative (délai croissant). */
     private fun scheduleRetry() {
         h.removeCallbacks(retryRun)
@@ -405,11 +422,13 @@ class MainActivity : AppCompatActivity() {
             // lecteur arrêté : plus d'image figée sous le message
             failStop = true
             mp?.stop()
-            showStatus(if (dead) getString(R.string.iptv_dead) else getString(R.string.cannot_play, curCh?.name ?: ""))
+            val msg = if (dead) getString(R.string.iptv_dead) else getString(R.string.cannot_play, curCh?.name ?: "")
+            showStatus(ac4Why()?.let { "$it\n$msg" } ?: msg)
             return
         }
         retries++
-        showStatus(getString(R.string.retrying, retries))
+        val msg = getString(R.string.retrying, retries)
+        showStatus(ac4Why()?.let { "$it\n$msg" } ?: msg)
         h.postDelayed(retryRun, 1500L * minOf(retries, 6))
     }
 

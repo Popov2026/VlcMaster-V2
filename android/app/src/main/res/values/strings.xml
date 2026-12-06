@@ -196,6 +196,12 @@
     <string name="set_audio_delay">Audio delay</string>
     <string name="set_hud">HUD overlay (duration)</string>
     <string name="set_pip_size">PiP size (% of the picture width)</string>
+    <string name="ac4_ff_stopped">AC-4 sound: ffmpeg stopped — %s</string>
+    <string name="ac4_ff_nostart">AC-4 sound: ffmpeg could not start (%s)</string>
+    <string name="set_ac4_logs">AC-4 logs…</string>
+    <string name="set_ac4_logs_help">What the app and ffmpeg do while converting the sound: view or send</string>
+    <string name="ac4_no_log">No AC-4 log yet.</string>
+    <string name="ac4_share">Share</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d recording in progress</item>
         <item quantity="other">%d recordings in progress</item>

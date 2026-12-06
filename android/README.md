@@ -27,6 +27,16 @@ pour tuners HDHomeRun. Téléphones, tablettes et Android TV (télécommande / D
   (librempeg, décodeur AC-4), qui garde l'image et convertit le son en AC-3, servi à libVLC par un petit
   serveur HTTP local (127.0.0.1).  Image principale seulement.  Licence (AGPL v3) et source : ⚙ › « ffmpeg :
   licence et source ».  Code : `Ac4.kt` (↔ `src/ac4.h` sous Windows).
+  - **Journaux** (⚙ › « Journaux AC-4… » : affichage, puis *Partager* pour les envoyer par e-mail ou
+    messagerie, même depuis une TV) — dans le dossier privé de l'appli (`/data/data/fr.popov.homerun/files/`),
+    bornés à 4 Mo (l'ancien gardé en `.old`) :
+    `HomeRunPlayer-ac4.log` (version, ABI et ffmpeg présent, pistes vues par la détection, relais, connexions de
+    libVLC, ligne de commande et pid de ffmpeg, octets relayés, fin et code de sortie, événements de libVLC) et
+    `HomeRunPlayer-ffmpeg.log` (ffmpeg en `-loglevel level+verbose`, statistiques toutes les 10 s, chaque
+    lancement précédé d'un en-tête `===`).  Sans l'appli : `adb shell run-as fr.popov.homerun cat
+    files/HomeRunPlayer-ac4.log` (version de débogage) ou `adb logcat -s HomeRun-AC4`.
+  - **Erreur à l'écran** : si ffmpeg s'arrête, l'image affiche « Son AC-4 : ffmpeg s'est arrêté — <première
+    erreur de ffmpeg> (code N) » (ou « ffmpeg n'a pas pu démarrer (…) »), gardé pendant les nouvelles tentatives.
 - **Mises à jour** : bandeau si la dernière release GitHub est plus récente et contient un APK.
 - **6 langues** (fr, en, es, de, it, pt) ; choix dans ⚙ › Langue (ou réglages Android de l'appli).
   Les textes sont générés par `tools/gen_strings.py` (repris de `src/lang_table.h`).

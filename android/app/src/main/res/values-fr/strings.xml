@@ -196,6 +196,12 @@
     <string name="set_audio_delay">Synchro audio</string>
     <string name="set_hud">Incrustation HUD (durée)</string>
     <string name="set_pip_size">Taille du PIP (% de la largeur de l\'image)</string>
+    <string name="ac4_ff_stopped">Son AC-4 : ffmpeg s\'est arrêté — %s</string>
+    <string name="ac4_ff_nostart">Son AC-4 : ffmpeg n\'a pas pu démarrer (%s)</string>
+    <string name="set_ac4_logs">Journaux AC-4…</string>
+    <string name="set_ac4_logs_help">Ce que font l\'appli et ffmpeg pendant la conversion du son : à afficher ou à envoyer</string>
+    <string name="ac4_no_log">Aucun journal AC-4 pour l\'instant.</string>
+    <string name="ac4_share">Partager</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d enregistrement en cours</item>
         <item quantity="other">%d enregistrements en cours</item>
