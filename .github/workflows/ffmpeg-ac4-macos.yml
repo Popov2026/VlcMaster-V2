@@ -5,7 +5,7 @@
 # Vérifications : décodeur ac4 présent (arm64 et x86_64 via Rosetta), conversion test (h264 + aac →
 # image copiée + ac3), relais de l'appli (swift test, Ac4Relay) avec ce ffmpeg.
 #
-# publish = true : joint le zip à la pré-release ffmpeg-ac4-1 (jamais « latest »).  Avec from_run =
+# publish = true : joint le zip à la pré-release ffmpeg-ac4-2 (jamais « latest »).  Avec from_run =
 # numéro d'une exécution précédente, c'est le zip de cette exécution qui est joint (même SHA-256 que
 # celui inscrit dans macos/Sources/Core/Ac4.swift), sans recompiler.
 #
@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Joindre le zip à la pré-release ffmpeg-ac4-1"
+        description: "Joindre le zip à la pré-release ffmpeg-ac4-2"
         type: boolean
         default: false
       from_run:
@@ -35,7 +35,7 @@ permissions:
 env:
   LRM_REPO: https://github.com/librempeg/librempeg
   LRM_SHA: d921505c0a4f639309e6fb422a00a26362cc0b23
-  ASSET_TAG: ffmpeg-ac4-1
+  ASSET_TAG: ffmpeg-ac4-2
   ZIP: ffmpeg-ac4-macos-universal.zip
 
 jobs:
@@ -70,7 +70,7 @@ jobs:
             --enable-demuxer=mpegts --enable-muxer=mpegts \
             --enable-parser=ac4,ac3,aac,aac_latm,hevc,h264,mpegvideo,mpegaudio \
             --enable-decoder=ac4,ac3,eac3,aac,aac_latm,mp2,mp3 --enable-encoder=ac3 \
-            --enable-filter=abuffer,abuffersink,buffer,buffersink,aresample,aformat,anull,null,format"
+            --enable-filter=abuffer,abuffersink,buffer,buffersink,aformat,anull,null,format,acl2cl,ardftsrc,asf2sf"
           echo "$COMMON --target-os=darwin --arch=arm64|x86_64 --enable-cross-compile --cc='clang -arch <arch>' -mmacosx-version-min=11.0" \
             | tr -s ' ' > configure-options.txt
           for A in arm64 x86_64; do

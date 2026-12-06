@@ -3,7 +3,7 @@
 # convertir le son AC-4 en AC-3, que VLC sait lire).  Pendant Linux de ffmpeg-ac4.yml (Windows).
 #
 # Binaire entièrement statique (compilé dans un conteneur Alpine) : aucune bibliothèque requise, quelle que
-# soit la distribution.  publish = true (lancement manuel) : l'archive est jointe à la pré-release ffmpeg-ac4-1
+# soit la distribution.  publish = true (lancement manuel) : l'archive est jointe à la pré-release ffmpeg-ac4-2
 # (créée si elle n'existe pas encore ; jamais « latest », donc ignorée par la vérification des mises à jour).
 #
 # Licence : le programme ffmpeg de librempeg est sous AGPL v3+.  L'archive contient la licence et SOURCE.txt
@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Joindre l'archive à la pré-release ffmpeg-ac4-1"
+        description: "Joindre l'archive à la pré-release ffmpeg-ac4-2"
         type: boolean
         default: false
 
@@ -30,7 +30,7 @@ permissions:
 env:
   LRM_REPO: https://github.com/librempeg/librempeg
   LRM_SHA: d921505c0a4f639309e6fb422a00a26362cc0b23
-  ASSET_TAG: ffmpeg-ac4-1
+  ASSET_TAG: ffmpeg-ac4-2
   ALPINE: alpine:3.20
   PKG: ffmpeg-ac4-linux-x86_64
 
@@ -60,7 +60,7 @@ jobs:
             --enable-demuxer=mpegts --enable-muxer=mpegts \
             --enable-parser=ac4,ac3,aac,aac_latm,hevc,h264,mpegvideo,mpegaudio \
             --enable-decoder=ac4,ac3,eac3,aac,aac_latm,mp2,mp3 --enable-encoder=ac3 \
-            --enable-filter=abuffer,abuffersink,buffer,buffersink,aresample,aformat,anull,null,format \
+            --enable-filter=abuffer,abuffersink,buffer,buffersink,aformat,anull,null,format,acl2cl,ardftsrc,asf2sf \
             --extra-ldflags=-static --pkg-config-flags=--static"
           echo "$OPTS" | tr -s ' ' > configure-options.txt
           docker run --rm -v "$PWD:/w" -w /w/lrm -e OPTS="$OPTS" "$ALPINE" sh -euc '

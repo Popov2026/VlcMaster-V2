@@ -35,7 +35,7 @@ OPTS="--target-os=android --enable-cross-compile $ARCH --cc=$CC --cxx=${CC}++ \
   --enable-demuxer=mpegts --enable-muxer=mpegts \
   --enable-parser=ac4,ac3,aac,aac_latm,hevc,h264,mpegvideo,mpegaudio \
   --enable-decoder=ac4,ac3,eac3,aac,aac_latm,mp2,mp3 --enable-encoder=ac3 \
-  --enable-filter=abuffer,abuffersink,buffer,buffersink,aresample,aformat,anull,null,format \
+  --enable-filter=abuffer,abuffersink,buffer,buffersink,aformat,anull,null,format,acl2cl,ardftsrc,asf2sf \
   --extra-ldflags=-Wl,-z,max-page-size=16384"
 
 B=$(mktemp -d)

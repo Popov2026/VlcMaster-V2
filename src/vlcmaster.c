@@ -3750,6 +3750,10 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmd, int show)
     BannerCreate(h);
     TsCreate(h);                      /* pastille du différé */
     Ac4Init();                        /* son AC-4 : dossier de ffmpeg, job */
+    if (C.ac4 && !Ac4Installed()) {   /* option active, ffmpeg absent ou ancien (ffmpeg-ac4-1 sans filtres de conversion) */
+        Ac4Log("option active mais ffmpeg AC-4 absent de %ls : téléchargement automatique", g_acDir);
+        Ac4Download();
+    }
     SchedLoad();
     SetTimer(h, TMR_SCHED, 15000, NULL);      /* enregistrements programmés */
     SetTimer(h, TMR_UPDCHECK, 4000, NULL);   /* nouvelle version ? (si activé) */

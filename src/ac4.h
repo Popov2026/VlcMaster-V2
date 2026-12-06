@@ -21,7 +21,7 @@
  * Si la lecture par le relais échoue, l'image affiche la dernière erreur utile de ffmpeg.
  */
 
-#define AC4_ZIP_URL  L"https://github.com/Popov2026/VlcMaster-V2/releases/download/ffmpeg-ac4-1/ffmpeg-ac4-win64.zip"
+#define AC4_ZIP_URL  L"https://github.com/Popov2026/VlcMaster-V2/releases/download/ffmpeg-ac4-2/ffmpeg-ac4-win64.zip"
 #define AC4_ZIP_SHA  "2d0bc878bc9f0a4d72a1119da77fc5dd2beac496d97f2a0c41a7ccfce62a3ae4"   /* zip du workflow ffmpeg-ac4.yml (exécution 46739925028) */
 
 static wchar_t  g_acDir[MAX_PATH];           /* dossier de ffmpeg.exe */
@@ -496,7 +496,7 @@ static void Ac4Init(void)
       } }
     wcscpy(g_acDir, g_ini);
     wchar_t *s = wcsrchr(g_acDir, L'\\');
-    if (s) wcscpy(s + 1, L"ffmpeg-ac4"); else wcscpy(g_acDir, L"ffmpeg-ac4");
+    if (s) wcscpy(s + 1, L"ffmpeg-ac4-2"); else wcscpy(g_acDir, L"ffmpeg-ac4-2");   /* -2 : avec les filtres de conversion du son */
     { char d8[600]; wchar_t fe[MAX_PATH]; swprintf(fe, MAX_PATH, L"%ls\\ffmpeg.exe", g_acDir);
       WIN32_FILE_ATTRIBUTE_DATA fa; int has = GetFileAttributesExW(fe, GetFileExInfoStandard, &fa);
       Ac4Log("=== HomeRun Player %ls — option son AC-4 %s ; ffmpeg %s (%s, %lu octets)", APP_VER, C.ac4 ? "ACTIVÉE" : "désactivée",

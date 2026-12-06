@@ -23,7 +23,7 @@ permissions:
 env:
   LRM_REPO: https://github.com/librempeg/librempeg
   LRM_SHA: d921505c0a4f639309e6fb422a00a26362cc0b23
-  ASSET_TAG: ffmpeg-ac4-1
+  ASSET_TAG: ffmpeg-ac4-2
 
 jobs:
   build:
@@ -57,7 +57,7 @@ jobs:
             --enable-demuxer=mpegts --enable-muxer=mpegts \
             --enable-parser=ac4,ac3,aac,aac_latm,hevc,h264,mpegvideo,mpegaudio \
             --enable-decoder=ac4,ac3,eac3,aac,aac_latm,mp2,mp3 --enable-encoder=ac3 \
-            --enable-filter=abuffer,abuffersink,buffer,buffersink,aresample,aformat,anull,null,format \
+            --enable-filter=abuffer,abuffersink,buffer,buffersink,aformat,anull,null,format,acl2cl,ardftsrc,asf2sf \
             --extra-ldflags=-static --pkg-config-flags=--static"
           echo "$OPTS" | tr -s ' ' > ../configure-options.txt
           ./configure $OPTS | tee ../configure.log
@@ -82,6 +82,18 @@ jobs:
             -f mpegts out.ts
           ffprobe -hide_banner -loglevel error -show_entries stream=codec_name -of csv=p=0 out.ts | tee probe.txt
           grep -q h264 probe.txt && grep -q ac3 probe.txt
+          # son qui oblige ffmpeg à convertir (filtres asf2sf, ardftsrc, acl2cl de librempeg) : sans eux, ffmpeg
+          # s'arrête sans rien écrire (« 'asf2sf' filter not present »), comme le son AC-4 réel
+          ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=320x240:rate=25 -f lavfi -i sine=f=440 \
+            -t 4 -c:v libx264 -c:a mp2 -ar 22050 -ac 1 -f mpegts in2.ts                       # s16p, 22,05 kHz
+          ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=320x240:rate=25 -f lavfi -i "sine=f=440" \
+            -t 4 -c:v libx264 -c:a aac -ac 8 -f mpegts in3.ts                                     # 7.1 (8 voies)
+          for i in in2 in3; do
+            $W lrm/ffmpeg.exe -hide_banner -loglevel error -i $i.ts -map 0:v:0? -map 0:a -c:v copy -c:a ac3 -b:a 384k \
+              -f mpegts $i-out.ts
+            ffprobe -hide_banner -loglevel error -show_entries stream=codec_name,sample_rate,channels -of csv=p=0 $i-out.ts | tee $i.txt
+            grep -q ac3 $i.txt
+          done
 
       - name: Paquet
         run: |
