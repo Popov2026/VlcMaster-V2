@@ -109,7 +109,7 @@ test -s "$XDG_CONFIG_HOME/homerun-player/ac4.ini" || { echo "ÉCHEC AC-4 : ac4.i
 echo "--- journal de l'appli ($ACLOG)"; cat "$ACLOG"
 grep -q "=== HomeRun Player .* option son AC-4 ACTIVÉE ; ffmpeg présent" "$ACLOG" || { echo "ÉCHEC AC-4 : en-tête du journal"; exit 1; }
 grep -q "pistes de « France 3 » : .*AUCUN son lisible" "$ACLOG" || { echo "ÉCHEC AC-4 : pistes non journalisées"; exit 1; }
-grep -q "ffmpeg lancé, pid [0-9]* : .*-loglevel level+verbose" "$ACLOG" || { echo "ÉCHEC AC-4 : lancement non journalisé"; exit 1; }
+grep -q "ffmpeg lancé, pid [0-9]* : .*'level+verbose'" "$ACLOG" || { echo "ÉCHEC AC-4 : lancement non journalisé"; exit 1; }
 grep -q "premiers octets de ffmpeg après" "$ACLOG" || { echo "ÉCHEC AC-4 : premiers octets non journalisés"; exit 1; }
 grep -q "libVLC : Playing" "$ACLOG" || { echo "ÉCHEC AC-4 : événements de libVLC non journalisés"; exit 1; }
 grep -q "^=== .* HomeRun Player .* — .*ffmpeg" "$FFLOG" || { echo "ÉCHEC AC-4 : en-tête du journal de ffmpeg"; exit 1; }
