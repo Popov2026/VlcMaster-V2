@@ -52,7 +52,8 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
   - le zapping, la saisie du numéro et la liste agissent sur l'image qui a le son ; double-clic sur l'encart (ou W) pour échanger les deux chaînes ;
   - dans la liste, badges « TV » (image principale) et « PIP », ♪ sur celle qui a le son ; clic droit sur une chaîne › *Regarder en PIP* ;
   - position (4 coins) et taille (15 à 50 % de la largeur) dans Paramètres › Interface ou par clic droit sur l'encart ; repris au démarrage ;
-  - utilise un second tuner ; disponible avec le moteur VLC.
+  - utilise un second tuner ; avec le moteur VLC comme avec MPC-HC / MPC-BE (une seconde instance de MPC dans l'encart ;
+    MPC impose environ 443 px de large minimum, l'encart est élargi si besoin).
 - **Pause en différé** (option, ⚙ Paramètres › Lecture) : la pause garde le direct en mémoire ; à la reprise, l'émission
   continue là où on l'avait arrêtée, sans en perdre le fil :
   - un **compteur** en haut à droite de l'image (et dans la barre d'état) indique le retard sur le direct :

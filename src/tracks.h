@@ -94,6 +94,7 @@ static int TracksGet(int spu, Track *out, int max, int *cur)
     int n = 0;
     *cur = -9999;
     if (g_vlcState != 1) return 0;
+    if (g_engine && PipHasSound()) return 0;     /* pistes de l'encart MPC : non pilotées */
     if (g_engine) {
         g_mpcTrN[spu] = 0;
         MpcSend(spu ? CMD_GETSUBTITLETRACKS : CMD_GETAUDIOTRACKS, NULL);   /* réponse reçue pendant l'envoi */
@@ -121,6 +122,7 @@ static int TracksGet(int spu, Track *out, int max, int *cur)
 static void TrackSet(int spu, int id)
 {
     if (g_vlcState != 1) return;
+    if (g_engine && PipHasSound()) return;
     if (g_engine) {
         wchar_t b[16]; swprintf(b, 16, L"%d", id);
         MpcSend(spu ? CMD_SETSUBTITLETRACK : CMD_SETAUDIOTRACK, b);

@@ -55,6 +55,17 @@ static int       g_mpcNewFile;             /* nouvelle chaîne ouverte (tracks.h
 static DWORD     g_mpcStart, g_mpcAudioUntil;
 static wchar_t   g_mpcExe[MAX_PATH];
 static int       g_mpcDelay;               /* délai audio déjà transmis (MPC démarre à 0) */
+/* Seconde instance, incrustée dans l'encart PIP (pilotée via g_pipVid). */
+static HANDLE    g_mpc2Proc;
+static DWORD     g_mpc2Pid, g_mpc2Start, g_mpc2AudioUntil;
+static HWND      g_mpc2Wnd;
+static int       g_mpc2MinW;               /* largeur minimale imposée par MPC à sa vue (px), 0 = inconnue */
+static int       g_mpc2Delay = -1;
+static wchar_t   g_mpc2Url[1024];          /* chaîne à ouvrir dès la connexion */
+static void Mpc2Audio(void);
+static void OnPipEvent(int type, int val);     /* pip.h */
+static void PipPlace(void);
+static void Mpc2Tick(void);
 
 /* ------------------------------------------------------------------ */
 /* Recherche de l'exécutable                                           */
@@ -147,21 +158,24 @@ static int SessionVolume(DWORD pid, float vol, int mute)
 /* ------------------------------------------------------------------ */
 /* Communication                                                       */
 /* ------------------------------------------------------------------ */
-static void MpcSend(DWORD cmd, const wchar_t *s)
+/* Commande à une instance MPC (to) ; from = fenêtre donnée à MPC par /slave. */
+static void MpcSendTo(HWND to, HWND from, DWORD cmd, const wchar_t *s)
 {
-    if (!g_mpcWnd) return;
+    if (!to) return;
     if (!s) s = L"";
     COPYDATASTRUCT cd;
     cd.dwData = cmd; cd.cbData = (DWORD)((wcslen(s) + 1) * sizeof(wchar_t)); cd.lpData = (void *)s;
-    SendMessageTimeoutW(g_mpcWnd, WM_COPYDATA, (WPARAM)g_main, (LPARAM)&cd, SMTO_ABORTIFHUNG, 3000, NULL);
+    SendMessageTimeoutW(to, WM_COPYDATA, (WPARAM)from, (LPARAM)&cd, SMTO_ABORTIFHUNG, 3000, NULL);
 }
+static void MpcSend(DWORD cmd, const wchar_t *s) { MpcSendTo(g_mpcWnd, g_main, cmd, s); }
 
 /* Volume et muet de MPC via le mélangeur Windows ; délai audio via l'API (seulement s'il change). */
 static void MpcAudio(void)
 {
+    Mpc2Audio();
     if (!g_mpcWnd) return;
     int v = C.volume > 100 ? 100 : C.volume;
-    SessionVolume(g_mpcPid, v / 100.0f, C.muted);
+    SessionVolume(g_mpcPid, v / 100.0f, C.muted || PipHasSound());   /* une seule image a le son */
     /* MPC affiche un message à chaque réglage du délai : seulement s'il change. */
     if (C.delay != g_mpcDelay) {
         wchar_t b[24]; swprintf(b, 24, L"%d", C.delay);
@@ -185,32 +199,32 @@ static BOOL CALLBACK MpcViewProc(HWND h, LPARAM l)
 }
 
 /* Dimensionne la fenêtre MPC incrustée pour que seule sa vue vidéo soit visible. */
-static void MpcFit(void)
+static void MpcFitIn(HWND mw, HWND host)
 {
-    if (!g_mpcWnd || !g_host) return;
+    if (!mw || !host) return;
     RECT hc, mc, wr;
-    GetClientRect(g_host, &hc);
-    GetClientRect(g_mpcWnd, &mc);
-    GetWindowRect(g_mpcWnd, &wr);
-    MpcView v = { g_mpcWnd, NULL, 0, { 0, 0, mc.right, mc.bottom } };
-    EnumChildWindows(g_mpcWnd, MpcViewProc, (LPARAM)&v);
+    GetClientRect(host, &hc);
+    GetClientRect(mw, &mc);
+    GetWindowRect(mw, &wr);
+    MpcView v = { mw, NULL, 0, { 0, 0, mc.right, mc.bottom } };
+    EnumChildWindows(mw, MpcViewProc, (LPARAM)&v);
     if (!v.best) SetRect(&v.r, 0, 0, mc.right, mc.bottom);
     /* bord non client éventuel */
-    POINT o = { 0, 0 }; ClientToScreen(g_mpcWnd, &o);
+    POINT o = { 0, 0 }; ClientToScreen(mw, &o);
     int ncl = o.x - wr.left, nct = o.y - wr.top;
     int ncw = (wr.right - wr.left) - mc.right, nch = (wr.bottom - wr.top) - mc.bottom;
     int W = hc.right + (mc.right - (v.r.right - v.r.left)) + ncw;
     int H = hc.bottom + (mc.bottom - (v.r.bottom - v.r.top)) + nch;
     int x = -v.r.left - ncl, y = -v.r.top - nct;
-    POINT cur = { wr.left, wr.top }; ScreenToClient(g_host, &cur);
+    POINT cur = { wr.left, wr.top }; ScreenToClient(host, &cur);
     if (cur.x != x || cur.y != y || wr.right - wr.left != W || wr.bottom - wr.top != H)
-        SetWindowPos(g_mpcWnd, HWND_BOTTOM, x, y, W, H, SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+        SetWindowPos(mw, HWND_BOTTOM, x, y, W, H, SWP_NOACTIVATE | SWP_NOOWNERZORDER);
 }
+static void MpcFit(void) { MpcFitIn(g_mpcWnd, g_host); }
 
-/* Incruste la fenêtre de MPC dans la zone vidéo (enfant, sans cadre, désactivée). */
-static void MpcEmbed(void)
+/* Incruste une fenêtre de MPC dans host (enfant, sans cadre, désactivée). */
+static void MpcEmbedIn(HWND w, HWND host)
 {
-    HWND w = g_mpcWnd;
     LONG_PTR st = GetWindowLongPtrW(w, GWL_STYLE);
     st &= ~(LONG_PTR)(WS_POPUP | WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX
                       | WS_BORDER | WS_DLGFRAME | WS_MAXIMIZE | WS_MINIMIZE);
@@ -218,12 +232,13 @@ static void MpcEmbed(void)
     LONG_PTR ex = GetWindowLongPtrW(w, GWL_EXSTYLE);
     ex &= ~(LONG_PTR)(WS_EX_APPWINDOW | WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | WS_EX_DLGMODALFRAME | WS_EX_TOPMOST | WS_EX_STATICEDGE);
     SetWindowLongPtrW(w, GWL_EXSTYLE, ex | WS_EX_TOOLWINDOW);
-    SetParent(w, g_host);
+    SetParent(w, host);
     SetWindowPos(w, HWND_BOTTOM, 0, 0, 10, 10, SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_HIDEWINDOW);
     EnableWindow(w, FALSE);           /* clics et molette => notre zone vidéo */
-    MpcFit();
+    MpcFitIn(w, host);
     if (GetForegroundWindow() != g_main && !g_quitting) SetForegroundWindow(g_main);
 }
+static void MpcEmbed(void) { MpcEmbedIn(g_mpcWnd, g_host); }
 
 /* Montre / cache la fenêtre MPC incrustée. */
 static void MpcShow(int on)
@@ -296,6 +311,7 @@ static void MpcLost(const wchar_t *why)
 /* Toutes les 500 ms : attente de connexion, position, recadrage, volume. */
 static void MpcTick(void)
 {
+    Mpc2Tick();
     if (g_mpcProc && WaitForSingleObject(g_mpcProc, 0) == WAIT_OBJECT_0) { MpcLost(TR(L"s'est fermé")); return; }
     if (!g_mpcWnd) {
         if (g_vlcState == 0 && GetTickCount() - g_mpcStart > 20000) {
@@ -366,6 +382,156 @@ static void MpcOnCopyData(const COPYDATASTRUCT *cd)
     case CMD_LISTAUDIOTRACKS: TracksOnMpc(0, s); break;
     case CMD_LISTSUBTITLETRACKS: TracksOnMpc(1, s); break;
     case CMD_DISCONNECT: MpcLost(TR(L"s'est fermé")); break;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* PIP avec MPC : seconde instance incrustée dans l'encart             */
+/* ------------------------------------------------------------------ */
+static void Mpc2Send(DWORD cmd, const wchar_t *s) { MpcSendTo(g_mpc2Wnd, g_pipVid, cmd, s); }
+
+/* Son du PIP : mélangeur Windows du second processus (muet si l'image principale a le son). */
+static void Mpc2Audio(void)
+{
+    if (!g_mpc2Wnd) return;
+    int v = C.volume > 100 ? 100 : C.volume;
+    SessionVolume(g_mpc2Pid, v / 100.0f, C.muted || !PipHasSound());
+    if (C.delay != g_mpc2Delay) {
+        wchar_t b[24]; swprintf(b, 24, L"%d", C.delay);
+        Mpc2Send(CMD_SETAUDIODELAY, b);
+        g_mpc2Delay = C.delay;
+    }
+}
+
+/* MPC impose une largeur minimale à sa fenêtre (≈ 440 px, à cause de ses barres) : en dessous,
+   il la remet à cette largeur, décalée hors de l'encart (image noire).  On relève cette largeur
+   et l'encart s'élargit en conséquence (PipPlace). */
+static void Mpc2Fit(void)
+{
+    if (!g_mpc2Wnd || !g_pipVid) return;
+    /* Largeur laissée par MPC depuis le dernier recadrage (il corrige après coup, de façon asynchrone). */
+    RECT hc, mc; GetClientRect(g_pipVid, &hc); GetClientRect(g_mpc2Wnd, &mc);
+    MpcView v = { g_mpc2Wnd, NULL, 0, mc };
+    if (IsWindowVisible(g_mpc2Wnd)) EnumChildWindows(g_mpc2Wnd, MpcViewProc, (LPARAM)&v);
+    int vw = v.best ? v.r.right - v.r.left : 0;
+    /* Retenue seulement si MPC revient deux fois de suite à la même largeur (pas un agrandissement
+       ponctuel à la taille de la vidéo à l'ouverture d'une chaîne). */
+    static int cand;
+    if (vw > hc.right + 2 && vw > g_mpc2MinW) {
+        if (vw == cand) { g_mpc2MinW = vw; cand = 0; PipPlace(); return; }   /* PipPlace recadre */
+        cand = vw;
+    } else cand = 0;
+    MpcFitIn(g_mpc2Wnd, g_pipVid);
+}
+
+static void Mpc2Show(int on)
+{
+    if (!g_mpc2Wnd) return;
+    if (on) { ShowWindow(g_mpc2Wnd, SW_SHOWNA); Mpc2Fit(); EnumChildWindows(g_pipVid, DisableProc, 0); }
+    else ShowWindow(g_mpc2Wnd, SW_HIDE);
+}
+
+/* Perte de la seconde instance : le PIP retentera (nouveau lancement). */
+static void Mpc2Lost(void)
+{
+    g_mpc2Wnd = NULL; g_mpc2Delay = -1;
+    if (g_mpc2Proc) { CloseHandle(g_mpc2Proc); g_mpc2Proc = NULL; }
+    if (!g_quitting) OnPipEvent(EV_Error, 0);
+}
+
+/* Lance la seconde instance (/slave sur la zone vidéo de l'encart). */
+static int Mpc2Start(void)
+{
+    if (g_mpc2Proc) return 1;
+    if (!g_pipVid || !g_mpcExe[0]) return 0;
+    wchar_t cmd[MAX_PATH + 96];
+    swprintf(cmd, MAX_PATH + 96, L"\"%ls\" /new /slave %llu%ls", g_mpcExe,
+             (unsigned long long)(ULONG_PTR)g_pipVid, g_engine == ENG_MPCHC ? L" /nofocus" : L"");
+    STARTUPINFOW si; memset(&si, 0, sizeof si); si.cb = sizeof si;
+    si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = SW_SHOWMINNOACTIVE;
+    PROCESS_INFORMATION pi;
+    if (!CreateProcessW(g_mpcExe, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) return 0;
+    CloseHandle(pi.hThread);
+    g_mpc2Proc = pi.hProcess; g_mpc2Pid = pi.dwProcessId; g_mpc2Start = GetTickCount();
+    return 1;
+}
+
+/* Ouvre (url) ou arrête (url NULL) la chaîne du PIP. */
+static void Mpc2Request(const wchar_t *url)
+{
+    if (!url) { g_mpc2Url[0] = 0; Mpc2Send(CMD_STOP, NULL); Mpc2Show(0); return; }
+    wcsncpy(g_mpc2Url, url, 1023); g_mpc2Url[1023] = 0;
+    if (g_mpc2Wnd) { Mpc2Send(CMD_OPENFILE, g_mpc2Url); return; }
+    if (!Mpc2Start()) OnPipEvent(EV_Error, 0);           /* sinon : ouverture à la connexion */
+}
+
+/* Toutes les 500 ms (avec MpcTick) : connexion, recadrage, son. */
+static void Mpc2Tick(void)
+{
+    if (!g_mpc2Proc) return;
+    if (WaitForSingleObject(g_mpc2Proc, 0) == WAIT_OBJECT_0) { Mpc2Lost(); return; }
+    if (!g_mpc2Wnd) {
+        if (GetTickCount() - g_mpc2Start > 20000) { TerminateProcess(g_mpc2Proc, 0); Mpc2Lost(); }
+        return;
+    }
+    Mpc2Fit();
+    if (g_mpc2AudioUntil && (LONG)(g_mpc2AudioUntil - GetTickCount()) > 0) Mpc2Audio();
+    else g_mpc2AudioUntil = 0;
+}
+
+/* Fermeture en deux temps, pour que les deux instances se ferment pendant l'attente de la
+   principale : wait = 0 demande la fermeture, wait = 1 attend (1 s) puis arrête de force. */
+static void Mpc2Quit(int wait)
+{
+    if (!g_mpc2Proc) return;
+    if (wait) {
+        if (WaitForSingleObject(g_mpc2Proc, 1000) != WAIT_OBJECT_0) TerminateProcess(g_mpc2Proc, 0);
+        CloseHandle(g_mpc2Proc); g_mpc2Proc = NULL;
+        return;
+    }
+    if (g_mpc2Wnd) {
+        HWND w = g_mpc2Wnd;
+        ShowWindow(w, SW_HIDE); EnableWindow(w, TRUE); SetParent(w, NULL);
+        Mpc2Send(CMD_CLOSEAPP, NULL);
+        g_mpc2Wnd = NULL;
+    }
+}
+
+/* Notifications de la seconde instance (WM_COPYDATA reçu par g_pipVid). */
+static void Mpc2OnCopyData(const COPYDATASTRUCT *cd)
+{
+    wchar_t s[1024] = L"";
+    if (cd->lpData && cd->cbData) {
+        size_t n = cd->cbData / sizeof(wchar_t); if (n > 1023) n = 1023;
+        memcpy(s, cd->lpData, n * sizeof(wchar_t)); s[n] = 0;
+    }
+    switch ((DWORD)cd->dwData) {
+    case CMD_CONNECT:
+        if (g_mpc2Wnd) break;
+        g_mpc2Wnd = (HWND)(ULONG_PTR)_wcstoui64(s, NULL, 10);
+        if (!IsWindow(g_mpc2Wnd)) { g_mpc2Wnd = NULL; break; }
+        MpcEmbedIn(g_mpc2Wnd, g_pipVid);
+        for (int i = 0; i < 25; i++) Mpc2Send(CMD_INCREASEVOLUME, NULL);
+        if (g_pipOn && g_mpc2Url[0]) Mpc2Send(CMD_OPENFILE, g_mpc2Url);
+        break;
+    case CMD_STATE: {
+        int st = _wtoi(s);
+        if (st == MLS_LOADING) OnPipEvent(EV_Opening, 0);
+        else if (st == MLS_FAILING) { Mpc2Show(0); OnPipEvent(EV_Error, 0); }
+        break; }
+    case CMD_PLAYMODE: {
+        int pm = _wtoi(s);
+        if (pm == PS_PLAY) {
+            if (!g_pipOn) break;
+            Mpc2Show(1);
+            g_mpc2AudioUntil = GetTickCount() + 6000;      /* la session audio n'existe qu'après le début du son */
+            Mpc2Audio();
+            OnPipEvent(EV_Playing, 0);
+        } else if (pm == PS_PAUSE) OnPipEvent(EV_Paused, 0);
+        else if (pm == PS_STOP) { Mpc2Show(0); OnPipEvent(EV_Stopped, 0); }
+        break; }
+    case CMD_NOTIFYENDOFSTREAM: OnPipEvent(EV_EndReached, 0); break;
+    case CMD_DISCONNECT: Mpc2Lost(); break;
     }
 }
 

@@ -82,7 +82,7 @@
 #define DEFAULT_PLAYLIST L"http://192.168.1.90/lineup.m3u"
 #endif
 #ifndef APP_VER                 /* version du player (comparée aux releases GitHub) */
-#define APP_VER  L"3.13.1"
+#define APP_VER  L"3.14"
 #endif
 #define INI_NAME L"HomeRunPlayer"
 
@@ -2325,7 +2325,7 @@ static void ShowVideoMenu(int x, int y)
     AppendMenuW(m, MF_STRING | (g_cur < 0 ? MF_GRAYED : 0), IDC_RECBTN, RecForCh(g_cur) >= 0 ? TR(L"Arrêter l'enregistrement\tR") : TR(L"Enregistrer cette chaîne\tR"));
     AppendMenuW(m, MF_STRING, IDC_RECLIST, TR(L"Enregistrements…\tE"));
     { HMENU tm = CreatePopupMenu(); TracksMenuFill(tm); AppendMenuW(m, MF_POPUP, (UINT_PTR)tm, TR(L"Langue et sous-titres")); }
-    AppendMenuW(m, MF_STRING | (g_pipOn ? MF_CHECKED : 0) | (g_engine != ENG_VLC ? MF_GRAYED : 0), IDM_PIPTOGGLE, TR(L"Image dans l'image (PIP)\tX"));
+    AppendMenuW(m, MF_STRING | (g_pipOn ? MF_CHECKED : 0), IDM_PIPTOGGLE, TR(L"Image dans l'image (PIP)\tX"));
     if (g_pipOn) AppendMenuW(m, MF_STRING | (g_fileMode ? MF_GRAYED : 0), IDM_PIPSWAP, TR(L"Inverser avec l'image principale\tW"));
     AppendMenuW(m, MF_STRING | (C.thin ? MF_CHECKED : 0), IDM_THIN, TR(L"Bordure fine\tB"));
     {
@@ -2703,7 +2703,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
             HMENU m = CreatePopupMenu();
             AppendMenuW(m, MF_STRING | MF_DEFAULT, IDM_PLAY, TR(L"Regarder"));
             AppendMenuW(m, MF_STRING | (RecForCh(g_menuCh) >= 0 ? MF_GRAYED : 0), IDM_RECCH, TR(L"\u25CF  Enregistrer (jusqu'à la fin de l'émission)"));
-            AppendMenuW(m, MF_STRING | (g_engine != ENG_VLC ? MF_GRAYED : 0), IDM_PIPCH, TR(L"\u25F2  Regarder en PIP"));
+            AppendMenuW(m, MF_STRING, IDM_PIPCH, TR(L"\u25F2  Regarder en PIP"));
             AppendMenuW(m, MF_STRING, IDM_RENAME, TR(L"Renommer…"));
             AppendMenuW(m, MF_STRING, IDM_HIDE, TR(L"Masquer de la liste"));
             if (g_nweb) {                       /* playlist IPTV avec des liens de sites vidéo */
@@ -2819,7 +2819,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         SaveConfig();
         g_quitting = 1;
         RecStopAll();
-        if (g_engine) { KillTimer(h, TMR_MPC); MpcQuit(); }
+        if (g_engine) { KillTimer(h, TMR_MPC); Mpc2Quit(0); MpcQuit(); Mpc2Quit(1); }
         HideHud();
         ShowWindow(h, SW_HIDE);
         if (g_workerAlive) {

@@ -1,6 +1,7 @@
 /*
  * pip.h — image dans l'image (PIP) : une seconde chaîne du tuner incrustée
- * dans un coin de l'image (moteur VLC : second lecteur libVLC, second tuner).
+ * dans un coin de l'image (second tuner ; moteur VLC : second lecteur libVLC ;
+ * moteur MPC-HC / MPC-BE : seconde instance de MPC incrustée, voir mpc.h).
  *
  * Une seule des deux images a le son : un clic sur une image lui donne le son
  * (Tab bascule).  L'image qui a le son est aussi celle que pilotent le zapping,
@@ -30,7 +31,14 @@ static void PipSyncButton(void)
 /* Demande au thread libVLC d'ouvrir (stop = 0) ou d'arrêter la chaîne PIP. */
 static void PipRequest(int stop)
 {
-    if (g_vlcState != 1 || !g_mp2) return;
+    if (g_vlcState != 1) return;
+    if (g_engine) {                     /* MPC : seconde instance dans l'encart */
+        wchar_t u[1024] = L"";
+        if (!stop && g_pipCh >= 0 && g_pipCh < g_nch) Utf8ToW(g_ch[g_pipCh].url, u, 1024);
+        Mpc2Request(stop || !u[0] ? NULL : u);
+        return;
+    }
+    if (!g_mp2) return;
     EnterCriticalSection(&g_cs);
     g_req2.has = 1; g_req2.stop = stop; g_req2.caching = C.caching;
     if (!stop && g_pipCh >= 0 && g_pipCh < g_nch) memcpy(g_req2.url, g_ch[g_pipCh].url, sizeof g_req2.url);
@@ -50,12 +58,14 @@ static void PipPlace(void)
     int W = r.right - r.left, H = r.bottom - r.top, m = S(14), b = S(3);
     int w = W * C.pipSize / 100;
     if (w < S(160)) w = S(160);
+    if (g_engine && w < g_mpc2MinW) w = g_mpc2MinW;     /* MPC : pas plus étroit que sa largeur minimale */
     int h = w * 9 / 16, fw = w + 2 * b, fh = h + 2 * b;
     if (fw > W - 2 * m || fh > H - 2 * m) { ShowWindow(g_pip, SW_HIDE); return; }
     int x = (C.pipCorner & 1) ? r.right - m - fw : r.left + m;
     int y = (C.pipCorner & 2) ? r.bottom - m - fh : r.top + m;
     SetWindowPos(g_pip, HWND_TOP, x, y, fw, fh, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     SetWindowPos(g_pipVid, NULL, b, b, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+    if (g_engine) Mpc2Fit();
     if (g_hud && IsWindowVisible(g_hud))     /* le HUD reste au-dessus */
         SetWindowPos(g_hud, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 }
@@ -73,7 +83,6 @@ static void PipRefresh(void)
 static void PipPlay(int ch)
 {
     if (ch < 0 || ch >= g_nch) return;
-    if (g_engine != ENG_VLC) { Flash(TR(L"PIP : disponible uniquement avec le moteur VLC")); PipSyncButton(); return; }
     g_pipOn = 1; C.pip = 1;
     g_pipCh = ch; C.pipKey = g_ch[ch].key;
     g_pipPlaying = 0; g_pipRetries = 0;
@@ -126,7 +135,7 @@ static void PipToggle(void)
 /* Reprise au démarrage si le PIP était ouvert à la fermeture. */
 static void PipResume(void)
 {
-    if (!C.pip || g_pipOn || g_engine != ENG_VLC || g_vlcState != 1 || !g_mp2 || !g_nvis) return;
+    if (!C.pip || g_pipOn || g_vlcState != 1 || (g_engine == ENG_VLC && !g_mp2) || !g_nvis) return;
     int ch = PipDefaultCh();
     if (ch >= 0) PipPlay(ch);
 }
@@ -298,6 +307,7 @@ static LRESULT CALLBACK PipVidProc(HWND h, UINT msg, WPARAM w, LPARAM l)
     LRESULT r = PipMouse(h, msg, w, l);
     if (r != -1) return r;
     switch (msg) {
+    case WM_COPYDATA: if (g_engine && l) { Mpc2OnCopyData((const COPYDATASTRUCT *)l); return TRUE; } break;
     case WM_ERASEBKGND: return 1;
     case WM_PAINT: {
         PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps);
