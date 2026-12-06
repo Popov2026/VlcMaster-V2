@@ -255,6 +255,10 @@
 "ac4_bad_sha" = "downloaded file does not match (different SHA-256 fingerprint)";
 "ac4_cannot_install" = "cannot install %1$@ in %2$@";
 "ac4_dl_failed" = "Cannot download ffmpeg AC-4: %@";
+"ac4_logs" = "AC-4 logs…";
+"ac4_no_logs" = "No AC-4 log yet.";
+"ac4_ff_stopped" = "AC-4 sound: ffmpeg stopped — %@";
+"ac4_ff_nostart" = "AC-4 sound: ffmpeg could not start (%@)";
 "btn_size" = "▣ Size";
 "size_menu" = "Picture size";
 "size_none" = "No size defined (⚙ Settings)";

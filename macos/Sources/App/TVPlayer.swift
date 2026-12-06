@@ -59,8 +59,10 @@ final class TVPlayer: NSObject {
     var onTracksChanged: (() -> Void)?
     var onPlaying: (() -> Void)?
 
+    /** Événements de VLCKit (« Opening », « Playing », « Error »…), pour le journal AC-4. */
+    var onVLCEvent: ((String) -> Void)?
     private var timer: Timer?
-    private var retries = 0
+    private(set) var retries = 0
     private var playingSince: Date?
     /** Le flux a montré une image (ou joue depuis 5 s) depuis play(). */
     private var everShown = false
@@ -84,7 +86,22 @@ final class TVPlayer: NSObject {
         mp = VLCMediaPlayer(options: TVPlayer.options())
         super.init()
         mp.drawable = view
+        observe()
         timer = Timer.scheduledTimer(timeInterval: 1, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
+    }
+
+    /** Changements d'état du lecteur VLCKit (notification « VLCMediaPlayerStateChanged »). */
+    private func observe() {
+        NotificationCenter.default.removeObserver(self, name: NSNotification.Name("VLCMediaPlayerStateChanged"), object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(vlcStateChanged(_:)),
+                                               name: NSNotification.Name("VLCMediaPlayerStateChanged"), object: mp)
+    }
+
+    @objc private func vlcStateChanged(_ n: Notification) {
+        guard let cb = onVLCEvent else { return }
+        let st = mp.state
+        if st == .buffering { return }
+        cb((VLCMediaPlayerStateToString(st) ?? "?") + " (essai \(retries))")
     }
 
     /** Recrée le lecteur VLC si les réglages de lecture ont changé (relance le flux en cours). */
@@ -94,6 +111,7 @@ final class TVPlayer: NSObject {
         mp.stop()
         mp = VLCMediaPlayer(options: TVPlayer.options())
         mp.drawable = view
+        observe()
         key = Prefs.playbackKey
         setVolume(volume)
         if let u = u { play(u) }
@@ -212,6 +230,22 @@ final class TVPlayer: NSObject {
     var spuTrack: Int {
         get { Int(mp.currentVideoSubTitleIndex) }
         set { mp.currentVideoSubTitleIndex = Int32(newValue) }
+    }
+
+    /** Pistes vues, pour le journal AC-4 : « vidéo:hevc, audio:ac-4/eng ». */
+    func trackSummary() -> String {
+        let info: [Any] = mp.media?.tracksInformation ?? []
+        var out: [String] = []
+        for case let t as [String: Any] in info {
+            let type = t[VLCMediaTracksInformationType] as? String
+            let codec = (t[VLCMediaTracksInformationCodec] as? NSNumber)?.uint32Value ?? 0
+            let lang = t[VLCMediaTracksInformationLanguage] as? String ?? ""
+            let kind = type == VLCMediaTracksInformationTypeVideo ? "vidéo" : type == VLCMediaTracksInformationTypeAudio ? "audio"
+                : type == VLCMediaTracksInformationTypeText ? "texte" : "?"
+            let fc = String(Ac4.fourcc(codec).map { $0.isASCII && !$0.isNewline && $0 >= " " ? $0 : "?" })
+            out.append("\(kind):\(fc)" + (lang.isEmpty ? "" : "/\(lang)"))
+        }
+        return out.isEmpty ? "(aucune)" : out.joined(separator: ", ")
     }
 
     /** Pistes du média : nombre de pistes vidéo et codecs (fourcc) des pistes audio (détection AC-4). */

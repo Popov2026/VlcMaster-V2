@@ -255,6 +255,10 @@
 "ac4_bad_sha" = "fichier téléchargé non conforme (empreinte SHA-256 différente)";
 "ac4_cannot_install" = "impossible d'installer %1$@ dans %2$@";
 "ac4_dl_failed" = "Téléchargement de ffmpeg AC-4 impossible : %@";
+"ac4_logs" = "Journaux AC-4…";
+"ac4_no_logs" = "Aucun journal AC-4 pour l'instant.";
+"ac4_ff_stopped" = "Son AC-4 : ffmpeg s'est arrêté — %@";
+"ac4_ff_nostart" = "Son AC-4 : ffmpeg n'a pas pu démarrer (%@)";
 "btn_size" = "▣ Taille";
 "size_menu" = "Taille de l'image";
 "size_none" = "Aucune taille définie (⚙ Paramètres)";

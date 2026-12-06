@@ -43,6 +43,31 @@ jobs:
           command -v xcodegen || brew install xcodegen
           xcodegen --version
 
+      # ffmpeg AC-4 de la release (celui que télécharge l'appli), empreinte SHA-256 vérifiée comme dans l'appli :
+      # tests du relais avec le vrai ffmpeg (échecs réels et sortie de bout en bout). Facultatif : sans lui,
+      # ces tests sont sautés.
+      - name: ffmpeg AC-4 de la release (pour les tests)
+        run: |
+          URL=$(sed -n 's/.*zipURL = "\(.*\)" + zipName.*/\1/p' Sources/Core/Ac4.swift)$(sed -n 's/.*zipName = "\(.*\)".*/\1/p' Sources/Core/Ac4.swift)
+          SHA=$(sed -n 's/.*zipSHA = "\([0-9a-f]*\)".*/\1/p' Sources/Core/Ac4.swift)
+          echo "zip : $URL"
+          D="$RUNNER_TEMP/ffac4"
+          mkdir -p "$D"
+          if curl -fsSL "$URL" -o "$D/ff.zip"; then
+            GOT=$(shasum -a 256 "$D/ff.zip" | cut -d' ' -f1)
+            if [ "$GOT" = "$SHA" ]; then
+              ditto -x -k "$D/ff.zip" "$D/x"
+              chmod +x "$D/x/ffmpeg"
+              uname -m; file "$D/x/ffmpeg"; lipo -info "$D/x/ffmpeg"; codesign -dv "$D/x/ffmpeg" 2>&1 | head -5 || true
+              "$D/x/ffmpeg" -hide_banner -version | head -1
+              echo "FFMPEG_AC4=$D/x/ffmpeg" >> "$GITHUB_ENV"
+            else
+              echo "::warning title=ffmpeg AC-4::empreinte $GOT au lieu de $SHA : tests du vrai ffmpeg sautés"
+            fi
+          else
+            echo "::warning title=ffmpeg AC-4::téléchargement impossible : tests du vrai ffmpeg sautés"
+          fi
+
       # Tests du cœur (playlist, guide, mises à jour, noms de fichiers, pistes) ; le scan
       # et le guide sont testés contre le faux tuner local, jamais contre un vrai.
       - name: Tests (faux tuner)
@@ -58,6 +83,10 @@ jobs:
             exit 1
           fi
           cat fake_tuner.log
+          # messages du relais AC-4 avec le vrai ffmpeg, en annotation
+          N=$(grep -E "^message \(|^sortie de ffmpeg|Test Case .*Ac4ErrorTests.*(passed|skipped)" swift-test.log | head -20 \
+              | python3 -c 'import sys; print(sys.stdin.read().replace("%","%25").replace("\n","%0A"))')
+          echo "::notice title=Relais AC-4 (vrai ffmpeg)::${N:-aucun}"
 
       - name: Compilation et .dmg
         run: |

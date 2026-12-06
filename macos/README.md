@@ -70,8 +70,24 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
   (pré-release `ffmpeg-ac4-1`, SHA-256 vérifié) dans `~/Library/Application Support/HomeRun Player/ffmpeg-ac4/`.
   Une chaîne AC-4 est alors relue par un relais : ffmpeg lit le flux du tuner, copie l'image, convertit le son
   en AC-3, et un petit serveur HTTP local (`127.0.0.1`, `/ac4/<génération>`) passe le résultat à VLC.
-  ffmpeg est arrêté au zapping, à l'arrêt et à la fermeture ; journal : `$TMPDIR/HomeRunPlayer-ffmpeg.log`.
+  ffmpeg est arrêté au zapping, à l'arrêt et à la fermeture.
   Image principale seulement (pas l'encart PIP). Sans l'option : message « Son AC-4 (ATSC 3.0) illisible… ».
+  Si ffmpeg s'arrête, l'image affiche sa cause à la place du seul « Flux interrompu » :
+  « Son AC-4 : ffmpeg s'est arrêté — Connection to tcp://…:5004 failed: Connection refused (code 1) » (première
+  erreur `[error]`/`[fatal]` du dernier lancement, sinon sa dernière ligne utile, et le code de sortie ou le signal),
+  ou « Son AC-4 : ffmpeg n'a pas pu démarrer (…) » ; les nouvelles tentatives gardent ce message.
+- **Journaux AC-4** (⚙ › Son ATSC 3.0 › *Journaux AC-4…*, ouverts dans Console ; bornés à 4 Mo, l'ancien en `.old`) :
+  - `$TMPDIR/HomeRunPlayer-ac4.log` : ce que fait l'appli, horodaté à la milliseconde — en-tête de session (version,
+    option, ffmpeg présent ou non avec chemin, taille, droits, architectures, quarantaine ; architecture de l'appli,
+    Rosetta, modèle du Mac), pistes vues par la détection et décision, relais (chaîne, source, génération, adresse
+    locale), chaque connexion de VLC (acceptée ou 404), lancement de ffmpeg (ligne de commande complète et pid, ou
+    l'échec de `Process.run`), délai avant les premiers octets, octets relayés toutes les 30 s, fin du relais (raison,
+    Ko, durée, code de sortie ou signal de ffmpeg), événements de VLCKit pendant le relais, téléchargement et SHA-256 ;
+  - `$TMPDIR/HomeRunPlayer-ffmpeg.log` : la sortie de ffmpeg (`-loglevel level+verbose -stats -stats_period 10`),
+    en ajout, chaque lancement précédé de « === date HomeRun Player version — ligne de commande ».
+  - Pour les lire ou les envoyer : bouton *Journaux AC-4…*, ou dans Terminal :
+    `cat "$TMPDIR/HomeRunPlayer-ac4.log"` et `cat "$TMPDIR/HomeRunPlayer-ffmpeg.log"`
+    (`open -R "$TMPDIR/HomeRunPlayer-ac4.log"` les montre dans le Finder).
 - **Format de l'heure** (⚙ › Interface) : celui du système (par défaut, réglage 12/24 h de macOS), 24 heures (20:30)
   ou 12 heures (8:30 PM), pour toutes les heures affichées (guide, liste, incrustation, enregistrements,
   programmations) ; dates jour/mois dans l'ordre du système (mois d'abord aux États-Unis).
@@ -176,6 +192,11 @@ macOS demande aussi l'accès au **réseau local** (nécessaire pour joindre le t
 - Son AC-4 (`Ac4Tests`) : détection par codecs, installation d'un zip (SHA-256 bon et mauvais), relais local avec un
   faux ffmpeg (flux servi, ancienne génération refusée, ffmpeg arrêté au zapping et à l'arrêt) ; avec le vrai ffmpeg
   AC-4 dans `ffmpeg-ac4-macos.yml` (`FFMPEG_AC4`, `AC4_SRC`) : flux MPEG-TS relayé, son converti en AC-3.
+- Erreur et journaux AC-4 (`Ac4ErrorTests`) : extraction de l'erreur à afficher, architectures Mach-O, journal
+  horodaté et rotation à 4 Mo, faux ffmpeg qui échoue (cause et code affichés, un en-tête par lancement), ffmpeg
+  absent (503, « n'a pas pu démarrer ») ; dans `macos.yml`, le **vrai ffmpeg AC-4 de la release** (zip téléchargé,
+  SHA-256 vérifié) : tuner injoignable (« Connection refused »), flux invalide (« Invalid data found… ») et relais de
+  bout en bout (faux tuner → ffmpeg → relais → client HTTP, son MPEG-1 converti en AC-3), messages en annotation.
 - `tools/fake_tuner.py` est une copie de celui de la version Android, avec en plus `/fake_guide.php`
   (imitation du service guide).
 

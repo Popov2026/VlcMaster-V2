@@ -255,6 +255,10 @@
 "ac4_bad_sha" = "ficheiro transferido não conforme (impressão SHA-256 diferente)";
 "ac4_cannot_install" = "não é possível instalar %1$@ em %2$@";
 "ac4_dl_failed" = "Não é possível transferir o ffmpeg AC-4: %@";
+"ac4_logs" = "Registos AC-4…";
+"ac4_no_logs" = "Ainda não há registo AC-4.";
+"ac4_ff_stopped" = "Som AC-4: o ffmpeg parou — %@";
+"ac4_ff_nostart" = "Som AC-4: o ffmpeg não conseguiu iniciar (%@)";
 "btn_size" = "▣ Tamanho";
 "size_menu" = "Tamanho da imagem";
 "size_none" = "Nenhum tamanho definido (⚙ Definições)";

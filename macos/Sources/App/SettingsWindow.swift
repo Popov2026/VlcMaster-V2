@@ -168,7 +168,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             section(L("set_cat_ac4")),
             ac4Chk,
             ac4Info,
-            ac4Btn,
+            NSStackView(views: [ac4Btn, UI.button(L("ac4_logs"), self, #selector(ac4Logs))]),
             section(L("set_cat_tuner")),
             NSStackView(views: [UI.button(L("set_tuner_btn"), self, #selector(openTuner)), help(L("set_tuner_help"))]),
             NSStackView(views: [updChk, UI.button(L("set_updnow"), self, #selector(checkNow))]),
@@ -315,6 +315,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     }
 
     @objc private func ac4Download() { Ac4Manager.shared.download() }
+
+    /** Ouvre $TMPDIR/HomeRunPlayer-ac4.log et HomeRunPlayer-ffmpeg.log. */
+    @objc private func ac4Logs() {
+        if !Ac4Manager.shared.openLogs() { UI.alert(L("ac4_no_logs")) }
+    }
 
     // MARK: détection du HDHomeRun
 

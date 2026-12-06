@@ -255,6 +255,10 @@
 "ac4_bad_sha" = "heruntergeladene Datei stimmt nicht (anderer SHA-256-Fingerabdruck)";
 "ac4_cannot_install" = "%1$@ kann nicht in %2$@ installiert werden";
 "ac4_dl_failed" = "ffmpeg AC-4 kann nicht heruntergeladen werden: %@";
+"ac4_logs" = "AC-4-Protokolle…";
+"ac4_no_logs" = "Noch kein AC-4-Protokoll.";
+"ac4_ff_stopped" = "AC-4-Ton: ffmpeg wurde beendet — %@";
+"ac4_ff_nostart" = "AC-4-Ton: ffmpeg konnte nicht starten (%@)";
 "btn_size" = "▣ Größe";
 "size_menu" = "Bildgröße";
 "size_none" = "Keine Größe festgelegt (⚙ Einstellungen)";
