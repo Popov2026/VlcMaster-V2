@@ -252,5 +252,8 @@ void ac4_on_playing(void);                       /* début de lecture : détecti
 void ac4_download(void);
 void ac4_set_enabled(gboolean on);
 const char *ac4_folder(void);
+void ac4_log(const char *fmt, ...) G_GNUC_PRINTF(1, 2);   /* journal HomeRunPlayer-ac4.log (tous threads) */
+char *ac4_fail_text(void);                       /* cause du dernier échec du relais (« ffmpeg s'est arrêté — … »), ou NULL */
+void ac4_open_logs(GtkWindow *parent);           /* bouton « Journaux AC-4… » */
 
 #endif

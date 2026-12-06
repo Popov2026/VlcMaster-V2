@@ -11,10 +11,19 @@
  *    quelle et convertit le son en AC-3 ; un petit serveur HTTP local (127.0.0.1) passe le résultat à libVLC ;
  *  - option désactivée ou ffmpeg absent : message expliquant comment avoir le son.
  * Image principale seulement (pas le PIP).  ffmpeg reçoit SIGKILL si l'appli meurt (PR_SET_PDEATHSIG).
- * Journal du dernier relais : $XDG_RUNTIME_DIR (ou /tmp)/HomeRunPlayer-ffmpeg.log.
+ * Journaux (⚙ Paramètres › Lecture › Journaux AC-4…), dans $XDG_RUNTIME_DIR (sinon le dossier temporaire),
+ * bornés à 4 Mo (l'ancien gardé en .old) — comme ac4.h de Windows :
+ *  - HomeRunPlayer-ac4.log : ce que fait l'appli, horodaté à la milliseconde (détection et pistes vues, adresse du
+ *    relais, connexions de libVLC, ligne de commande et pid de ffmpeg, octets relayés, fin et code de sortie,
+ *    événements de libVLC pendant le relais, téléchargement) ;
+ *  - HomeRunPlayer-ffmpeg.log : la sortie de ffmpeg (-loglevel level+verbose, statistiques toutes les 10 s), en
+ *    ajout, chaque lancement précédé d'un en-tête « === ».
+ * Si la lecture par le relais échoue, l'image affiche la première erreur de ffmpeg (ac4_fail_text).
  */
 #include <arpa/inet.h>
 #include <errno.h>
+#include <fcntl.h>
+#include <stdarg.h>
 #include <netinet/in.h>
 #include <signal.h>
 #include <stdio.h>
@@ -92,6 +101,86 @@ static void remember(const char *url)
 
 gboolean ac4_known(const char *url) { return url && known(url); }
 
+/* ---- journaux ---------------------------------------------------------------
+   HomeRunPlayer-ac4.log : ce que fait l'appli ; HomeRunPlayer-ffmpeg.log : la sortie de ffmpeg (en ajout, un
+   en-tête par lancement).  Dans $XDG_RUNTIME_DIR, sinon le dossier temporaire ; au-delà de 4 Mo au démarrage,
+   l'ancien est renommé en .old. */
+static GMutex logmu;
+static char *app_log, *ff_log;
+static char *last_err;                    /* cause du dernier échec du relais, pour l'écran (mu) */
+
+static char *rt_path(const char *name)
+{
+    const char *d = g_getenv("XDG_RUNTIME_DIR");
+    if (!d || !*d || !g_file_test(d, G_FILE_TEST_IS_DIR)) d = g_get_tmp_dir();
+    return g_build_filename(d, name, NULL);
+}
+
+static void rotate(const char *p)
+{
+    GStatBuf st;
+    if (!g_stat(p, &st) && st.st_size > (4 << 20)) {
+        char *o = g_strconcat(p, ".old", NULL);
+        g_rename(p, o);
+        g_free(o);
+    }
+}
+
+void ac4_log(const char *fmt, ...)
+{
+    if (!app_log) return;
+    va_list ap;
+    va_start(ap, fmt);
+    char *m = g_strdup_vprintf(fmt, ap);
+    va_end(ap);
+    GDateTime *t = g_date_time_new_now_local();
+    char *ts = g_date_time_format(t, "%Y-%m-%d %H:%M:%S");
+    g_mutex_lock(&logmu);
+    FILE *f = fopen(app_log, "a");
+    if (f) {
+        fprintf(f, "%s.%03d  %s\n", ts, g_date_time_get_microsecond(t) / 1000, m);
+        fclose(f);
+    }
+    g_mutex_unlock(&logmu);
+    g_free(ts);
+    g_date_time_unref(t);
+    g_free(m);
+}
+
+static void set_last_err(char *s)         /* prend s */
+{
+    g_mutex_lock(&mu);
+    g_free(last_err);
+    last_err = s;
+    g_mutex_unlock(&mu);
+}
+
+char *ac4_fail_text(void)
+{
+    g_mutex_lock(&mu);
+    char *s = last_err && *last_err ? g_strdup(last_err) : NULL;
+    g_mutex_unlock(&mu);
+    return s;
+}
+
+/* Fin du journal de ffmpeg (64 Ko au plus), g_free. */
+static char *ff_log_tail(void)
+{
+    FILE *f = ff_log ? fopen(ff_log, "rb") : NULL;
+    if (!f) return NULL;
+    long want = 65536;
+    if (fseek(f, 0, SEEK_END) == 0) {
+        long sz = ftell(f);
+        if (sz < want) want = sz;
+        fseek(f, sz - want, SEEK_SET);
+    }
+    char *b = g_malloc((gsize)want + 1);
+    size_t n = fread(b, 1, (size_t)want, f);
+    b[n] = 0;
+    fclose(f);
+    return b;
+}
+
 /* ---- relais ffmpeg --------------------------------------------------------- */
 static void kill_proc(void)
 {
@@ -110,6 +199,7 @@ void ac4_stop(void)
 {
     if (check_id) { g_source_remove(check_id); check_id = 0; }
     if (!ac4_on) return;
+    ac4_log("relais arrêté (zapping vers une chaîne normale, arrêt ou fichier)");
     ac4_on = FALSE;
     g_atomic_int_inc(&gen);
     kill_proc();
@@ -123,31 +213,47 @@ static void child_setup(gpointer ud)
 #endif
 }
 
-static char *log_path(void)
-{
-    return g_build_filename(g_get_user_runtime_dir(), "HomeRunPlayer-ffmpeg.log", NULL);
-}
-
-/* Lance ffmpeg sur url ; renvoie le processus (sortie MPEG-TS sur stdout), ou NULL. */
+/* Lance ffmpeg sur url ; renvoie le processus (sortie MPEG-TS sur stdout), ou NULL (cause dans last_err). */
 static GSubprocess *spawn(const char *url)
 {
-    char *exe = ffmpeg_path(), *lg = log_path();
+    char *exe = ffmpeg_path();
+    const char *argv[] = { exe, "-hide_banner", "-nostdin", "-loglevel", "level+verbose", "-stats", "-stats_period", "10",
+        "-fflags", "+genpts+discardcorrupt", "-probesize", "5000000", "-analyzeduration", "3000000", "-i", url,
+        "-map", "0:v:0?", "-map", "0:a?", "-c:v", "copy", "-c:a", "ac3", "-b:a", "384k", "-f", "mpegts", "pipe:1", NULL };
+    GString *cmd = g_string_new(NULL);
+    for (int i = 0; argv[i]; i++) {
+        char *q = g_shell_quote(argv[i]);
+        g_string_append_printf(cmd, "%s%s", i ? " " : "", q);
+        g_free(q);
+    }
     GSubprocessLauncher *l = g_subprocess_launcher_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE);
-    g_subprocess_launcher_set_stderr_file_path(l, lg);
+    int fd = ff_log ? g_open(ff_log, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600) : -1;
+    if (fd >= 0) {                                         /* en-tête de ce lancement dans le journal de ffmpeg */
+        GDateTime *t = g_date_time_new_now_local();
+        char *ts = g_date_time_format(t, "%Y-%m-%d %H:%M:%S");
+        char *h = g_strdup_printf("\n=== %s  HomeRun Player %s — %s\n", ts, APP_VERSION, cmd->str);
+        if (write(fd, h, strlen(h)) < 0) { /* journal plein ou illisible : tant pis */ }
+        g_free(h);
+        g_free(ts);
+        g_date_time_unref(t);
+        g_subprocess_launcher_take_stderr_fd(l, fd);
+    }
     g_subprocess_launcher_set_child_setup(l, child_setup, NULL, NULL);
     g_subprocess_launcher_set_cwd(l, ac4_dir);
     GError *e = NULL;
-    GSubprocess *p = g_subprocess_launcher_spawn(l, &e, exe, "-hide_banner", "-nostdin", "-loglevel", "warning",
-        "-fflags", "+genpts+discardcorrupt", "-probesize", "5000000", "-analyzeduration", "3000000", "-i", url,
-        "-map", "0:v:0?", "-map", "0:a?", "-c:v", "copy", "-c:a", "ac3", "-b:a", "384k", "-f", "mpegts", "pipe:1", NULL);
+    GSubprocess *p = g_subprocess_launcher_spawnv(l, argv, &e);
     if (!p) {
-        g_warning("ffmpeg AC-4 : %s", e ? e->message : "?");
+        const char *why = e ? e->message : "?";
+        g_warning("ffmpeg AC-4 : %s", why);
+        ac4_log("ÉCHEC du lancement de ffmpeg (%s) : %s", why, cmd->str);
+        set_last_err(TF(S_ac4_ff_nostart, why));
         if (e) g_error_free(e);
-    } else if (hr_debug) {
-        g_message("relais AC-4 : ffmpeg lancé sur %s (journal %s)", url, lg);
+    } else {
+        ac4_log("ffmpeg lancé, pid %s : %s", g_subprocess_get_identifier(p) ? g_subprocess_get_identifier(p) : "?", cmd->str);
+        if (hr_debug) g_message("relais AC-4 : ffmpeg lancé sur %s (journal %s)", url, ff_log ? ff_log : "-");
     }
     g_object_unref(l);
-    g_free(lg);
+    g_string_free(cmd, TRUE);
     g_free(exe);
     return p;
 }
@@ -178,8 +284,13 @@ static gpointer client_thread(gpointer pv)
         if (strstr(req, "\r\n\r\n")) break;
     }
     req[n] = 0;
+    char l1[200];
+    size_t k1 = strcspn(req, "\r\n");
+    g_strlcpy(l1, req, MIN(k1 + 1, sizeof l1));
     int g = -1;
+    ac4_log("connexion de libVLC : « %s » (génération attendue %d)", l1, g_atomic_int_get(&gen));
     if (sscanf(req, "GET /ac4/%d", &g) != 1 || g != g_atomic_int_get(&gen)) {
+        ac4_log("  → 404 (ancienne génération ou requête inconnue)");
         static const char nf[] = "HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\n\r\n";
         send_all(s, nf, sizeof nf - 1);
         close(s);
@@ -189,9 +300,11 @@ static gpointer client_thread(gpointer pv)
     g_mutex_lock(&mu);
     char *url = g_strdup(src);
     g_mutex_unlock(&mu);
+    ac4_log("  source : %s", url ? url : "(aucune)");
     GSubprocess *p = url ? spawn(url) : NULL;
     g_free(url);
     if (!p) {
+        ac4_log("  → 503 (ffmpeg non lancé)");
         static const char er[] = "HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n";
         send_all(s, er, sizeof er - 1);
         close(s);
@@ -204,22 +317,61 @@ static gpointer client_thread(gpointer pv)
     if (old) { g_subprocess_force_exit(old); g_subprocess_wait(old, NULL, NULL); g_object_unref(old); }
 
     static const char ok[] = "HTTP/1.0 200 OK\r\nContent-Type: video/mp2t\r\nCache-Control: no-cache\r\n\r\n";
+    gint64 t0 = g_get_monotonic_time(), last = t0;
+    guint64 total = 0;
+    const char *why = "réponse 200 non envoyée à libVLC";
     if (send_all(s, ok, sizeof ok - 1)) {
         GInputStream *in = g_subprocess_get_stdout_pipe(p);
         char *buf = g_malloc(188 * 1024);
-        gssize rd;
-        while (g == g_atomic_int_get(&gen) && (rd = g_input_stream_read(in, buf, 188 * 1024, NULL, NULL)) > 0)
-            if (!send_all(s, buf, (size_t)rd)) break;
+        why = "fin de la sortie de ffmpeg (ffmpeg arrêté)";
+        for (;;) {
+            if (g != g_atomic_int_get(&gen)) { why = "zapping (nouvelle génération)"; break; }
+            gssize rd = g_input_stream_read(in, buf, 188 * 1024, NULL, NULL);
+            if (rd <= 0) break;
+            if (!total) ac4_log("  premiers octets de ffmpeg après %lld ms", (long long)((g_get_monotonic_time() - t0) / 1000));
+            total += (guint64)rd;
+            if (!send_all(s, buf, (size_t)rd)) { why = "libVLC a fermé la connexion"; break; }
+            gint64 now = g_get_monotonic_time();
+            if (now - last >= 30 * G_USEC_PER_SEC) {
+                last = now;
+                ac4_log("  … %llu Ko relayés en %lld s", (unsigned long long)(total / 1024), (long long)((now - t0) / G_USEC_PER_SEC));
+            }
+        }
         g_free(buf);
     }
-    close(s);
-    /* fin du flux, zapping ou libVLC parti : ce ffmpeg-là s'arrête */
+    gboolean mine = g == g_atomic_int_get(&gen);
+    gboolean ended = !strncmp(why, "fin de la sortie", 16);
+    if (!mine && ended) { why = "zapping (ffmpeg arrêté par l'appli)"; ended = FALSE; }
+    /* ffmpeg s'est arrêté tout seul : on lui laisse 2 s pour finir, afin d'avoir son code de sortie */
+    for (int i = 0; ended && i < 40 && g_subprocess_get_identifier(p); i++) g_usleep(50000);
     g_mutex_lock(&mu);
     if (proc == p) { g_object_unref(proc); proc = NULL; }
     g_mutex_unlock(&mu);
     g_subprocess_force_exit(p);
     g_subprocess_wait(p, NULL, NULL);
+    int code = -1, sig = 0;
+    if (g_subprocess_get_if_exited(p)) code = g_subprocess_get_exit_status(p);
+    else if (g_subprocess_get_if_signaled(p)) sig = g_subprocess_get_term_sig(p);
     g_object_unref(p);
+    char *how = code >= 0 ? g_strdup_printf("code de sortie de ffmpeg %d", code)
+              : sig ? g_strdup_printf("ffmpeg arrêté par le signal %d", sig) : g_strdup("code de sortie de ffmpeg inconnu");
+    ac4_log("  relais terminé : %s ; %llu Ko en %lld s ; %s", why, (unsigned long long)(total / 1024),
+            (long long)((g_get_monotonic_time() - t0) / G_USEC_PER_SEC), how);
+    g_free(how);
+    if (mine && ended) {                                   /* cause pour l'écran, avant que libVLC ne voie la fin */
+        char *tail = ff_log_tail(), e[300];
+        ffmpeg_log_error(tail, e, sizeof e);
+        g_free(tail);
+        size_t el = strlen(e);
+        if (!el) g_snprintf(e, sizeof e, code >= 0 ? "code %d" : "signal %d", code >= 0 ? code : sig);
+        else if (code > 0) g_snprintf(e + el, sizeof e - el, " (code %d)", code);
+        else if (code < 0 && sig) g_snprintf(e + el, sizeof e - el, " (signal %d)", sig);
+        set_last_err(TF(S_ac4_ff_stopped, e));
+        char *t = ac4_fail_text();
+        ac4_log("  erreur affichée : %s", t ? t : "");
+        g_free(t);
+    }
+    close(s);
     if (hr_debug) g_message("relais AC-4 : connexion /ac4/%d terminée", g);
     return NULL;
 }
@@ -273,6 +425,10 @@ char *ac4_play_url(const char *url)
     int g = g_atomic_int_add(&gen, 1) + 1;
     kill_proc();
     ac4_on = TRUE;
+    set_last_err(NULL);
+    int i = playlist_find_url(&app.ch, url);
+    ac4_log("relais pour « %s » (%s) : génération %d, http://127.0.0.1:%d/ac4/%d", i >= 0 ? app.ch.v[i].name : "?", url, g,
+            lsn_port, g);
     return g_strdup_printf("http://127.0.0.1:%d/ac4/%d", lsn_port, g);
 }
 
@@ -302,10 +458,22 @@ static gboolean check_cb(gpointer p)
     libvlc_media_track_t **tr = NULL;
     unsigned n = libvlc_media_tracks_get(m, &tr);
     int video = 0, audio_ok = 0;
+    GString *seen = g_string_new(NULL);
     for (unsigned i = 0; i < n; i++) {
         if (tr[i]->i_type == libvlc_track_video) video++;
         else if (tr[i]->i_type == libvlc_track_audio && audio_codec_ok(tr[i]->i_codec)) audio_ok++;
+        char fc[5];
+        memcpy(fc, &tr[i]->i_codec, 4);
+        fc[4] = 0;
+        for (int k = 0; k < 4; k++) if ((unsigned char)fc[k] < 32 || (unsigned char)fc[k] > 126) fc[k] = '?';
+        g_string_append_printf(seen, "%s%s:%s%s%s", i ? ", " : "",
+                               tr[i]->i_type == libvlc_track_audio ? "audio" : tr[i]->i_type == libvlc_track_video ? "vidéo" :
+                               tr[i]->i_type == libvlc_track_text ? "texte" : "?", fc,
+                               tr[i]->psz_language ? "/" : "", tr[i]->psz_language ? tr[i]->psz_language : "");
     }
+    ac4_log("pistes de « %s » : %s → %s", app.ch.v[idx].name, n ? seen->str : "(aucune)",
+            !video ? "pas d'image, rien à faire" : audio_ok ? "son lisible par VLC" : "AUCUN son lisible : chaîne notée AC-4");
+    g_string_free(seen, TRUE);
     if (tr) libvlc_media_tracks_release(tr, n);
     libvlc_media_release(m);
     if (hr_debug) g_message("AC-4 ? %d piste(s) vidéo, %d piste(s) son lisible(s)", video, audio_ok);
@@ -359,9 +527,12 @@ static void dl_work(gpointer p)
 {
     Dl *d = p;
     gsize len = 0;
+    ac4_log("téléchargement de ffmpeg AC-4 : %s", AC4_PKG_URL);
     char *e = NULL, *buf = net_get_bin(AC4_PKG_URL, 600000, &len, &e);
+    ac4_log("  reçu %" G_GSIZE_FORMAT " octets%s%s", len, buf ? "" : ", erreur : ", buf ? "" : e ? e : "?");
     if (!buf) { d->err = e ? e : g_strdup("?"); return; }
     char *hex = g_compute_checksum_for_data(G_CHECKSUM_SHA256, (const guchar *)buf, len);
+    ac4_log("  SHA-256 %s (attendu %s) : %s", hex, AC4_PKG_SHA, g_ascii_strcasecmp(hex, AC4_PKG_SHA) ? "DIFFÉRENT" : "conforme");
     if (g_ascii_strcasecmp(hex, AC4_PKG_SHA)) {
         d->err = g_strdup(T(S_ac4_bad_sha));
     } else {
@@ -383,6 +554,7 @@ static void dl_work(gpointer p)
         }
         if (tar) g_bytes_unref(tar);
     }
+    ac4_log("  installation : %s", d->err ? d->err : "réussie");
     g_free(hex);
     g_free(buf);
 }
@@ -429,6 +601,37 @@ void ac4_init(void)
 {
     const char *o = g_getenv("HR_AC4_DIR");   /* essais : autre dossier de ffmpeg */
     ac4_dir = o && *o ? g_strdup(o) : g_build_filename(g_get_user_data_dir(), "homerun-player", "ffmpeg-ac4", NULL);
+    app_log = rt_path("HomeRunPlayer-ac4.log");
+    ff_log = rt_path("HomeRunPlayer-ffmpeg.log");
+    rotate(app_log);
+    rotate(ff_log);
+    char *exe = ffmpeg_path();
+    GStatBuf st;
+    gboolean has = !g_stat(exe, &st);
+    ac4_log("=== HomeRun Player %s — option son AC-4 %s ; ffmpeg %s (%s, %lld octets)", APP_VERSION,
+            cfg.ac4 ? "ACTIVÉE" : "désactivée", has && ac4_installed() ? "présent" : "ABSENT", exe, has ? (long long)st.st_size : 0LL);
+    g_free(exe);
+}
+
+/* Bouton « Journaux AC-4… » : ouvre les deux journaux avec l'application par défaut. */
+void ac4_open_logs(GtkWindow *parent)
+{
+    const char *f[2] = { app_log, ff_log };
+    gboolean any = FALSE;
+    for (int i = 0; i < 2; i++) {
+        if (!f[i] || !g_file_test(f[i], G_FILE_TEST_IS_REGULAR)) continue;
+        any = TRUE;
+        char *uri = g_filename_to_uri(f[i], NULL, NULL);
+        GError *e = NULL;
+        if (uri && !g_app_info_launch_default_for_uri(uri, NULL, &e)) {
+            char *m = g_strdup_printf("%s\n\n%s", f[i], e ? e->message : "?");
+            ui_message(parent, APP_NAME, m);
+            g_free(m);
+        }
+        if (e) g_error_free(e);
+        g_free(uri);
+    }
+    if (!any) ui_message(parent, APP_NAME, T(S_ac4_no_logs));
 }
 
 const char *ac4_folder(void) { return ac4_dir; }

@@ -68,7 +68,21 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
   relue par un relais : ffmpeg lit le flux du tuner, copie l'image et convertit le son en AC-3, servi à libVLC
   par un petit serveur HTTP local (127.0.0.1).  Sans l'option ou sans ffmpeg : message « Son AC-4 (ATSC 3.0)
   illisible par VLC ».  Image principale seulement (pas l'encart PIP) ; les enregistrements gardent le flux
-  d'origine.  ffmpeg s'arrête au zapping et avec l'appli ; journal : `$XDG_RUNTIME_DIR/HomeRunPlayer-ffmpeg.log`.
+  d'origine.  ffmpeg s'arrête au zapping et avec l'appli.
+  Si ffmpeg s'arrête, l'image affiche sa cause à la place du seul « Flux interrompu » : « Son AC-4 : ffmpeg s'est
+  arrêté — <première erreur de ffmpeg> (code N) », ou « Son AC-4 : ffmpeg n'a pas pu démarrer (<raison>) » ; les
+  nouvelles tentatives continuent.
+  **Journaux** (⚙ Paramètres › Lecture › « Journaux AC-4… » les ouvre), dans `$XDG_RUNTIME_DIR` (souvent
+  `/run/user/1000`, sinon `/tmp`), bornés à 4 Mo (l'ancien est gardé en `.old`) :
+  - `HomeRunPlayer-ac4.log` : ce que fait l'appli, horodaté à la milliseconde — en-tête (version, option, ffmpeg
+    présent ou non, chemin, taille), pistes vues par la détection, relais (chaîne, source, génération, adresse
+    locale), connexions de libVLC, ligne de commande et pid de ffmpeg, délai des premiers octets, octets relayés
+    toutes les 30 s, fin du relais (raison, Ko, durée, code de sortie ou signal), événements de libVLC pendant le
+    relais, téléchargement et SHA-256 ;
+  - `HomeRunPlayer-ffmpeg.log` : la sortie de ffmpeg (`-loglevel level+verbose`, statistiques toutes les 10 s), en
+    ajout, chaque lancement précédé d'une ligne `=== date  HomeRun Player version — ligne de commande`.
+  Pour les lire : `less "$XDG_RUNTIME_DIR/HomeRunPlayer-ac4.log"`, ou les erreurs seules :
+  `grep -E '\[(error|fatal)\]' "$XDG_RUNTIME_DIR/HomeRunPlayer-ffmpeg.log"`.
 - **6 langues** (fr, en, es, de, it, pt), langue du système par défaut, ⚙ › Langue.
 
 Réglages : `~/.config/homerun-player/settings.ini` (positions de lecture des enregistrements : `positions.ini`).
@@ -148,6 +162,8 @@ ou, depuis l'archive : `tar xzf HomeRunPlayer-3.7-linux-x86_64.tar.gz && ./HomeR
   playlist chargée, dernière chaîne reprise, images affichées, capture d'écran.
   Puis essai du relais AC-4 : la chaîne 3 (image seule, comme une chaîne ATSC 3.0 pour VLC) doit être notée,
   relue par ffmpeg (`FFMPEG_AC4`, sinon celui du système) et ses images affichées.
+  Ensuite le faux tuner sert des octets illisibles sur cette chaîne (`--bad-ac4`) : ffmpeg doit échouer et
+  l'image afficher « Son AC-4 : ffmpeg s'est arrêté — … Invalid data found when processing input (code N) ».
   Enfin détection : sans adresse saisie, la requête UDP doit atteindre le faux tuner (`--udp`), dont la
   lineup est adoptée et chargée.
 - `HR_DEBUG=1 ./build/homerun-player` : messages de diagnostic (événements libVLC, taille de l'image, relais AC-4).

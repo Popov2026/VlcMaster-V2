@@ -17,6 +17,7 @@ Guide : /guide.json renvoie un faux guide (le vrai vient de api.hdhomerun.com).
 import argparse
 import json
 import os
+import random
 import socket
 import struct
 import threading
@@ -83,6 +84,18 @@ class H(BaseHTTPRequestHandler):
         elif u.path.startswith("/stream/"):
             ts = opts.ts_ac4 if opts.ts_ac4 and u.path == "/stream/3.ts" else opts.ts
             print("[fake_tuner] flux", u.path, "pour", self.headers.get("User-Agent", "?"), flush=True)
+            if opts.bad_ac4 and u.path == "/stream/3.ts" and os.path.exists(opts.bad_ac4):
+                junk = random.Random(3).randbytes(2 << 20)      # ni MPEG-TS ni rien de connu : ffmpeg échoue
+                print("[fake_tuner] flux illisible pour", u.path, flush=True)
+                self.send_response(200)
+                self.send_header("Content-Type", "video/mp2t")
+                self.send_header("Content-Length", str(len(junk)))
+                self.end_headers()
+                try:
+                    self.wfile.write(junk)
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+                return
             if not ts:
                 self.send(503, "no tuner available", "text/plain")
                 return
@@ -147,6 +160,7 @@ def main():
     ap.add_argument("--ts", help="fichier .ts servi pour chaque chaîne")
     ap.add_argument("--ts-ac4", help="fichier .ts servi pour la chaîne 3 (essai du relais AC-4)")
     ap.add_argument("--udp", action="store_true", help="répondre à la détection UDP (port 65001)")
+    ap.add_argument("--bad-ac4", help="si ce fichier existe, la chaîne 3 sert des octets illisibles (échec du relais AC-4)")
     ap.add_argument("--real", help="adresse des flux du vrai tuner, ex. http://192.168.1.90:5004/auto")
     opts = ap.parse_args()
     print(f"Faux HDHomeRun : http://127.0.0.1:{opts.port}/lineup.m3u", flush=True)

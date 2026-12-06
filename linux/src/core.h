@@ -147,4 +147,11 @@ typedef struct { char label[24]; int w, h; } SizePreset;
    largeur paire).  Tailles hors 64…8192 ignorées.  Renvoie le nombre de tailles (≤ max). */
 int parse_sizes(const char *s, SizePreset *out, int max);
 
+/* ---- Journal de ffmpeg (relais AC-4) ---------------------------------------- */
+/* Cause à afficher, d'après le texte du journal (-loglevel level+verbose) : dans le dernier lancement (après la
+   dernière ligne « === »), la première ligne [error] ou [fatal], sinon la dernière ligne utile (non vide, hors
+   « non-existing PPS », « Last message repeated », statistiques, [info] et [verbose]) ; préfixes « [xxx @ 0x…] »
+   et « [error] » retirés.  out = "" si rien. */
+void ffmpeg_log_error(const char *text, char *out, size_t cap);
+
 #endif
