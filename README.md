@@ -64,6 +64,8 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
     regardé (1 à 4 Go au plus pour 30 min selon la chaîne), effacé au fur et à mesure et à la fermeture ;
   - fonctionnement : l'appli lit le flux du tuner en continu et le sert à libVLC par un petit serveur local (127.0.0.1) ;
     un seul tuner est utilisé, comme sans l'option. Moteur VLC seulement.
+  - **journal** : `%TEMP%\HomeRunPlayer-timeshift.log` (connexions, pauses, fin du flux du tuner) ; si le différé est
+    perdu, la ligne « DIFFÉRÉ PERDU » en donne la cause (retour au direct demandé, changement de chaîne, coupure du flux…).
 - **Son des chaînes ATSC 3.0** (États-Unis, option, ⚙ Paramètres › Moteur) : ces chaînes diffusent le son en Dolby **AC-4**,
   que VLC ne sait pas décoder (image sans son) :
   - le bouton **Télécharger ffmpeg AC-4 et activer** installe `ffmpeg.exe` (compilé depuis [librempeg](https://github.com/librempeg/librempeg),

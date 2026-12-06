@@ -21,6 +21,9 @@
  * mesure, au retour au direct, au changement de chaîne et à la fermeture ; ceux
  * d'une session interrompue (plantage) sont effacés au démarrage suivant.
  *
+ * Journal : %TEMP%\HomeRunPlayer-timeshift.log (connexions, pauses, fin du flux du tuner, nouvelle
+ * lecture et sa cause) ; quand le différé est perdu, la ligne « DIFFÉRÉ PERDU » dit pourquoi.
+ *
  * Inclus par vlcmaster.c après mpc.h.
  */
 #include <winsock2.h>
@@ -60,6 +63,41 @@ static wchar_t   g_tsBadgeTxt[96];
 
 static void RequestPlayCur(void);
 
+/* ------------------------------------------------------------------ */
+/* Journal du différé                                                  */
+/* ------------------------------------------------------------------ */
+static SRWLOCK     g_tsLogLock = SRWLOCK_INIT;
+static const char *g_tsWhy;                 /* cause de la prochaine nouvelle lecture (TsPlayUrl) */
+
+static void TsLog(const char *fmt, ...)
+{
+    static wchar_t path[MAX_PATH];
+    char line[1200]; SYSTEMTIME st; GetLocalTime(&st);
+    int n = snprintf(line, sizeof line, "%04u-%02u-%02u %02u:%02u:%02u.%03u  ", st.wYear, st.wMonth, st.wDay,
+                     st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);
+    va_list ap; va_start(ap, fmt);
+    int k = vsnprintf(line + n, sizeof line - (size_t)n - 3, fmt, ap);
+    va_end(ap);
+    if (k < 0) k = 0;
+    n += k; if (n > (int)sizeof line - 3) n = (int)sizeof line - 3;
+    line[n++] = '\r'; line[n++] = '\n';
+    AcquireSRWLockExclusive(&g_tsLogLock);
+    if (!path[0]) {                                     /* premier appel : l'ancien journal trop gros devient .old */
+        wchar_t tmp[MAX_PATH]; GetTempPathW(MAX_PATH, tmp);
+        swprintf(path, MAX_PATH, L"%lsHomeRunPlayer-timeshift.log", tmp);
+        WIN32_FILE_ATTRIBUTE_DATA fa;
+        if (GetFileAttributesExW(path, GetFileExInfoStandard, &fa) && (fa.nFileSizeHigh || fa.nFileSizeLow > 2u * 1024 * 1024)) {
+            wchar_t old[MAX_PATH]; swprintf(old, MAX_PATH, L"%ls.old", path);
+            MoveFileExW(path, old, MOVEFILE_REPLACE_EXISTING);
+        }
+    }
+    HANDLE f = CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_ALWAYS, 0, NULL);
+    if (f != INVALID_HANDLE_VALUE) { DWORD w; WriteFile(f, line, (DWORD)n, &w, NULL); CloseHandle(f); }
+    ReleaseSRWLockExclusive(&g_tsLogLock);
+}
+
+static double TsMo(LONGLONG b) { return (double)b / (1024.0 * 1024.0); }
+
 static void TsSegPath(const TsSess *s, int i, wchar_t *o) { swprintf(o, MAX_PATH, L"%ls-%d.ts", s->base, i); }
 
 /* ------------------------------------------------------------------ */
@@ -80,22 +118,28 @@ static DWORD WINAPI TsWriter(LPVOID pv)
         if (q) {
             DWORD code = 0, cl = sizeof code;
             HttpQueryInfoW(q, HTTP_QUERY_STATUS_CODE | HTTP_QUERY_FLAG_NUMBER, &code, &cl, NULL);
-            if (code && code != 200) { InternetCloseHandle(q); q = NULL; }
-        }
+            if (code && code != 200) { TsLog("tuner : réponse HTTP %lu, pas de flux", code); InternetCloseHandle(q); q = NULL; }
+        } else TsLog("tuner : connexion impossible (erreur %lu)", GetLastError());
         if (q) {
             InterlockedExchangePointer((PVOID volatile *)&s->hreq, q);
-            DWORD n = 0;
-            while (!s->stop && InternetReadFile(q, buf, TS_BUF, &n) && n) {
-                if (s->written - s->sent > TS_MAXBYTES) continue;          /* garde-fou : on jette */
+            DWORD n = 0; BOOL rok;
+            const char *why = "arrêt demandé";
+            while (!s->stop) {
+                rok = InternetReadFile(q, buf, TS_BUF, &n);
+                if (!rok || !n) { why = !rok ? "erreur de lecture du tuner" : "le tuner a fermé le flux"; if (!rok && !s->stop) TsLog("tuner : erreur %lu", GetLastError()); break; }
+                if (s->written - s->sent > TS_MAXBYTES) {                   /* garde-fou : on jette */
+                    static ULONGLONG warned; if (GetTickCount64() - warned > 60000) { warned = GetTickCount64(); TsLog("garde-fou disque : données du tuner jetées"); }
+                    continue;
+                }
                 if (f == INVALID_HANDLE_VALUE) {
                     wchar_t p[MAX_PATH]; TsSegPath(s, s->wseg, p);
                     f = CreateFileW(p, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE, NULL, CREATE_ALWAYS,
                                     FILE_ATTRIBUTE_TEMPORARY | FILE_ATTRIBUTE_NOT_CONTENT_INDEXED, NULL);
-                    if (f == INVALID_HANDLE_VALUE) break;
+                    if (f == INVALID_HANDLE_VALUE) { why = "segment impossible à créer"; TsLog("segment %d : création impossible (erreur %lu)", s->wseg, GetLastError()); break; }
                     segBytes = 0;
                 }
                 DWORD wr = 0;
-                if (!WriteFile(f, buf, n, &wr, NULL) || wr != n) break;      /* disque plein */
+                if (!WriteFile(f, buf, n, &wr, NULL) || wr != n) { why = "écriture impossible (disque plein ?)"; TsLog("segment %d : écriture impossible (erreur %lu)", s->wseg, GetLastError()); break; }
                 segBytes += n;
                 EnterCriticalSection(&s->cs);
                 s->written += n;
@@ -103,6 +147,8 @@ static DWORD WINAPI TsWriter(LPVOID pv)
                 LeaveCriticalSection(&s->cs);
                 SetEvent(s->ev);
             }
+            if (s->stop) why = "arrêt demandé";
+            TsLog("copie du tuner terminée : %s (%.1f Mo reçus, %.1f Mo envoyés à libVLC)", why, TsMo(s->written), TsMo(s->sent));
             HINTERNET q2 = (HINTERNET)InterlockedExchangePointer((PVOID volatile *)&s->hreq, NULL);
             if (q2) InternetCloseHandle(q2);
         }
@@ -142,6 +188,7 @@ static DWORD WINAPI TsConn(LPVOID pv)
         LeaveCriticalSection(&g_tsCs);
     }
     if (!s) {
+        TsLog("connexion refusée (404) : « %.60s » (génération actuelle %ld)", req, (long)g_tsGen);
         static const char nf[] = "HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
         TsSendAll(c, nf, (int)sizeof nf - 1);
         closesocket(c);
@@ -160,6 +207,7 @@ static DWORD WINAPI TsConn(LPVOID pv)
         if (d) break;
         WaitForSingleObject(s->ev, 100);
     }
+    TsLog("connexion de libVLC n°%ld (génération %ld) : %s", (long)g_tsSessN, gen, ok ? "flux du tuner reçu" : "pas de flux du tuner (503)");
     if (ok) {
         static const char hdr[] = "HTTP/1.0 200 OK\r\nContent-Type: video/mp2t\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n";
         ok = TsSendAll(c, hdr, (int)sizeof hdr - 1);
@@ -172,6 +220,7 @@ static DWORD WINAPI TsConn(LPVOID pv)
     int rseg = 0;
     HANDLE rf = INVALID_HANDLE_VALUE;
     wchar_t p[MAX_PATH];
+    const char *why = "fin";
     while (ok && buf) {
         if (rf == INVALID_HANDLE_VALUE) {
             TsSegPath(s, rseg, p);
@@ -179,15 +228,15 @@ static DWORD WINAPI TsConn(LPVOID pv)
                              FILE_ATTRIBUTE_TEMPORARY, NULL);
             if (rf == INVALID_HANDLE_VALUE) {                  /* pas encore créé par le writer */
                 EnterCriticalSection(&s->cs); int d = s->wdone; LeaveCriticalSection(&s->cs);
-                if (d) break;
+                if (d) { why = "flux du tuner terminé"; break; }
                 WaitForSingleObject(s->ev, 200);
                 continue;
             }
         }
         DWORD n = 0;
-        if (!ReadFile(rf, buf, TS_BUF, &n, NULL)) break;
+        if (!ReadFile(rf, buf, TS_BUF, &n, NULL)) { why = "lecture d'un segment impossible"; TsLog("segment %d : lecture impossible (erreur %lu)", rseg, GetLastError()); break; }
         if (n) {
-            if (!TsSendAll(c, (const char *)buf, (int)n)) break;     /* libVLC a fermé (zapping, arrêt) */
+            if (!TsSendAll(c, (const char *)buf, (int)n)) { why = "libVLC a fermé la connexion"; break; }     /* zapping, arrêt */
             InterlockedExchangeAdd64(&s->sent, (LONGLONG)n);
             continue;
         }
@@ -195,19 +244,21 @@ static DWORD WINAPI TsConn(LPVOID pv)
         if (complete || d) {
             /* Le writer a fini ce segment : une dernière lecture récupère ce qui a pu arriver entre-temps. */
             if (ReadFile(rf, buf, TS_BUF, &n, NULL) && n) {
-                if (!TsSendAll(c, (const char *)buf, (int)n)) break;
+                if (!TsSendAll(c, (const char *)buf, (int)n)) { why = "libVLC a fermé la connexion"; break; }
                 InterlockedExchangeAdd64(&s->sent, (LONGLONG)n);
                 continue;
             }
-            if (!complete) break;                              /* flux du tuner terminé */
+            if (!complete) { why = "flux du tuner terminé, tout a été envoyé"; break; }
             CloseHandle(rf); rf = INVALID_HANDLE_VALUE;
             DeleteFileW(p);
             rseg++;
+            TsLog("segment %d lu ; en attente : %.1f Mo", rseg - 1, TsMo(s->written - s->sent));
             continue;
         }
         WaitForSingleObject(s->ev, 300);
     }
 
+    TsLog("connexion de libVLC terminée : %s ; %.1f Mo non lus effacés", why, TsMo(s->written - s->sent));
     /* Fin : arrête la copie du tuner (libère le tuner), efface les segments restants. */
     InterlockedExchange(&s->stop, 1);
     HINTERNET q = (HINTERNET)InterlockedExchangePointer((PVOID volatile *)&s->hreq, NULL);
@@ -359,6 +410,7 @@ static void TsBadgeUpdate(void)
 static void TsLive(void)
 {
     if (!g_tsOn || (!g_tsPauseAt && TsDelayMs() < 1000)) return;
+    g_tsWhy = "retour au direct demandé (pastille, touche D ou menu)";
     RequestPlayCur();
     Flash(TR(L"Retour au direct"));
 }
@@ -407,6 +459,10 @@ static void TsCreate(HWND owner)
    Remet le différé à zéro (nouvelle connexion = direct). */
 static void TsPlayUrl(const char *chUrl, char *out, size_t cap)
 {
+    const char *why = g_tsWhy ? g_tsWhy : "nouvelle lecture"; g_tsWhy = NULL;
+    ULONGLONG lost = TsDelayMs();
+    if (lost >= 1000) { wchar_t t[24]; char t8[24]; TsFmt(lost, t, 24); WideCharToMultiByte(CP_UTF8, 0, t, -1, t8, 24, NULL, NULL);
+                        TsLog("DIFFÉRÉ PERDU (−%s) : %s", t8, why); }
     g_tsBase = 0; g_tsPauseAt = 0;
     g_tsOn = C.timeshift && !g_engine && !g_fileMode && TsStart();
     if (!g_tsOn) snprintf(out, cap, "%s", chUrl);
@@ -416,6 +472,7 @@ static void TsPlayUrl(const char *chUrl, char *out, size_t cap)
         long gen = InterlockedIncrement(&g_tsGen);
         LeaveCriticalSection(&g_tsCs);
         snprintf(out, cap, "http://127.0.0.1:%d/live/%x/%ld", g_tsPort, g_tsKey, gen);
+        TsLog("lecture via le différé, génération %ld : %s", gen, why);
     }
     KillTimer(g_main, TMR_TS);
     TsBadgeUpdate();
@@ -429,6 +486,8 @@ static void TsOnPause(int pausing)
     if (pausing) { if (!g_tsPauseAt) g_tsPauseAt = now; }
     else if (g_tsPauseAt) { g_tsBase += now - g_tsPauseAt; g_tsPauseAt = 0; }
     if (g_tsBase > TS_MAXDELAY) g_tsBase = TS_MAXDELAY;
+    { wchar_t t[24]; char t8[24]; TsFmt(TsDelayMs(), t, 24); WideCharToMultiByte(CP_UTF8, 0, t, -1, t8, 24, NULL, NULL);
+      TsLog(pausing ? "pause (différé −%s)" : "reprise, différé −%s", t8); }
     SetTimer(g_main, TMR_TS, 500, NULL);
     TsBadgeUpdate();
     UpdateStatus();
@@ -440,6 +499,7 @@ static void TsTick(void)
     if (!g_tsOn) { KillTimer(g_main, TMR_TS); TsBadgeUpdate(); return; }
     if (g_tsPauseAt && TsDelayMs() >= TS_MAXDELAY) {
         g_tsBase = TS_MAXDELAY; g_tsPauseAt = 0;
+        TsLog("différé maximal (30 min) atteint : reprise automatique");
         EngSetPause(0);
         Flash(TR(L"Différé maximal (30 min) atteint : la lecture reprend"));
     }
@@ -453,6 +513,7 @@ static void TsTick(void)
 /* Lecture arrêtée ou passage à un enregistrement : plus de différé affiché. */
 static void TsReset(void)
 {
+    if (g_tsOn && TsDelayMs() >= 1000) TsLog("différé abandonné : arrêt, enregistrement ou relais AC-4");
     g_tsOn = 0; g_tsBase = 0; g_tsPauseAt = 0;
     KillTimer(g_main, TMR_TS);
     TsBadgeUpdate();

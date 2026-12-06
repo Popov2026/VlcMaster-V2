@@ -343,7 +343,7 @@ static void Ac4Check(void)
     p_libvlc_media_release(m);
     if (!video || audioOk) return;
     Ac4Remember(g_ch[g_cur].key);
-    if (C.ac4 && Ac4Installed()) { Flash(TR(L"Son AC-4 : conversion par ffmpeg…")); RequestPlayCur(); }
+    if (C.ac4 && Ac4Installed()) { Flash(TR(L"Son AC-4 : conversion par ffmpeg…")); g_tsWhy = "son AC-4 détecté : relais ffmpeg"; RequestPlayCur(); }
     else {
         wcsncpy(g_flash, TR(L"Son AC-4 (ATSC 3.0) illisible par VLC : voir ⚙ Paramètres › Moteur"), 95);
         g_flash[95] = 0;

@@ -1206,7 +1206,7 @@ static void ToggleMute(void)
 static void TogglePause(void)
 {
     if (g_vlcState != 1) return;
-    if (!g_playing && !g_paused) { g_userStopped = 0; RequestPlayCur(); return; }
+    if (!g_playing && !g_paused) { g_userStopped = 0; g_tsWhy = "lecture relancée (Espace, lecteur arrêté)"; RequestPlayCur(); return; }
     TsOnPause(!g_paused);            /* différé : début / fin de la pause */
     EngSetPause(!g_paused);
 }
@@ -1238,6 +1238,7 @@ static void PlayChannel(int i)
     if (g_vlcState == -1 && !g_engine) ShowVlcMissing(); else SetHostMsg(g_vlcState == -1 ? g_vlcInfo : m);
     g_size[0] = 0;
     SetState(TR(L"Ouverture…"));
+    g_tsWhy = "chaîne choisie (liste, guide, numéro, zapping ou PIP)";
     RequestPlayCur();
     ShowHud();
 }
@@ -2024,6 +2025,12 @@ static void OnVlcEvent(int type, int val)
                          type == EV_Vout ? "Vout" : "?";
         Ac4Log("libVLC : %s (essai %d)", nm, g_retries);
     }
+    if (g_tsOn && type != EV_Buffering && type != EV_Vout) {   /* différé : ce que fait libVLC va au journal */
+        const char *nm = type == EV_Opening ? "Opening" : type == EV_Playing ? "Playing" : type == EV_Paused ? "Paused" :
+                         type == EV_Stopped ? "Stopped" : type == EV_EndReached ? "EndReached" : type == EV_Error ? "Error" : "?";
+        TsLog("libVLC : %s", nm);
+    }
+    int resumed = type == EV_Playing && g_paused;              /* reprise après une pause, pas un début de lecture */
     switch (type) {
     case EV_Opening:   g_playing = 0; g_paused = 0; g_mediaUp = 1; SetState(TR(L"Ouverture…")); break;
     case EV_Buffering:
@@ -2037,6 +2044,7 @@ static void OnVlcEvent(int type, int val)
         EnumChildWindows(g_host, DisableProc, 0);
         SetState(TR(L"En lecture"));
         SetTimer(g_main, TMR_SIZE, 800, NULL);
+        if (resumed) { if (g_rw) RecRowsUpdate(); break; }   /* reprise : pistes et AC-4 déjà vus au début de la lecture */
         if (!PipHasSound()) SetTimer(g_main, TMR_TRACKS, 1500, NULL);   /* langue mémorisée */
         if (!g_acOn && !g_fileMode) SetTimer(g_main, TMR_AC4, 4000, NULL); /* son AC-4 (ATSC 3.0) ? */
         if (g_rw) RecRowsUpdate();
@@ -2727,7 +2735,8 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         switch (w) {
         case TMR_FS: FsTick(); break;
         case TMR_DIGITS: CommitDigits(); break;
-        case TMR_RETRY: KillTimer(h, TMR_RETRY); g_retries++; g_mediaUp = 0; RequestPlayCur(); break;
+        case TMR_RETRY: KillTimer(h, TMR_RETRY); g_retries++; g_mediaUp = 0;
+            g_tsWhy = "nouvelle tentative automatique après une coupure du flux (libVLC : fin ou erreur)"; RequestPlayCur(); break;
         case TMR_FLASH: KillTimer(h, TMR_FLASH); UpdateStatus(); break;
         case TMR_HUD: HideHud(); break;
         case TMR_GUIDE: GuideTimer(); break;
@@ -3404,7 +3413,7 @@ static void SettingsCommand(HWND h, int id, int code)
     case IDS_TIMESHIFT:
         C.timeshift = Button_GetCheck(U.timeshift) == BST_CHECKED;
         /* Chaîne en cours : on la rouvre tout de suite par le bon chemin (direct ou différé). */
-        if (!g_fileMode && !g_engine && g_cur >= 0 && (g_playing || g_paused) && C.timeshift != g_tsOn) RequestPlayCur();
+        if (!g_fileMode && !g_engine && g_cur >= 0 && (g_playing || g_paused) && C.timeshift != g_tsOn) { g_tsWhy = "option « Pause en différé » modifiée"; RequestPlayCur(); }
         break;
     case IDS_SHOWLIST: C.showlist = Button_GetCheck(U.showlist) == BST_CHECKED; LayoutMain(); break;
     case IDS_GUIDE:
@@ -3606,7 +3615,7 @@ static LRESULT CALLBACK SettingsProc(HWND h, UINT msg, WPARAM w, LPARAM l)
     case WM_COMMAND: SettingsCommand(h, LOWORD(w), HIWORD(w)); return 0;
     case WM_NOTIFY:  return SettingsNotify((NMHDR *)l);
     case WM_TIMER:
-        if (w == TMR_REPLAY) { KillTimer(h, TMR_REPLAY); if (g_cur >= 0 && !g_userStopped) RequestPlayCur(); }
+        if (w == TMR_REPLAY) { KillTimer(h, TMR_REPLAY); if (g_cur >= 0 && !g_userStopped) { g_tsWhy = "réglage de lecture modifié (cache, décodage…)"; RequestPlayCur(); } }
         return 0;
     case WM_DESTROY: {
         WINDOWPLACEMENT wp = { sizeof wp };
