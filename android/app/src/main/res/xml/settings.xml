@@ -99,6 +99,11 @@
             app:singleLineTitle="false"
             app:iconSpaceReserved="false" />
         <Preference
+            app:key="ac4_logs"
+            app:title="@string/set_ac4_logs"
+            app:summary="@string/set_ac4_logs_help"
+            app:iconSpaceReserved="false" />
+        <Preference
             app:key="ac4_license"
             app:title="@string/set_ac4_license"
             app:summary="@string/set_ac4_license_help"

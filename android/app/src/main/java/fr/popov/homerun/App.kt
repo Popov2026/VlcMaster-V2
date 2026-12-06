@@ -30,6 +30,7 @@ class App : Application() {
         super.onCreate()
         instance = this
         TimeFmt.refresh(this)
+        Ac4.initLogs(this)                  // journaux du relais AC-4 (bornés, en-tête de session)
         // Format de l'heure : relu à chaque reprise d'un écran (réglage du système ou de Paramètres changé)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityResumed(a: android.app.Activity) = TimeFmt.refresh(a)

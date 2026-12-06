@@ -196,6 +196,12 @@
     <string name="set_audio_delay">Atraso do áudio</string>
     <string name="set_hud">Sobreposição HUD (duração)</string>
     <string name="set_pip_size">Tamanho do PiP (% da largura da imagem)</string>
+    <string name="ac4_ff_stopped">Som AC-4: o ffmpeg parou — %s</string>
+    <string name="ac4_ff_nostart">Som AC-4: o ffmpeg não conseguiu arrancar (%s)</string>
+    <string name="set_ac4_logs">Registos AC-4…</string>
+    <string name="set_ac4_logs_help">O que a app e o ffmpeg fazem ao converter o som: ver ou enviar</string>
+    <string name="ac4_no_log">Ainda não há registo AC-4.</string>
+    <string name="ac4_share">Partilhar</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d gravação em curso</item>
         <item quantity="other">%d gravações em curso</item>

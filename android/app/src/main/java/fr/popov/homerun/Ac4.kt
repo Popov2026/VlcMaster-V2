@@ -1,10 +1,17 @@
 package fr.popov.homerun
 
 import android.content.Context
+import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import org.videolan.libvlc.interfaces.IMedia
 import java.io.File
+import java.io.FileOutputStream
 import java.io.InputStream
+import java.io.RandomAccessFile
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -22,6 +29,12 @@ import java.util.concurrent.atomic.AtomicInteger
  *    d'un codec que VLC sait lire → la chaîne (son URL) est notée comme AC-4.
  *  - Relais (option activée) : ffmpeg lit le flux du tuner, garde l'image et convertit le son en AC-3 ;
  *    un petit serveur HTTP local (127.0.0.1) passe le résultat à libVLC.  Image principale seulement.
+ *
+ *  Journaux (⚙ Paramètres › Journaux AC-4…, dossier files/ de l'appli), bornés à 4 Mo (l'ancien en .old) :
+ *   - HomeRunPlayer-ac4.log : ce que fait l'appli (pistes vues, relais, connexions de libVLC, ligne de
+ *     commande et pid de ffmpeg, octets relayés, fin et code de sortie, événements de libVLC) ;
+ *   - HomeRunPlayer-ffmpeg.log : ffmpeg en mode détaillé, chaque lancement précédé d'un en-tête « === ».
+ *  Si la lecture par le relais échoue, l'image affiche l'erreur de ffmpeg (failText).
  *                                                                              (↔ src/ac4.h)
  */
 object Ac4 {
@@ -46,25 +59,110 @@ object Ac4 {
     fun notice(ctx: Context, name: String): String? =
         runCatching { ctx.assets.open("ffmpeg-ac4/$name").use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull()
 
+    // ------------------------------------------------------------------ journaux
+
+    private const val LOG_MAX = 4L * 1024 * 1024
+    @Volatile private var appLog: File? = null
+    @Volatile private var ffLog: File? = null
+    private val logLock = Any()
+    private fun stamp(fmt: String) = SimpleDateFormat(fmt, Locale.ROOT).format(Date())
+
+    fun appLogFile(ctx: Context) = File(ctx.filesDir, "HomeRunPlayer-ac4.log")
+    fun ffLogFile(ctx: Context) = File(ctx.filesDir, "HomeRunPlayer-ffmpeg.log")
+
+    /** Au démarrage de l'appli : journaux bornés (au-delà de 4 Mo, l'ancien devient .old), en-tête de session. */
+    fun initLogs(ctx: Context) {
+        if (appLog != null) return
+        val a = appLogFile(ctx); val f = ffLogFile(ctx)
+        for (x in listOf(a, f)) if (x.length() > LOG_MAX) { val o = File(x.path + ".old"); o.delete(); x.renameTo(o) }
+        appLog = a; ffLog = f
+        val b = binary(ctx)
+        val ver = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?"
+        log("=== HomeRun Player $ver — option son AC-4 ${if (enabled(ctx)) "ACTIVÉE" else "désactivée"} ; " +
+            "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ABI ${Build.SUPPORTED_ABIS.joinToString(",")} ; " +
+            "ffmpeg ${if (b != null) "présent" else "ABSENT"} (${File(ctx.applicationInfo.nativeLibraryDir, "libffmpeg_ac4.so")}, " +
+            "${b?.length() ?: 0} octets)")
+    }
+
+    /** Ajoute une ligne horodatée (à la milliseconde) au journal de l'appli. */
+    fun log(msg: String) {
+        val f = appLog ?: return
+        synchronized(logLock) {
+            runCatching { FileOutputStream(f, true).use { it.write("${stamp("yyyy-MM-dd HH:mm:ss.SSS")}  $msg\n".toByteArray()) } }
+        }
+    }
+
+    /**
+     * Erreur utile du journal de ffmpeg, pour l'écran : dans le dernier lancement (après le dernier « === »),
+     * la première ligne [error] / [fatal], sinon la dernière ligne non vide ; on ignore les avertissements sans
+     * importance (non-existing PPS, Last message repeated), les statistiques et les lignes [info] / [verbose] ;
+     * préfixes « [mpegts @ 0x…] » et « [error] » retirés.  "" si rien.
+     */
+    fun usefulError(text: String): String {
+        var best: String? = null; var firstErr: String? = null
+        for (raw in text.split('\n', '\r')) {
+            val l = raw.trimStart(' ')
+            if (l.startsWith("===")) { best = null; firstErr = null; continue }
+            if (l.isBlank() || "non-existing PPS" in l || "Last message repeated" in l || l.startsWith("frame=") ||
+                l.startsWith("size=") || "[info]" in l || "[verbose]" in l || "[debug]" in l) continue
+            if (firstErr == null && ("[error]" in l || "[fatal]" in l)) firstErr = l
+            best = l
+        }
+        var r = firstErr ?: best ?: return ""
+        for (pass in 0 until 3) {
+            if (!r.startsWith("[")) break
+            val e = r.indexOf(']'); if (e < 0) break
+            r = r.substring(e + 1).trimStart(' ')
+        }
+        return r.trimEnd()
+    }
+
+    /** Fin du journal de ffmpeg (64 Ko au plus). */
+    private fun ffTail(): String {
+        val f = ffLog ?: return ""
+        return runCatching {
+            RandomAccessFile(f, "r").use { r ->
+                val n = minOf(r.length(), 65536L); r.seek(r.length() - n)
+                val b = ByteArray(n.toInt()); r.readFully(b); String(b, Charsets.UTF_8)
+            }
+        }.getOrDefault("")
+    }
+
+    /** Cause du dernier échec du relais (texte prêt pour l'écran), ou null. */
+    @Volatile private var lastErr: String? = null
+    fun failText(): String? = lastErr
+
     // ------------------------------------------------------------------ détection
 
     private fun fcc(s: String) = s[0].code or (s[1].code shl 8) or (s[2].code shl 16) or (s[3].code shl 24)
     private val audioOk = listOf("mp4a", "a52 ", "eac3", "mpga", "mp3 ", "mp2 ", "lpcm", "araw", "dts ", "opus",
         "vorb", "flac", "alac", "mlp ", "trhd", "s16l", "s16b", "f32l").map(::fcc).toSet()
 
-    /** Image présente et aucune piste son lisible par VLC ? */
-    fun looksLikeAc4(m: IMedia?): Boolean {
+    /** Image présente et aucune piste son lisible par VLC ?  Pistes vues et décision au journal. */
+    fun looksLikeAc4(m: IMedia?, name: String = ""): Boolean {
         m ?: return false
         var video = 0; var audio = 0
+        val seen = ArrayList<String>()
         for (i in 0 until m.trackCount) {
             val t = m.getTrack(i) ?: continue
             when (t.type) {
                 IMedia.Track.Type.Video -> video++
                 IMedia.Track.Type.Audio -> if (t.fourcc in audioOk) audio++
             }
+            val ty = when (t.type) { IMedia.Track.Type.Audio -> "audio"; IMedia.Track.Type.Video -> "vidéo"
+                                     IMedia.Track.Type.Text -> "texte"; else -> "?" }
+            seen += "$ty:${fccName(t.fourcc)}" + (t.language?.takeIf { it.isNotEmpty() }?.let { "/$it" } ?: "")
         }
+        log("pistes de « $name » : ${if (seen.isEmpty()) "(aucune)" else seen.joinToString(", ")} → " +
+            when { video == 0 -> "pas d'image, rien à faire"; audio > 0 -> "son lisible par VLC"
+                   else -> "AUCUN son lisible : chaîne notée AC-4" })
         return video > 0 && audio == 0
     }
+
+    private fun fccName(v: Int): String = String(CharArray(4) { k ->
+        val c = (v ushr (8 * k)) and 0xff
+        if (c in 32..126) c.toChar() else '?'
+    })
 
     // ------------------------------------------------------------------ relais
 
@@ -72,24 +170,27 @@ object Ac4 {
     @Volatile private var server: ServerSocket? = null
     @Volatile private var src: String = ""
     @Volatile private var bin: File? = null
-    @Volatile private var logFile: File? = null
     private var proc: Process? = null
     private val lock = Any()
 
     /** Adresse locale à donner à libVLC si cette chaîne passe par ffmpeg, sinon null (relais arrêté). */
-    fun playUrl(ctx: Context, url: String): String? {
+    fun playUrl(ctx: Context, url: String, name: String = ""): String? {
+        initLogs(ctx)
         val b = binary(ctx)
         if (!enabled(ctx) || b == null || !known(ctx, url) || !serverUp()) { stop(); return null }
         bin = b
-        logFile = File(ctx.cacheDir, "ffmpeg-ac4.log")
         src = url
+        lastErr = null
         val g = gen.incrementAndGet()
         kill()
-        return "http://127.0.0.1:${server!!.localPort}/ac4/$g"
+        val u = "http://127.0.0.1:${server!!.localPort}/ac4/$g"
+        log("relais pour « $name » ($url) : génération $g, $u")
+        return u
     }
 
     /** Zapping vers une chaîne normale, arrêt, fermeture. */
     fun stop() {
+        if (proc != null) log("relais arrêté (zapping vers une chaîne normale, arrêt ou arrière-plan)")
         gen.incrementAndGet()
         kill()
     }
@@ -116,30 +217,81 @@ object Ac4 {
         s.use { sock ->
             val req = readHead(sock.getInputStream())
             val g = Regex("^GET /ac4/(\\d+)").find(req)?.groupValues?.get(1)?.toIntOrNull()
+            log("connexion de libVLC : « ${req.lineSequence().firstOrNull().orEmpty()} » (génération attendue ${gen.get()})")
             val out = sock.getOutputStream()
             if (g == null || g != gen.get()) {
+                log("  → 404 (ancienne génération ou requête inconnue)")
                 out.write("HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\n\r\n".toByteArray()); return
             }
-            val p = spawn() ?: run {
+            log("  source : $src")
+            val sp = spawn() ?: run {
+                log("  → 503 (ffmpeg non lancé)")
                 out.write("HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n".toByteArray()); return
             }
+            val p = sp.first
+            val t0 = SystemClock.elapsedRealtime()
+            var total = 0L; var lastLog = t0
+            var why = "réponse 200 non envoyée à libVLC"
             try {
                 out.write("HTTP/1.0 200 OK\r\nContent-Type: video/mp2t\r\nCache-Control: no-cache\r\n\r\n".toByteArray())
+                why = "fin de la sortie de ffmpeg (ffmpeg arrêté)"
                 val buf = ByteArray(188 * 512)
                 val inp = p.inputStream
-                while (g == gen.get()) {
+                while (true) {
+                    if (g != gen.get()) { why = "zapping (nouvelle génération)"; break }
                     val n = inp.read(buf)
                     if (n < 0) break
-                    out.write(buf, 0, n)
+                    if (total == 0L) log("  premiers octets de ffmpeg après ${SystemClock.elapsedRealtime() - t0} ms")
+                    total += n
+                    try { out.write(buf, 0, n) } catch (e: Exception) { why = "libVLC a fermé la connexion"; break }
+                    val now = SystemClock.elapsedRealtime()
+                    if (now - lastLog >= 30_000) { lastLog = now; log("  … ${total / 1024} Ko relayés en ${(now - t0) / 1000} s") }
                 }
-            } catch (_: Exception) {
-                // libVLC a fermé la connexion (zapping, arrêt)
+            } catch (e: Exception) {
+                if (why.startsWith("fin de la sortie")) why = "lecture de la sortie de ffmpeg : $e"
             } finally {
+                val mine = g == gen.get()
+                if (!mine && why.startsWith("fin de la sortie")) why = "zapping (ffmpeg arrêté par l'appli)"
                 synchronized(lock) { if (proc === p) proc = null }
-                p.destroy()
+                if (mine) p.destroy()
+                val code = exitCode(p, 2000)
+                runCatching { sp.second.join(1500) }          // fin du journal de ffmpeg écrite
+                log("  relais terminé : $why ; ${total / 1024} Ko en ${(SystemClock.elapsedRealtime() - t0) / 1000} s ; " +
+                    "code de sortie de ffmpeg ${code ?: "?"}")
+                // ffmpeg s'est arrêté tout seul : la cause pour l'écran (avant que libVLC ne voie la fin du flux)
+                if (mine && why.startsWith("fin de la sortie")) {
+                    lastErr = stoppedText(usefulError(ffTail()), code)
+                    log("  erreur affichée : $lastErr")
+                }
             }
         }
     }
+
+    /** « Son AC-4 : ffmpeg s'est arrêté — <erreur> (code N) ». */
+    private fun stoppedText(err: String, code: Int?): String {
+        val e = when {
+            err.isEmpty() -> "code ${code ?: "?"}"
+            code != null && code != 0 -> "$err (code $code)"
+            else -> err
+        }
+        val c = App.instanceOrNull()
+        return c?.getString(R.string.ac4_ff_stopped, e) ?: "Son AC-4 : ffmpeg s'est arrêté — $e"
+    }
+
+    /** Code de sortie de ffmpeg (attend au plus [ms]), ou null. */
+    private fun exitCode(p: Process, ms: Long): Int? {
+        val end = SystemClock.elapsedRealtime() + ms
+        while (true) {
+            try { return p.exitValue() } catch (_: IllegalThreadStateException) {}
+            if (SystemClock.elapsedRealtime() >= end) return null
+            Thread.sleep(50)
+        }
+    }
+
+    /** pid du processus (champ interne, faute d'API avant Java 9), ou null. */
+    private fun pid(p: Process): Int? = runCatching {
+        val f = p.javaClass.getDeclaredField("pid"); f.isAccessible = true; f.getInt(p)
+    }.getOrNull()
 
     private fun readHead(i: InputStream): String {
         val sb = StringBuilder()
@@ -152,28 +304,44 @@ object Ac4 {
         return sb.toString()
     }
 
-    private fun spawn(): Process? {
+    /** Lance ffmpeg ; renvoie le processus et le thread qui recopie son journal. */
+    private fun spawn(): Pair<Process, Thread>? {
         val b = bin ?: return null
-        val cmd = listOf(b.absolutePath, "-hide_banner", "-nostdin", "-loglevel", "warning",
+        val cmd = listOf(b.absolutePath, "-hide_banner", "-nostdin", "-loglevel", "level+verbose", "-stats", "-stats_period", "10",
             "-fflags", "+genpts+discardcorrupt", "-probesize", "5000000", "-analyzeduration", "3000000",
             "-i", src, "-map", "0:v:0?", "-map", "0:a?", "-c:v", "copy", "-c:a", "ac3", "-b:a", "384k",
             "-f", "mpegts", "pipe:1")
+        val line = cmd.joinToString(" ")
+        val ffl = ffLog
+        val ver = runCatching { App.instance.packageManager.getPackageInfo(App.instance.packageName, 0).versionName }.getOrNull() ?: "?"
+        // en-tête de ce lancement dans le journal de ffmpeg (ajout : les lancements précédents restent)
+        if (ffl != null) runCatching { FileOutputStream(ffl, true).use {
+            it.write("\n=== ${stamp("yyyy-MM-dd HH:mm:ss")}  HomeRun Player $ver — $line\n".toByteArray()) } }
         return try {
-            // (ProcessBuilder.Redirect n'existe qu'à partir d'Android 8 : entrée fermée, erreurs vidées à la main)
+            // (ProcessBuilder.Redirect n'existe qu'à partir d'Android 8 : entrée fermée, erreurs recopiées à la main)
             val p = ProcessBuilder(cmd).start()
             runCatching { p.outputStream.close() }
-            val log = logFile
-            Thread({
+            val t = Thread({
                 runCatching {
                     p.errorStream.use { e ->
-                        if (log != null) log.outputStream().use { e.copyTo(it) }
-                        else { val b = ByteArray(4096); while (e.read(b) >= 0) Unit }
+                        if (ffl != null) FileOutputStream(ffl, true).use { o ->
+                            val buf = ByteArray(4096)
+                            while (true) { val n = e.read(buf); if (n < 0) break; o.write(buf, 0, n); o.flush() }
+                        }
+                        else { val bb = ByteArray(4096); while (e.read(bb) >= 0) Unit }
                     }
                 }
-            }, "ac4-log").apply { isDaemon = true }.start()
+            }, "ac4-log").apply { isDaemon = true; start() }
             synchronized(lock) { proc?.destroy(); proc = p }
+            log("ffmpeg lancé, pid ${pid(p) ?: "?"} : $line")
             Log.i(TAG, "ffmpeg lancé : $src")
-            p
-        } catch (e: Exception) { Log.w(TAG, "ffmpeg : $e"); null }
+            p to t
+        } catch (e: Exception) {
+            log("ÉCHEC du lancement de ffmpeg ($e) : $line")
+            Log.w(TAG, "ffmpeg : $e")
+            val why = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+            lastErr = App.instanceOrNull()?.getString(R.string.ac4_ff_nostart, why) ?: "Son AC-4 : ffmpeg n'a pas pu démarrer ($why)"
+            null
+        }
     }
 }

@@ -239,6 +239,12 @@ S = {
 "set_audio_delay": ["Synchro audio", "Audio delay", "Retardo de audio", "Audio-Verzögerung", "Ritardo audio", "Atraso do áudio"],
 "set_hud": ["Incrustation HUD (durée)", "HUD overlay (duration)", "Superposición HUD (duración)", "HUD-Einblendung (Dauer)", "Sovrimpressione HUD (durata)", "Sobreposição HUD (duração)"],
 "set_pip_size": ["Taille du PIP (% de la largeur de l'image)", "PiP size (% of the picture width)", "Tamaño del PiP (% del ancho de la imagen)", "PiP-Größe (% der Bildbreite)", "Dimensione del PiP (% della larghezza dell'immagine)", "Tamanho do PiP (% da largura da imagem)"],
+"ac4_ff_stopped": ["Son AC-4 : ffmpeg s'est arrêté — %s", "AC-4 sound: ffmpeg stopped — %s", "Sonido AC-4: ffmpeg se detuvo — %s", "AC-4-Ton: ffmpeg wurde beendet — %s", "Audio AC-4: ffmpeg si è fermato — %s", "Som AC-4: o ffmpeg parou — %s"],
+"ac4_ff_nostart": ["Son AC-4 : ffmpeg n'a pas pu démarrer (%s)", "AC-4 sound: ffmpeg could not start (%s)", "Sonido AC-4: ffmpeg no pudo iniciarse (%s)", "AC-4-Ton: ffmpeg konnte nicht starten (%s)", "Audio AC-4: ffmpeg non è riuscito ad avviarsi (%s)", "Som AC-4: o ffmpeg não conseguiu arrancar (%s)"],
+"set_ac4_logs": ["Journaux AC-4…", "AC-4 logs…", "Registros AC-4…", "AC-4-Protokolle…", "Log AC-4…", "Registos AC-4…"],
+"set_ac4_logs_help": ["Ce que font l'appli et ffmpeg pendant la conversion du son : à afficher ou à envoyer", "What the app and ffmpeg do while converting the sound: view or send", "Lo que hacen la app y ffmpeg al convertir el sonido: ver o enviar", "Was App und ffmpeg bei der Tonumwandlung tun: anzeigen oder senden", "Cosa fanno l'app e ffmpeg durante la conversione dell'audio: visualizzare o inviare", "O que a app e o ffmpeg fazem ao converter o som: ver ou enviar"],
+"ac4_no_log": ["Aucun journal AC-4 pour l'instant.", "No AC-4 log yet.", "Todavía no hay registro AC-4.", "Noch kein AC-4-Protokoll.", "Nessun log AC-4 per ora.", "Ainda não há registo AC-4."],
+"ac4_share": ["Partager", "Share", "Compartir", "Teilen", "Condividi", "Partilhar"],
 }
 
 PLURALS = {

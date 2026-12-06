@@ -67,6 +67,7 @@ class SettingsActivity : AppCompatActivity() {
                 isVisible = Ac4.notice(ctx, "SOURCE.txt") != null
                 setOnPreferenceClickListener { showNotice("SOURCE.txt", true); true }
             }
+            findPreference<Preference>("ac4_logs")?.setOnPreferenceClickListener { showAc4Logs(); true }
             findPreference<Preference>("tuner")?.setOnPreferenceClickListener {
                 startActivity(Intent(ctx, TunerActivity::class.java)); true
             }
@@ -136,6 +137,46 @@ class SettingsActivity : AppCompatActivity() {
                     if (e.startsWith("content://")) android.net.Uri.decode(e).substringAfterLast('/').substringAfterLast(':') else e
                 }.ifEmpty { getString(R.string.set_pl_epg_auto) }
             }
+        }
+
+        /**
+         * Journaux du relais AC-4 (Ac4.kt) : affichés (fin des fichiers) et à partager en texte (e-mail, messagerie),
+         * ce qui marche aussi depuis une TV ou un téléphone sans gestionnaire de fichiers.
+         */
+        private fun showAc4Logs() {
+            val ctx = requireContext()
+            val files = listOf(Ac4.appLogFile(ctx), Ac4.ffLogFile(ctx)).filter { it.isFile && it.length() > 0 }
+            if (files.isEmpty()) {
+                androidx.appcompat.app.AlertDialog.Builder(ctx).setTitle(R.string.set_ac4_logs)
+                    .setMessage(R.string.ac4_no_log).setPositiveButton(android.R.string.ok, null).show()
+                return
+            }
+            // fin de chaque journal (l'écran et le partage ont leurs limites : ~60 Ko chacun)
+            val text = files.joinToString("\n\n") { f ->
+                val n = minOf(f.length(), 60_000L)
+                val b = java.io.RandomAccessFile(f, "r").use { r -> r.seek(f.length() - n); ByteArray(n.toInt()).also { r.readFully(it) } }
+                "##### ${f.absolutePath} (${f.length() / 1024} Ko)${if (n < f.length()) " — fin" else ""}\n" + String(b, Charsets.UTF_8)
+            }
+            val tv = android.widget.TextView(ctx).apply {
+                this.text = text
+                typeface = android.graphics.Typeface.MONOSPACE
+                textSize = 11f
+                setTextIsSelectable(true)
+                val pad = (12 * resources.displayMetrics.density).toInt()
+                setPadding(pad, pad, pad, pad)
+            }
+            val sv = android.widget.ScrollView(ctx).apply { addView(tv) }
+            androidx.appcompat.app.AlertDialog.Builder(ctx).setTitle(R.string.set_ac4_logs)
+                .setView(sv)
+                .setPositiveButton(R.string.ac4_share) { _, _ ->
+                    val i = Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_SUBJECT, "HomeRun Player — " + getString(R.string.set_ac4_logs).trimEnd('…'))
+                        .putExtra(Intent.EXTRA_TEXT, text)
+                    runCatching { startActivity(Intent.createChooser(i, getString(R.string.ac4_share))) }
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+            sv.post { sv.fullScroll(android.view.View.FOCUS_DOWN) }
         }
 
         /** Texte de assets/ffmpeg-ac4/ (SOURCE.txt, puis LICENSE.txt). */

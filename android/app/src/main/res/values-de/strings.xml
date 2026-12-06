@@ -196,6 +196,12 @@
     <string name="set_audio_delay">Audio-Verzögerung</string>
     <string name="set_hud">HUD-Einblendung (Dauer)</string>
     <string name="set_pip_size">PiP-Größe (% der Bildbreite)</string>
+    <string name="ac4_ff_stopped">AC-4-Ton: ffmpeg wurde beendet — %s</string>
+    <string name="ac4_ff_nostart">AC-4-Ton: ffmpeg konnte nicht starten (%s)</string>
+    <string name="set_ac4_logs">AC-4-Protokolle…</string>
+    <string name="set_ac4_logs_help">Was App und ffmpeg bei der Tonumwandlung tun: anzeigen oder senden</string>
+    <string name="ac4_no_log">Noch kein AC-4-Protokoll.</string>
+    <string name="ac4_share">Teilen</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d Aufnahme läuft</item>
         <item quantity="other">%d Aufnahmen laufen</item>
