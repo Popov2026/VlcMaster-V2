@@ -356,10 +356,26 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         main.view.onWheel = { [weak self] d in self?.changeVolume(5 * d) }
         timeshift.cleanOld()
         Timer.scheduledTimer(timeInterval: 0.5, target: self, selector: #selector(tsTick), userInfo: nil, repeats: true)
-        main.onRetry = { [weak self] n in self?.showOSD(L("retrying", n)) }
+        // Relais AC-4 : la cause donnée par ffmpeg, à la place du seul « Flux interrompu »
+        main.onRetry = { [weak self] n in
+            if let why = Ac4Manager.shared.failText {
+                Ac4Manager.shared.log.write("nouvelle tentative \(n) — \(why)")
+                self?.showOSD(why + "\n" + L("retrying", n), seconds: 30)
+            } else {
+                self?.showOSD(L("retrying", n))
+            }
+        }
         main.onFailed = { [weak self] in
             guard let self = self else { return }
-            self.showOSD(L("cannot_play", self.current?.name ?? ""), seconds: 30)
+            if let why = Ac4Manager.shared.failText {
+                Ac4Manager.shared.log.write("abandon après 5 essais — \(why)")
+                self.showOSD(why, seconds: 60)
+            } else {
+                self.showOSD(L("cannot_play", self.current?.name ?? ""), seconds: 30)
+            }
+        }
+        main.onVLCEvent = { s in
+            if Ac4Manager.shared.active { Ac4Manager.shared.log.write("VLCKit : " + s) }
         }
         main.onDead = { [weak self] in self?.showOSD(L("dead_iptv"), seconds: 30) }
         main.onTracksChanged = { [weak self] in
@@ -683,7 +699,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
     /** Image principale : flux direct, ou relais ffmpeg pour une chaîne AC-4 ; détection 4 s plus tard. */
     private func playMain(_ url: String) {
-        var u = Ac4Manager.shared.playURL(for: url)
+        var u = Ac4Manager.shared.playURL(for: url, name: current?.name ?? "")
         // Pause en différé : chaînes du tuner, hors relais AC-4
         tsClock.reset()
         if Prefs.timeshift && u == url && url.contains(":5004/auto/"), let t = timeshift.url(for: url) {
@@ -707,7 +723,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         let a = Ac4Manager.shared
         guard !a.active, let ch = current, ch.url == ac4URL, main.isPlaying else { return }
         let t = main.trackCodecs()
-        guard Ac4.needsRelay(videoTracks: t.video, audioCodecs: t.audio) else { return }
+        let need = Ac4.needsRelay(videoTracks: t.video, audioCodecs: t.audio)
+        Ac4Manager.shared.log.write("pistes de « \(ch.name) » : \(main.trackSummary()) → "
+            + (t.video == 0 ? "pas d'image, rien à faire" : need ? "AUCUN son lisible : chaîne notée AC-4" : "son lisible par VLC"))
+        guard need else { return }
         a.remember(ch.url)
         if a.wants(ch.url) {
             showOSD(L("ac4_converting"))

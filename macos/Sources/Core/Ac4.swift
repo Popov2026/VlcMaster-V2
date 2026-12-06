@@ -8,6 +8,10 @@ import CommonCrypto
  * son SHA-256 et l'installe dans Application Support.  Une chaîne dont VLC ne trouve aucune piste son
  * lisible (image présente) est notée, puis relue par un relais : ffmpeg lit le flux du tuner, copie
  * l'image et convertit le son en AC-3 ; un petit serveur HTTP local (127.0.0.1) passe le résultat à VLC.
+ * Journaux ($TMPDIR, bornés à 4 Mo, l'ancien gardé en .old) :
+ *  - HomeRunPlayer-ac4.log : ce que fait l'appli (pistes vues, relais, connexions de VLC, lancement de ffmpeg,
+ *    octets relayés, fin et code de sortie, événements de VLCKit, téléchargement) ;
+ *  - HomeRunPlayer-ffmpeg.log : sortie de ffmpeg en mode détaillé, chaque lancement précédé d'un en-tête « === ».
  *                                                                              (↔ src/ac4.h)
  */
 public enum Ac4 {
@@ -37,9 +41,54 @@ public enum Ac4 {
 
     /** Arguments de ffmpeg : image copiée, son converti en AC-3, sortie MPEG-TS sur stdout. */
     public static func ffmpegArgs(src: String) -> [String] {
-        ["-hide_banner", "-nostdin", "-loglevel", "warning", "-fflags", "+genpts+discardcorrupt",
+        ["-hide_banner", "-nostdin", "-loglevel", "level+verbose", "-stats", "-stats_period", "10",
+         "-fflags", "+genpts+discardcorrupt",
          "-probesize", "5000000", "-analyzeduration", "3000000", "-i", src,
          "-map", "0:v:0?", "-map", "0:a?", "-c:v", "copy", "-c:a", "ac3", "-b:a", "384k", "-f", "mpegts", "pipe:1"]
+    }
+
+    /**
+     * Erreur à afficher, tirée du journal de ffmpeg : dans le dernier lancement (après le dernier « === »),
+     * la première ligne [error] ou [fatal] (la plus précise), sinon la dernière ligne utile ; sans les
+     * avertissements sans importance ni les statistiques ; préfixes « [mpegts @ 0x…] [error] » retirés.
+     */
+    public static func lastFfError(_ log: String) -> String? {
+        var best: Substring?, firstErr: Substring?
+        for raw in log.split(omittingEmptySubsequences: true, whereSeparator: { $0.isNewline }) {
+            let l = raw.drop { $0 == " " }
+            if l.hasPrefix("===") { best = nil; firstErr = nil; continue }
+            if l.isEmpty || l.contains("non-existing PPS") || l.contains("Last message repeated")
+                || l.hasPrefix("frame=") || l.hasPrefix("size=") || l.contains("[info]") || l.contains("[verbose]") { continue }
+            if firstErr == nil && (l.contains("[error]") || l.contains("[fatal]")) { firstErr = l }
+            best = l
+        }
+        guard var b = firstErr ?? best else { return nil }
+        for _ in 0..<3 where b.first == "[" {
+            guard let e = b.firstIndex(of: "]") else { break }
+            b = b[b.index(after: e)...].drop { $0 == " " }
+        }
+        let t = b.trimmingCharacters(in: .whitespaces)
+        return t.isEmpty ? nil : t
+    }
+
+    /** Architectures d'un exécutable Mach-O (universel ou non) : ["arm64", "x86_64"]. */
+    public static func machoArchs(_ d: Data) -> [String] {
+        let b = [UInt8](d.prefix(4096))
+        func be32(_ o: Int) -> UInt32 { o + 4 <= b.count ? b[o..<o + 4].reduce(0) { $0 << 8 | UInt32($1) } : 0 }
+        func le32(_ o: Int) -> UInt32 { o + 4 <= b.count ? b[o..<o + 4].reversed().reduce(0) { $0 << 8 | UInt32($1) } : 0 }
+        func name(_ t: UInt32) -> String {
+            switch t { case 0x0100000c: return "arm64"; case 0x01000007: return "x86_64"; default: return String(format: "cpu 0x%x", t) }
+        }
+        switch be32(0) {
+        case 0xcafebabe, 0xcafebabf:
+            let n = Int(be32(4))
+            let step = be32(0) == 0xcafebabe ? 20 : 32
+            return (0..<min(n, 8)).map { name(be32(8 + $0 * step)) }
+        case 0xcffaedfe:   // Mach-O 64 bits petit-boutiste
+            return [name(le32(4))]
+        default:
+            return b.starts(with: Array("#!".utf8)) ? ["script"] : []
+        }
     }
 
     public static func sha256Hex(_ d: Data) -> String {
@@ -93,24 +142,86 @@ public enum Ac4 {
 }
 
 /**
+ * Journal horodaté à la milliseconde (fichier texte UTF-8, en ajout), partagé entre fils.
+ */
+public final class Ac4Log: @unchecked Sendable {
+    public let path: String
+    private let lock = NSLock()
+    public static let maxSize = 4 << 20
+
+    public init(path: String) { self.path = path }
+
+    /** Au-delà de 4 Mo, l'ancien journal devient .old et on repart de zéro. */
+    public static func rotate(_ path: String, max: Int = maxSize) {
+        let fm = FileManager.default
+        guard let a = try? fm.attributesOfItem(atPath: path), let n = a[.size] as? Int, n > max else { return }
+        try? fm.removeItem(atPath: path + ".old")
+        try? fm.moveItem(atPath: path, toPath: path + ".old")
+    }
+
+    public static func stamp(_ d: Date = Date()) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd HH:mm:ss.SSS"
+        return f.string(from: d)
+    }
+
+    public func write(_ s: String) {
+        append(Ac4Log.stamp() + "  " + s + "\n")
+    }
+
+    /** Texte brut ajouté tel quel (en-têtes du journal de ffmpeg). */
+    public func append(_ s: String) {
+        lock.lock(); defer { lock.unlock() }
+        let fm = FileManager.default
+        if !fm.fileExists(atPath: path) { fm.createFile(atPath: path, contents: nil) }
+        guard let h = FileHandle(forWritingAtPath: path) else { return }
+        h.seekToEndOfFile()
+        h.write(Data(s.utf8))
+        h.closeFile()
+    }
+
+    /** Fin du fichier (64 Ko au plus). */
+    public func tail(_ max: Int = 65536) -> String {
+        guard let h = FileHandle(forReadingAtPath: path) else { return "" }
+        defer { h.closeFile() }
+        let size = h.seekToEndOfFile()
+        h.seek(toFileOffset: size > UInt64(max) ? size - UInt64(max) : 0)
+        return String(decoding: h.readDataToEndOfFile(), as: UTF8.self)
+    }
+}
+
+/**
  * Relais local : http://127.0.0.1:<port>/ac4/<génération>.  Chaque connexion de VLC dont la
  * génération est la courante lance ffmpeg sur la source et lui renvoie sa sortie ; zapper ou
  * arrêter change de génération et arrête ffmpeg (les vieilles connexions reçoivent 404).
+ * Quand ffmpeg s'arrête tout seul (ou ne démarre pas), `lastError` donne la cause à afficher.
  */
 public final class Ac4Relay: @unchecked Sendable {
     public let ffmpegPath: String
+    /** Journal de ffmpeg (sa sortie d'erreur, en ajout). */
     public let logPath: String
+    /** Journal de l'appli. */
+    public let log: Ac4Log?
     public private(set) var port = 0
+    /** Textes traduits (fixés par l'appli) : « … ffmpeg s'est arrêté — %@ », « … n'a pas pu démarrer (%@) ». */
+    public static var stoppedFormat = "AC-4 sound: ffmpeg stopped — %@"
+    public static var cannotStartFormat = "AC-4 sound: ffmpeg could not start (%@)"
+    /** Version de l'appli, pour l'en-tête du journal de ffmpeg. */
+    public static var appVersion = ""
 
     private let lock = NSLock()
     private var listenFD: Int32 = -1
     private var gen = 0
     private var src = ""
     private var proc: Process?
+    private var lastErr: String?
+    private var lastCode: Int32?
 
-    public init(ffmpegPath: String, logPath: String) {
+    public init(ffmpegPath: String, logPath: String, log: Ac4Log? = nil) {
         self.ffmpegPath = ffmpegPath
         self.logPath = logPath
+        self.log = log
     }
 
     /** Génération courante (tests). */
@@ -119,20 +230,33 @@ public final class Ac4Relay: @unchecked Sendable {
     /** ffmpeg en cours (tests). */
     public var running: Bool { lock.lock(); defer { lock.unlock() }; return proc?.isRunning ?? false }
 
+    /** Cause du dernier échec du relais en cours (nil si aucun). */
+    public var lastError: String? { lock.lock(); defer { lock.unlock() }; return lastErr }
+
+    /** Code de sortie du dernier ffmpeg (nil si inconnu). */
+    public var lastExitCode: Int32? { lock.lock(); defer { lock.unlock() }; return lastCode }
+
     /** Adresse locale à donner à VLC pour lire src par ffmpeg ; nil si le serveur ne démarre pas. */
-    public func url(for source: String) -> String? {
-        guard serverUp() else { return nil }
+    public func url(for source: String, name: String = "") -> String? {
+        guard serverUp() else {
+            log?.write("ÉCHEC : serveur local du relais non démarré (errno \(errno))")
+            return nil
+        }
         lock.lock()
         src = source
         gen += 1
         let g = gen
+        lastErr = nil
         killLocked()
         lock.unlock()
-        return "http://127.0.0.1:\(port)/ac4/\(g)"
+        let u = "http://127.0.0.1:\(port)/ac4/\(g)"
+        log?.write("relais pour « \(name) » (\(source)) : génération \(g), \(u)")
+        return u
     }
 
     /** Zapping vers une chaîne normale, arrêt : plus de relais. */
     public func stopRelay() {
+        log?.write("relais arrêté (zapping vers une chaîne normale, arrêt ou fichier)")
         lock.lock()
         gen += 1
         killLocked()
@@ -204,6 +328,11 @@ public final class Ac4Relay: @unchecked Sendable {
         _ = sendAll(fd, &b, b.count)
     }
 
+    /** Ligne de commande lisible (journal). */
+    static func commandLine(_ exe: String, _ args: [String]) -> String {
+        ([exe] + args).map { $0.contains(" ") || $0.isEmpty ? "\"\($0)\"" : $0 }.joined(separator: " ")
+    }
+
     private func client(_ c: Int32) {
         defer { Darwin.close(c) }
         var one: Int32 = 1
@@ -221,50 +350,111 @@ public final class Ac4Relay: @unchecked Sendable {
         let parts = line.split(separator: " ")
         var g = -1
         if parts.count >= 2, parts[0] == "GET", parts[1].hasPrefix("/ac4/") { g = Int(parts[1].dropFirst(5)) ?? -1 }
+        log?.write("connexion de VLC : « \(line) » (génération attendue \(generation))")
 
         lock.lock()
         guard g == gen, !src.isEmpty else {
             lock.unlock()
+            log?.write("  → 404 (ancienne génération ou requête inconnue)")
             Ac4Relay.reply(c, "HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\n\r\n")
             return
         }
         let source = src
         lock.unlock()
+        log?.write("  source : \(source)")
 
-        // ffmpeg
+        // ffmpeg : sortie d'erreur ajoutée au journal de ffmpeg, après un en-tête
+        let args = Ac4.ffmpegArgs(src: source)
+        let cmd = Ac4Relay.commandLine(ffmpegPath, args)
+        let ffLog = Ac4Log(path: logPath)
+        ffLog.append("\n=== \(Ac4Log.stamp())  HomeRun Player \(Ac4Relay.appVersion) — \(cmd)\n")
         let p = Process()
         p.executableURL = URL(fileURLWithPath: ffmpegPath)
-        p.arguments = Ac4.ffmpegArgs(src: source)
+        p.arguments = args
         let out = Pipe()
         p.standardOutput = out
         p.standardInput = FileHandle.nullDevice
-        FileManager.default.createFile(atPath: logPath, contents: nil)
-        p.standardError = FileHandle(forWritingAtPath: logPath) ?? FileHandle.nullDevice
+        // O_APPEND : chaque écriture de ffmpeg va à la fin, même si un autre lancement écrit aussi
+        let efd = Darwin.open(logPath, O_WRONLY | O_APPEND | O_CREAT, 0o644)
+        let errH = efd >= 0 ? FileHandle(fileDescriptor: efd, closeOnDealloc: true) : nil
+        if errH == nil { log?.write("journal de ffmpeg impossible à ouvrir (errno \(errno)) : \(logPath)") }
+        p.standardError = errH ?? FileHandle.nullDevice
         lock.lock()
-        guard g == gen else { lock.unlock(); Ac4Relay.reply(c, "HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\n\r\n"); return }
+        guard g == gen else {
+            lock.unlock()
+            log?.write("  → 404 (zapping pendant la préparation)")
+            Ac4Relay.reply(c, "HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\n\r\n")
+            return
+        }
         killLocked()
         do { try p.run() } catch {
+            let ns = error as NSError
+            let why = "\(ns.localizedDescription) [\(ns.domain) \(ns.code)]"
+            lastErr = String(format: Ac4Relay.cannotStartFormat, why)
+            lastCode = nil
             lock.unlock()
+            try? errH?.close()
+            log?.write("ÉCHEC du lancement de ffmpeg (Process.run) : \(why) — \(cmd)")
+            log?.write("  → 503 (ffmpeg non lancé)")
             Ac4Relay.reply(c, "HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n")
             return
         }
         proc = p
         lock.unlock()
+        try? errH?.close()
         try? out.fileHandleForWriting.close()
+        log?.write("ffmpeg lancé, pid \(p.processIdentifier) : \(cmd)")
 
         // flux converti, jusqu'à la fin, la déconnexion de VLC ou le zapping
-        Ac4Relay.reply(c, "HTTP/1.0 200 OK\r\nContent-Type: video/mp2t\r\nCache-Control: no-cache\r\n\r\n")
-        let rd = out.fileHandleForReading.fileDescriptor
-        var data = [UInt8](repeating: 0, count: 188 * 1024)
-        while generation == g {
-            let n = Darwin.read(rd, &data, data.count)
-            if n < 0 && errno == EINTR { continue }
-            if n <= 0 { break }
-            if !Ac4Relay.sendAll(c, &data, n) { break }
+        let t0 = Date()
+        var total = 0
+        var lastLog = t0
+        var why = "réponse 200 non envoyée à VLC"
+        let ok = "HTTP/1.0 200 OK\r\nContent-Type: video/mp2t\r\nCache-Control: no-cache\r\n\r\n"
+        var okBytes = Array(ok.utf8)
+        if Ac4Relay.sendAll(c, &okBytes, okBytes.count) {
+            why = "fin de la sortie de ffmpeg (ffmpeg arrêté)"
+            let rd = out.fileHandleForReading.fileDescriptor
+            var data = [UInt8](repeating: 0, count: 188 * 1024)
+            while true {
+                if generation != g { why = "zapping (nouvelle génération)"; break }
+                let n = Darwin.read(rd, &data, data.count)
+                if n < 0 && errno == EINTR { continue }
+                if n <= 0 { break }
+                if total == 0 { log?.write("  premiers octets de ffmpeg après \(Int(Date().timeIntervalSince(t0) * 1000)) ms") }
+                total += n
+                if !Ac4Relay.sendAll(c, &data, n) { why = "VLC a fermé la connexion"; break }
+                if Date().timeIntervalSince(lastLog) >= 30 {
+                    lastLog = Date()
+                    log?.write("  … \(total / 1024) Ko relayés en \(Int(lastLog.timeIntervalSince(t0))) s")
+                }
+            }
         }
         try? out.fileHandleForReading.close()
         lock.lock()
+        let mine = g == gen
         if proc === p { killLocked() } else if p.isRunning { p.terminate() }
         lock.unlock()
+        if !mine && why.hasPrefix("fin de la sortie") { why = "zapping (ffmpeg arrêté par l'appli)" }
+        // code de sortie (2 s au plus)
+        for _ in 0..<20 where p.isRunning { usleep(100_000) }
+        var code: Int32?
+        var end = "toujours en cours"
+        if !p.isRunning {
+            code = p.terminationStatus
+            end = p.terminationReason == .uncaughtSignal ? "signal \(p.terminationStatus)" : "code de sortie \(p.terminationStatus)"
+        }
+        log?.write("  relais terminé : \(why) ; \(total / 1024) Ko en \(Int(Date().timeIntervalSince(t0))) s ; ffmpeg : \(end)")
+        if mine && why.hasPrefix("fin de la sortie") {   // ffmpeg s'est arrêté tout seul : cause pour l'écran
+            var e = Ac4.lastFfError(ffLog.tail()) ?? ""
+            let codeText = p.isRunning ? "" : (p.terminationReason == .uncaughtSignal ? "signal \(p.terminationStatus)" : "code \(p.terminationStatus)")
+            if e.isEmpty { e = codeText } else if !codeText.isEmpty && codeText != "code 0" { e += " (\(codeText))" }
+            if e.isEmpty { e = "?" }
+            let msg = String(format: Ac4Relay.stoppedFormat, e)
+            lock.lock()
+            if g == gen { lastErr = msg; lastCode = code }
+            lock.unlock()
+            log?.write("  erreur affichée : \(msg)")
+        }
     }
 }
