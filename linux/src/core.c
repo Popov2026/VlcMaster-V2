@@ -770,3 +770,50 @@ int parse_sizes(const char *s, SizePreset *out, int max)
     }
     return n;
 }
+
+/* ---- Journal de ffmpeg -------------------------------------------------------- */
+static int has_n(const char *l, size_t n, const char *w)
+{
+    size_t m = strlen(w);
+    for (size_t i = 0; i + m <= n; i++)
+        if (!memcmp(l + i, w, m)) return 1;
+    return 0;
+}
+
+void ffmpeg_log_error(const char *text, char *out, size_t cap)
+{
+    if (!cap) return;
+    out[0] = 0;
+    if (!text) return;
+    const char *best = NULL, *first = NULL;
+    size_t bestn = 0, firstn = 0;
+    for (const char *p = text; *p; ) {
+        const char *e = p + strcspn(p, "\r\n");
+        const char *l = p;
+        while (l < e && (*l == ' ' || *l == '\t')) l++;
+        size_t n = (size_t)(e - l);
+        while (n && (l[n - 1] == ' ' || l[n - 1] == '\t')) n--;
+        if (n >= 3 && !memcmp(l, "===", 3)) { best = first = NULL; bestn = firstn = 0; }
+        else if (n && !has_n(l, n, "non-existing PPS") && !has_n(l, n, "Last message repeated") &&
+                 !(n >= 6 && !memcmp(l, "frame=", 6)) && !(n >= 5 && !memcmp(l, "size=", 5)) &&
+                 !has_n(l, n, "[info]") && !has_n(l, n, "[verbose]")) {
+            if (!first && (has_n(l, n, "[error]") || has_n(l, n, "[fatal]"))) { first = l; firstn = n; }
+            best = l;
+            bestn = n;
+        }
+        p = *e ? e + 1 : e;
+    }
+    if (first) { best = first; bestn = firstn; }
+    if (!best) return;
+    for (int pass = 0; pass < 3 && bestn && *best == '['; pass++) {      /* [mpegts @ 0x…] [error] */
+        const char *r = memchr(best, ']', bestn);
+        if (!r) break;
+        bestn -= (size_t)(r + 1 - best);
+        best = r + 1;
+        while (bestn && *best == ' ') { best++; bestn--; }
+    }
+    size_t k = bestn < cap - 1 ? bestn : cap - 1;
+    while (k && k < bestn && ((unsigned char)best[k] & 0xC0) == 0x80) k--;   /* pas de caractère UTF-8 coupé */
+    memcpy(out, best, k);
+    out[k] = 0;
+}

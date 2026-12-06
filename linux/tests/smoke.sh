@@ -25,7 +25,7 @@ ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=720x576:rate=25 -f lavfi -i 
 ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=720x576:rate=25 -t 60 \
   -c:v mpeg2video -b:v 4M -aspect 16:9 -f mpegts "$OUT/ac4.ts"
 
-python3 "$HERE/fake_tuner.py" --port $PORT --ts "$OUT/test.ts" --ts-ac4 "$OUT/ac4.ts" --udp > "$OUT/fake_tuner.log" 2>&1 &
+python3 "$HERE/fake_tuner.py" --port $PORT --ts "$OUT/test.ts" --ts-ac4 "$OUT/ac4.ts" --udp --bad-ac4 "$OUT/bad_ac4" > "$OUT/fake_tuner.log" 2>&1 &
 FAKE=$!
 trap 'kill $FAKE 2>/dev/null || true' EXIT
 sleep 1
@@ -82,6 +82,9 @@ grep -q "chaînes : 1 renommée(s), 1 masquée(s), 1 avec un ordre ; première :
 echo "Essai de lecture réussi."
 
 # ---- relais AC-4
+export XDG_RUNTIME_DIR="$OUT/run"                # journaux HomeRunPlayer-ac4.log et HomeRunPlayer-ffmpeg.log
+mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
+ACLOG="$XDG_RUNTIME_DIR/HomeRunPlayer-ac4.log" FFLOG="$XDG_RUNTIME_DIR/HomeRunPlayer-ffmpeg.log"
 FF=$(command -v "${FFMPEG_AC4:-ffmpeg}")
 export HR_AC4_DIR="$OUT/ffmpeg-ac4"
 mkdir -p "$HR_AC4_DIR"
@@ -103,7 +106,29 @@ grep -q "/stream/3.ts pour Lavf" "$OUT/fake_tuner.log.ac4" || { echo "ÉCHEC AC-
 awk '/relais AC-4 : connexion de libVLC/{r=1} r && /images affichées/{ok=1} END{exit !ok}' "$OUT/ac4.log" ||
   { echo "ÉCHEC AC-4 : aucune image du relais"; exit 1; }
 test -s "$XDG_CONFIG_HOME/homerun-player/ac4.ini" || { echo "ÉCHEC AC-4 : ac4.ini absent"; exit 1; }
+echo "--- journal de l'appli ($ACLOG)"; cat "$ACLOG"
+grep -q "=== HomeRun Player .* option son AC-4 ACTIVÉE ; ffmpeg présent" "$ACLOG" || { echo "ÉCHEC AC-4 : en-tête du journal"; exit 1; }
+grep -q "pistes de « France 3 » : .*AUCUN son lisible" "$ACLOG" || { echo "ÉCHEC AC-4 : pistes non journalisées"; exit 1; }
+grep -q "ffmpeg lancé, pid [0-9]* : .*'level+verbose'" "$ACLOG" || { echo "ÉCHEC AC-4 : lancement non journalisé"; exit 1; }
+grep -q "premiers octets de ffmpeg après" "$ACLOG" || { echo "ÉCHEC AC-4 : premiers octets non journalisés"; exit 1; }
+grep -q "libVLC : Playing" "$ACLOG" || { echo "ÉCHEC AC-4 : événements de libVLC non journalisés"; exit 1; }
+grep -q "^=== .* HomeRun Player .* — .*ffmpeg" "$FFLOG" || { echo "ÉCHEC AC-4 : en-tête du journal de ffmpeg"; exit 1; }
 echo "Essai du relais AC-4 réussi."
+
+# ---- relais AC-4 en échec : la chaîne 3 sert des octets illisibles → ffmpeg s'arrête et sa cause s'affiche
+touch "$OUT/bad_ac4"
+run "$OUT/ac4err.log" "$OUT/ac4err.png" 20
+rm -f "$OUT/bad_ac4"
+cat "$OUT/ac4err.log"
+echo "--- fin du journal de l'appli"; tail -n 40 "$ACLOG"
+echo "--- fin du journal de ffmpeg"; tail -n 30 "$FFLOG"
+grep -q "relais terminé : fin de la sortie de ffmpeg .*code de sortie de ffmpeg [1-9]" "$ACLOG" ||
+  { echo "ÉCHEC AC-4 (échec) : fin de ffmpeg non journalisée"; exit 1; }
+grep -q "message à l'écran : Son AC-4 : ffmpeg s'est arrêté — .*Invalid data found when processing input (code [1-9]" "$OUT/ac4err.log" ||
+  { echo "ÉCHEC AC-4 (échec) : l'erreur de ffmpeg n'est pas affichée"; exit 1; }
+grep -q "^Flux interrompu — nouvelle tentative" "$OUT/ac4err.log" || { echo "ÉCHEC AC-4 (échec) : plus de nouvelle tentative"; exit 1; }
+test "$(grep -c '^=== ' "$FFLOG")" -ge 2 || { echo "ÉCHEC AC-4 (échec) : journal de ffmpeg écrasé"; exit 1; }
+echo "Essai du relais AC-4 en échec réussi (erreur de ffmpeg affichée)."
 
 # ---- détection du HDHomeRun au démarrage (aucune adresse saisie, 192.168.1.90 injoignable ici)
 unset HR_AC4_DIR

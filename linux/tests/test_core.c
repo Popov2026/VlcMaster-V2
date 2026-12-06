@@ -487,6 +487,34 @@ static void test_channel_prefs(void)
     playlist_free(&l);
 }
 
+static void test_ffmpeg_log(void)
+{
+    char e[300];
+    const char *log =
+        "\n=== 2026-12-05 20:00:00  HomeRun Player 3.13 — ffmpeg -i http://old\n"
+        "[in#0 @ 0x5501] [error] old error\n"
+        "\n=== 2026-12-06 12:00:00  HomeRun Player 3.13 — ffmpeg -i http://t/3\n"
+        "[h264 @ 0x55d0] [warning] non-existing PPS 0 referenced\n"
+        "    Last message repeated 4 times\n"
+        "[mpegts @ 0x55e0] [verbose] probing stream\n"
+        "[in#0 @ 0x55f0] [error] Error opening input: Invalid data found when processing input\r\n"
+        "[fatal] Error opening input file http://t/3.\n"
+        "[info] frame=  100 fps=25 q=-1.0 size=  1024KiB\r"
+        "frame=  120 fps=25\n";
+    ffmpeg_log_error(log, e, sizeof e);
+    CHECKS(e, "Error opening input: Invalid data found when processing input");
+    ffmpeg_log_error("[aost#0:1/ac3 @ 0x1] [warning] Queue input is backward in time\n"
+                     "[tcp @ 0x2] [warning] Connection to tcp://192.0.2.1:5004 failed: Connection refused\n"
+                     "Last message repeated 1 times\n\n", e, sizeof e);
+    CHECKS(e, "Connection to tcp://192.0.2.1:5004 failed: Connection refused");
+    ffmpeg_log_error("=== en-tête seul\n", e, sizeof e);
+    CHECKS(e, "");
+    ffmpeg_log_error(NULL, e, sizeof e);
+    CHECKS(e, "");
+    ffmpeg_log_error("[x @ 0x1] [error] \xC3\xA9\xC3\xA9\xC3\xA9", e, 4);     /* « ééé » coupé sans abîmer l'UTF-8 */
+    CHECKS(e, "\xC3\xA9");
+}
+
 static void test_real_m3u(const char *path)
 {
     char *txt = slurp(path);
@@ -514,6 +542,7 @@ int main(int argc, char **argv)
     test_timefmt();
     test_iptv();
     test_xmltv();
+    test_ffmpeg_log();
     test_sizes();
     test_channel_prefs();
     if (argc > 1) test_real_guide(argv[1]);

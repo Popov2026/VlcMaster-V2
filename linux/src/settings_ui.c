@@ -365,6 +365,8 @@ static void on_ac4_toggled(GObject *o, GParamSpec *ps, gpointer ud)
     settings_ac4_refresh();
 }
 
+static void on_ac4_logs(GtkButton *b, gpointer ud) { (void)b; (void)ud; ac4_open_logs(GTK_WINDOW(S.win)); }
+
 static void on_ac4_dl(GtkButton *b, gpointer ud)
 {
     (void)b; (void)ud;
@@ -638,10 +640,15 @@ void settings_window_show(void)
     gtk_label_set_wrap(GTK_LABEL(S.ac4_info), TRUE);
     gtk_widget_add_css_class(S.ac4_info, "dim-label");
     gtk_grid_attach(GTK_GRID(grid), S.ac4_info, 1, row_n++, 1, 1);
+    GtkWidget *ab = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     S.ac4_dl = gtk_button_new_with_label("");
-    gtk_widget_set_halign(S.ac4_dl, GTK_ALIGN_START);
     g_signal_connect(S.ac4_dl, "clicked", G_CALLBACK(on_ac4_dl), NULL);
-    gtk_grid_attach(GTK_GRID(grid), S.ac4_dl, 1, row_n++, 1, 1);
+    gtk_box_append(GTK_BOX(ab), S.ac4_dl);
+    GtkWidget *lb = gtk_button_new_with_label(T(S_ac4_logs));
+    g_signal_connect(lb, "clicked", G_CALLBACK(on_ac4_logs), NULL);
+    gtk_box_append(GTK_BOX(ab), lb);
+    gtk_widget_set_halign(ab, GTK_ALIGN_START);
+    gtk_grid_attach(GTK_GRID(grid), ab, 1, row_n++, 1, 1);
 
     add_title(grid, T(S_set_cat_guide));
     S.guide = sw_new(cfg.show_guide);

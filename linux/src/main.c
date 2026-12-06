@@ -141,6 +141,7 @@ static char *ch_label(int idx)
 /* ======================================================================= */
 static void show_status(const char *msg)
 {
+    if (hr_debug && msg && *msg) g_message("message à l'écran : %s", msg);
     gtk_label_set_text(GTK_LABEL(ui.status), msg);
     gtk_widget_set_visible(ui.status, msg && *msg);
 }
@@ -597,17 +598,22 @@ static void schedule_retry(void)
         show_status(T(S_iptv_dead));
         return;
     }
+    char *why = ac4_active() ? ac4_fail_text() : NULL;      /* relais AC-4 : la cause donnée par ffmpeg */
     if (ui.retries >= 12) {
-        char *s = TF(S_cannot_play, app.cur >= 0 ? app.ch.v[app.cur].name : "");
+        char *s = why ? g_strdup(why) : TF(S_cannot_play, app.cur >= 0 ? app.ch.v[app.cur].name : "");
         show_status(s);
         g_free(s);
+        g_free(why);
         ui.playing = FALSE;
         return;
     }
     ui.retries++;
-    char *s = TF(S_retrying, ui.retries);
+    char *r = TF(S_retrying, ui.retries);
+    char *s = why ? g_strdup_printf("%s\n%s", why, r) : g_strdup(r);
     show_status(s);
     g_free(s);
+    g_free(r);
+    g_free(why);
     ui.retry_id = g_timeout_add(1500 * MIN(ui.retries, 6), retry_cb, NULL);
 }
 
@@ -657,6 +663,13 @@ static gboolean on_vlc_event(gpointer p)
 {
     VEv *e = p;
     if (hr_debug) g_message("libVLC %s : événement 0x%x", e->pip ? "encart" : "principal", e->type);
+    if (!e->pip && ac4_active()) {                 /* relais AC-4 : tout ce que fait libVLC va au journal */
+        const char *nm = e->type == libvlc_MediaPlayerOpening ? "Opening" : e->type == libvlc_MediaPlayerPlaying ? "Playing" :
+                         e->type == libvlc_MediaPlayerVout ? "Vout" : e->type == libvlc_MediaPlayerESAdded ? "ESAdded" :
+                         e->type == libvlc_MediaPlayerStopped ? "Stopped" : e->type == libvlc_MediaPlayerEncounteredError ? "Error" :
+                         e->type == libvlc_MediaPlayerEndReached ? "EndReached" : "?";
+        ac4_log("libVLC : %s (essai %d)", nm, ui.retries);
+    }
     if (!e->pip) {
         libvlc_state_t st = app.mp ? libvlc_media_player_get_state(app.mp) : libvlc_Stopped;
         switch (e->type) {
