@@ -28,6 +28,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = Recorder.shared
         mainWC = MainWindowController()
         mainWC.showWindow(nil)
+        // option son AC-4 active mais ffmpeg absent ou ancien (ffmpeg-ac4-1, sans filtres de conversion) : téléchargement
+        if Prefs.ac4 && !Ac4Manager.shared.installed {
+            Ac4Manager.shared.log.write("option active mais ffmpeg AC-4 absent : téléchargement automatique")
+            Ac4Manager.shared.download()
+        }
         mainWC.window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         mainWC.loadPlaylist()

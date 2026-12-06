@@ -5,7 +5,7 @@
  * (⚙ Paramètres › Lecture) :
  *  - le bouton télécharge ffmpeg-ac4-linux-x86_64.tar.gz (ffmpeg statique compilé depuis librempeg, qui contient
  *    un décodeur AC-4 ; workflow .github/workflows/ffmpeg-ac4-linux.yml), vérifie son SHA-256 et installe ffmpeg
- *    dans ~/.local/share/homerun-player/ffmpeg-ac4/ ;
+ *    dans ~/.local/share/homerun-player/ffmpeg-ac4-2/ ;
  *  - une chaîne dont VLC ne trouve aucune piste son lisible (image présente) est notée dans
  *    ~/.config/homerun-player/ac4.ini puis relue par un relais : ffmpeg lit le flux du tuner, garde l'image telle
  *    quelle et convertit le son en AC-3 ; un petit serveur HTTP local (127.0.0.1) passe le résultat à libVLC ;
@@ -38,9 +38,9 @@
 
 #include "app.h"
 
-#define AC4_PKG_URL "https://github.com/" UPD_REPO "/releases/download/ffmpeg-ac4-1/ffmpeg-ac4-linux-x86_64.tar.gz"
+#define AC4_PKG_URL "https://github.com/" UPD_REPO "/releases/download/ffmpeg-ac4-2/ffmpeg-ac4-linux-x86_64.tar.gz"
 /* archive du workflow ffmpeg-ac4-linux.yml (empreinte du run indiqué dans le README) */
-#define AC4_PKG_SHA "d2d7da019fd90c1df2b2b23f84b404314347894d8ca4b5fb0d3af75af749f6ee"   /* run 46743559718 */
+#define AC4_PKG_SHA "e1aa87f1623a9fbd4de61e3ae19fd6cdd67ae66fd550e284c0cd0feda7469a30"   /* run 47651248620 (filtres de conversion) */
 
 static char *ac4_dir;                     /* dossier de ffmpeg */
 static gboolean ac4_on;                   /* image principale lue par le relais */
@@ -600,7 +600,7 @@ void ac4_set_enabled(gboolean on)
 void ac4_init(void)
 {
     const char *o = g_getenv("HR_AC4_DIR");   /* essais : autre dossier de ffmpeg */
-    ac4_dir = o && *o ? g_strdup(o) : g_build_filename(g_get_user_data_dir(), "homerun-player", "ffmpeg-ac4", NULL);
+    ac4_dir = o && *o ? g_strdup(o) : g_build_filename(g_get_user_data_dir(), "homerun-player", "ffmpeg-ac4-2", NULL);   /* -2 : filtres de conversion */
     app_log = rt_path("HomeRunPlayer-ac4.log");
     ff_log = rt_path("HomeRunPlayer-ffmpeg.log");
     rotate(app_log);

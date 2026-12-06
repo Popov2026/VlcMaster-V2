@@ -22,7 +22,7 @@
  */
 
 #define AC4_ZIP_URL  L"https://github.com/Popov2026/VlcMaster-V2/releases/download/ffmpeg-ac4-2/ffmpeg-ac4-win64.zip"
-#define AC4_ZIP_SHA  "2d0bc878bc9f0a4d72a1119da77fc5dd2beac496d97f2a0c41a7ccfce62a3ae4"   /* zip du workflow ffmpeg-ac4.yml (exécution 46739925028) */
+#define AC4_ZIP_SHA  "b52efb11c8528dde37a9064c69af9440fec063eb96f5a35123ee7da4b6aafe37"   /* zip du workflow ffmpeg-ac4.yml (exécution 47651251226, avec les filtres de conversion) */
 
 static wchar_t  g_acDir[MAX_PATH];           /* dossier de ffmpeg.exe */
 static int      g_acOn;                      /* image principale lue par le relais */

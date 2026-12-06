@@ -67,7 +67,7 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
 - **Son ATSC 3.0 (AC-4, États-Unis)** : VLCKit 3 ne décode pas le Dolby AC-4 (image sans son). 4 s après le
   début d'une chaîne, si l'image est là sans aucune piste son lisible par VLC, la chaîne est notée AC-4.
   Option ⚙ › *Son ATSC 3.0* : « Télécharger ffmpeg AC-4 et activer » installe `ffmpeg-ac4-macos-universal.zip`
-  (pré-release `ffmpeg-ac4-1`, SHA-256 vérifié) dans `~/Library/Application Support/HomeRun Player/ffmpeg-ac4/`.
+  (pré-release `ffmpeg-ac4-2`, SHA-256 vérifié) dans `~/Library/Application Support/HomeRun Player/ffmpeg-ac4-2/`.
   Une chaîne AC-4 est alors relue par un relais : ffmpeg lit le flux du tuner, copie l'image, convertit le son
   en AC-3, et un petit serveur HTTP local (`127.0.0.1`, `/ac4/<génération>`) passe le résultat à VLC.
   ffmpeg est arrêté au zapping, à l'arrêt et à la fermeture.
@@ -170,7 +170,7 @@ de l'appli (`swift test --filter Ac4Tests` avec ce ffmpeg). Artefact `ffmpeg-ac4
 l'exécution 46781864630, SHA-256 `18b514e78459bb0aad466f39563f5ce9d43c483054751f2271da43ad4ce51e7d`.
 
 Publication (avec accord) : « Run workflow » avec `publish` coché **et** `from_run` = numéro de l'exécution dont le
-SHA-256 est inscrit dans l'appli : le zip de cette exécution est joint à la pré-release `ffmpeg-ac4-1` sans recompiler
+SHA-256 est inscrit dans l'appli : le zip de cette exécution est joint à la pré-release `ffmpeg-ac4-2` sans recompiler
 (une nouvelle compilation donnerait une autre empreinte).
 
 ## Installer

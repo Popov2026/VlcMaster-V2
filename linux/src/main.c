@@ -2049,6 +2049,11 @@ static void on_activate(GtkApplication *ga, gpointer ud)
 {
     (void)ud;
     if (app.win) { gtk_window_present(app.win); return; }
+    /* option son AC-4 active mais ffmpeg absent ou ancien (ffmpeg-ac4-1, sans filtres de conversion) : téléchargement */
+    if (cfg.ac4 && !ac4_installed() && !ac4_busy_downloading()) {
+        ac4_log("option active mais ffmpeg AC-4 absent : téléchargement automatique");
+        ac4_download();
+    }
     app.win = GTK_WINDOW(gtk_application_window_new(ga));
     gtk_window_set_title(app.win, APP_NAME);
     gtk_window_set_icon_name(app.win, APP_ID);
