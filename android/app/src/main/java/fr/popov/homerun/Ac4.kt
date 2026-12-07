@@ -318,7 +318,10 @@ object Ac4 {
     }
 
     /** Lance ffmpeg ; renvoie le processus et le thread qui recopie son journal. */
-    private fun spawn(): Pair<Process, Thread>? = spawn(bin ?: return null, src, relay = true)
+    private fun spawn(): Pair<Process, Thread>? {
+        val b = bin ?: return null
+        return spawn(b, src, relay = true)
+    }
 
     private fun spawn(b: File, src: String, relay: Boolean): Pair<Process, Thread>? {
         val cmd = listOf(b.absolutePath, "-hide_banner", "-nostdin", "-loglevel", "level+verbose", "-stats", "-stats_period", "10",
