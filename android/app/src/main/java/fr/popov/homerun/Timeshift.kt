@@ -117,6 +117,7 @@ object Timeshift {
             return
         }
         current?.halt()                                    // un seul tuner : la session précédente s'arrête
+        dir.mkdirs()                                       // dossier cache vidé par Android entre-temps
         val s = Sess(url, File(dir, "${sessN.incrementAndGet()}"), rec)
         current = s
         val wt = thread(name = "ts-writer", isDaemon = true) { writer(s) }

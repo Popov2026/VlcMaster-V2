@@ -86,7 +86,9 @@ class TimeshiftTest {
         assertEquals(200, c.responseCode)
         val got = c.inputStream.use { it.readBytes() }
         val start = 188 * (5000 - 4096)                            // ≈ 0,5 s avant la fin du fichier
-        assertArrayEquals(first.copyOfRange(start, first.size) + more + tunerData, got)
+        val want = first.copyOfRange(start, first.size) + more + tunerData
+        assertEquals("octets reçus (fichier ${first.size - start + more.size} + tuner ${tunerData.size})", want.size, got.size)
+        assertArrayEquals(want, got)
         tuner.close(); dir.deleteRecursively()
     }
 }
