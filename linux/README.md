@@ -43,7 +43,8 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
   une case → détails, Regarder, Enregistrer (émission en cours), Programmer.  Actualisé toutes les 3 h.
   Heures au format du système, 24 h ou 12 h (⚙ › Interface).
 - **Enregistrements programmés** : clic droit (ou R) sur une émission à venir du guide › « Programmer
-  l'enregistrement » ; case encadrée de rouge.  Démarre 1 min avant, s'arrête à la fin + la marge ; liste et
+  l'enregistrement » ; case encadrée de rouge.  Démarre et s'arrête selon deux marges réglables en secondes (⚙, 60 s avant
+  par défaut) ; liste et
   annulation en haut de la fenêtre Enregistrements (`~/.config/homerun-player/schedules.ini`).  L'appli doit
   rester ouverte : la mise en veille automatique est bloquée tant qu'une programmation attend, et la fermeture
   demande confirmation ; une émission ratée est signalée.

@@ -135,7 +135,8 @@
     <string name="set_aspect">Seitenverhältnis</string>
     <string name="set_guide">TV-Programm</string>
     <string name="set_guide_help">Aktuelle Sendung unter jedem Sender (Programmdienst von SiliconDust)</string>
-    <string name="set_margin">Puffer nach Sendungsende</string>
+    <string name="set_rec_pre">Vorlauf vor Sendungsbeginn (s)</string>
+    <string name="set_margin">Nachlauf nach Sendungsende (s)</string>
     <string name="set_lang">Sprache</string>
     <string name="set_timefmt">Zeitformat</string>
     <string name="set_tuner_help">Modell, Firmware, Sendersuchlauf</string>
@@ -228,13 +229,6 @@
         <item>16:10</item>
         <item>21:9</item>
         <item>2.35:1</item>
-    </string-array>
-    <string-array name="margin_labels">
-        <item>0 min</item>
-        <item>5 min</item>
-        <item>10 min</item>
-        <item>15 min</item>
-        <item>30 min</item>
     </string-array>
     <string-array name="lang_labels">
         <item>Systemsprache</item>

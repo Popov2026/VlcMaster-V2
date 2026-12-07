@@ -5,7 +5,7 @@
 #include "app.h"
 
 static struct {
-    GtkWidget *win, *playlist, *resume, *cache, *hw, *deint, *aspect, *guide, *margin, *recdir, *lang, *upd, *upd_status;
+    GtkWidget *win, *playlist, *resume, *cache, *hw, *deint, *aspect, *guide, *rec_pre, *margin, *recdir, *lang, *upd, *upd_status;
     GtkWidget *timefmt;
     GtkWidget *plsel, *plname, *epg;        /* playlists mémorisées, guide XMLTV de la playlist */
     gboolean pl_lock;
@@ -543,7 +543,10 @@ static gboolean on_close(GtkWindow *w, gpointer ud)
     cfg_set(&cfg.deint, deint);
     cfg_set(&cfg.aspect, aspect);
     cfg.show_guide = guide;
-    cfg.rec_margin = atoi(dd_value(S.margin, A_margin));
+    gtk_spin_button_update(GTK_SPIN_BUTTON(S.rec_pre));
+    gtk_spin_button_update(GTK_SPIN_BUTTON(S.margin));
+    cfg.rec_pre = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(S.rec_pre));
+    cfg.rec_post = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(S.margin));
     char *dir = g_strstrip(g_strdup(gtk_editable_get_text(GTK_EDITABLE(S.recdir))));
     cfg_set(&cfg.rec_dir, dir);
     g_free(dir);
@@ -653,9 +656,9 @@ void settings_window_show(void)
     add_title(grid, T(S_set_cat_guide));
     S.guide = sw_new(cfg.show_guide);
     add_row(grid, T(S_set_guide), S.guide, T(S_set_guide_help));
-    char margin[16];
-    g_snprintf(margin, sizeof margin, "%d", cfg.rec_margin);
-    S.margin = dropdown(A_margin, margin, 2);
+    S.rec_pre = spin_new(0, REC_PADMAX, 5, cfg.rec_pre);
+    add_row(grid, T(S_set_rec_pre), S.rec_pre, NULL);
+    S.margin = spin_new(0, REC_PADMAX, 5, cfg.rec_post);
     add_row(grid, T(S_set_margin), S.margin, NULL);
     GtkWidget *dr = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
     S.recdir = gtk_entry_new();

@@ -190,7 +190,8 @@ S = {
 "set_aspect": ["Format d'image", "Aspect ratio", "Relación de aspecto", "Seitenverhältnis", "Formato immagine", "Proporção da imagem"],
 "set_guide": ["Guide TV", "TV guide", "Guía de TV", "TV-Programm", "Guida TV", "Guia de TV"],
 "set_guide_help": ["Programme en cours sous chaque chaîne (service guide de SiliconDust)", "Current programme under each channel (SiliconDust guide service)", "Programa actual bajo cada canal (servicio de guía de SiliconDust)", "Aktuelle Sendung unter jedem Sender (Programmdienst von SiliconDust)", "Programma in corso sotto ogni canale (servizio guida di SiliconDust)", "Programa atual sob cada canal (serviço de guia da SiliconDust)"],
-"set_margin": ["Marge après la fin de l'émission", "Margin after the end of the programme", "Margen tras el final del programa", "Puffer nach Sendungsende", "Margine dopo la fine del programma", "Margem após o fim do programa"],
+"set_rec_pre": ["Marge avant le début de l'émission (s)", "Start recording early by (s)", "Margen antes del inicio del programa (s)", "Vorlauf vor Sendungsbeginn (s)", "Margine prima dell'inizio del programma (s)", "Margem antes do início do programa (s)"],
+"set_margin": ["Marge après la fin de l'émission (s)", "Keep recording after the end for (s)", "Margen tras el final del programa (s)", "Nachlauf nach Sendungsende (s)", "Margine dopo la fine del programma (s)", "Margem após o fim do programa (s)"],
 "set_lang": ["Langue / Language", "Language", "Idioma", "Sprache", "Lingua", "Idioma"],
 "set_tuner_help": ["Modèle, firmware, scan des chaînes", "Model, firmware, channel scan", "Modelo, firmware, búsqueda de canales", "Modell, Firmware, Sendersuchlauf", "Modello, firmware, ricerca canali", "Modelo, firmware, procura de canais"],
 "set_updchk": ["Signaler les nouvelles versions", "Report new versions", "Avisar de nuevas versiones", "Neue Versionen melden", "Segnala nuove versioni", "Avisar de novas versões"],
@@ -220,8 +221,6 @@ ARRAYS = {
     ["Desativado", "Yadif", "Yadif 2x (fluido)", "Bob", "Linear", "Mistura"]],
 "aspect_labels": [
     [d, "16:9", "4:3", "16:10", "21:9", "2.35:1"] for d in ["Par défaut", "Default", "Predeterminado", "Standard", "Predefinito", "Predefinido"]],
-"margin_labels": [
-    ["0 min", "5 min", "10 min", "15 min", "30 min"]] * 6,
 "timefmt_labels": [
     ["Celui du système (automatique)", "24 heures (20:30)", "12 heures (8:30 PM)"],
     ["System setting (automatic)", "24-hour (20:30)", "12-hour (8:30 PM)"],
@@ -251,7 +250,6 @@ ARRAY_VALUES = {
 "cache_values": ["300", "1000", "2000", "3000", "5000"],
 "deint_values": ["off", "yadif", "yadif2x", "bob", "linear", "blend"],
 "aspect_values": ["", "16:9", "4:3", "16:10", "21:9", "235:100"],
-"margin_values": ["0", "5", "10", "15", "30"],
 "lang_values": ["", "fr", "en", "es", "de", "it", "pt"],
 "timefmt_values": ["0", "1", "2"],
 "days_values": ["0", "1", "2", "3", "4", "5", "6"],

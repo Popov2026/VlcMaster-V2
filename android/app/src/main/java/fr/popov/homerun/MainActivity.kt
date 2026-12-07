@@ -1037,7 +1037,7 @@ class MainActivity : AppCompatActivity() {
         val p = Guide.at(ch)
         val labels = ArrayList<String>()
         val acts = ArrayList<() -> Unit>()
-        val margin = prefs.recMargin * 60L
+        val margin = prefs.recPost.toLong()
         for (r in mine) {
             labels += getString(R.string.rec_stop_one, r.chName)
             acts += { RecordService.stop(this, r.id) }

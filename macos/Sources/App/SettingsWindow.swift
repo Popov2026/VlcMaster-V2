@@ -21,7 +21,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let deint = NSPopUpButton()
     private let aspect = NSPopUpButton()
     private let showGuide = NSButton(checkboxWithTitle: L("set_guide"), target: nil, action: nil)
-    private let margin = NSPopUpButton()
+    private let recPre = NSTextField(string: "60")   // marges d'enregistrement en secondes (↔ sched.h)
+    private let margin = NSTextField(string: "600")
     private let recDir = UI.label("", size: 12)
     private let lang = NSPopUpButton()
     private let timeFmt = NSPopUpButton()
@@ -46,7 +47,6 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let cacheValues = [300, 1000, 2000, 3000, 5000]
     private let deintValues = ["off", "yadif", "yadif2x", "bob", "linear", "blend"]
     private let aspectValues = ["", "16:9", "4:3", "16:10", "21:9", "235:100"]
-    private let marginValues = [0, 5, 10, 15, 30]
     private let langValues = ["", "fr", "en", "es", "de", "it", "pt"]
     private var chosenDir: URL?
 
@@ -107,7 +107,15 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         cache.addItems(withTitles: ["300 ms", "1 s", "2 s", "3 s", "5 s"])
         deint.addItems(withTitles: (0..<6).map { L("deint_labels_\($0)") })
         aspect.addItems(withTitles: [L("aspect_default_0"), "16:9", "4:3", "16:10", "21:9", "2.35:1"])
-        margin.addItems(withTitles: marginValues.map { "\($0) min" })
+        let pad = NumberFormatter()
+        pad.minimum = 0
+        pad.maximum = NSNumber(value: Prefs.recPadMax)
+        pad.allowsFloats = false
+        for f in [recPre, margin] {
+            f.formatter = pad
+            f.translatesAutoresizingMaskIntoConstraints = false
+            f.widthAnchor.constraint(equalToConstant: 80).isActive = true
+        }
         lang.addItems(withTitles: [L("lang_system_0"), "Français", "English", "Español", "Deutsch", "Italiano", "Português"])
         timeFmt.addItems(withTitles: [L("timefmt_system"), L("timefmt_24"), L("timefmt_12")])
         hud.addItems(withTitles: hudValues.map { "\($0) s" })
@@ -155,6 +163,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             section(L("set_cat_guide")),
             NSStackView(views: [showGuide, guideInfo]),
             help(L("set_guide_help")),
+            row(L("set_rec_pre"), recPre),
             row(L("set_margin"), margin),
             row(L("set_rec_dir"), dirRow),
             section(L("set_cat_ui")),
@@ -224,7 +233,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         deint.selectItem(at: deintValues.firstIndex(of: Prefs.deinterlace) ?? 1)
         aspect.selectItem(at: aspectValues.firstIndex(of: Prefs.aspect) ?? 0)
         showGuide.state = Prefs.showGuide ? .on : .off
-        margin.selectItem(at: marginValues.firstIndex(of: Prefs.recMargin) ?? 2)
+        recPre.integerValue = Prefs.recPre
+        margin.integerValue = Prefs.recPost
         chosenDir = nil
         recDir.stringValue = Prefs.recDir.path
         lang.selectItem(at: langValues.firstIndex(of: Prefs.uiLang) ?? 0)
@@ -382,7 +392,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         Prefs.deinterlace = deintValues[max(0, deint.indexOfSelectedItem)]
         Prefs.aspect = aspectValues[max(0, aspect.indexOfSelectedItem)]
         Prefs.showGuide = showGuide.state == .on
-        Prefs.recMargin = marginValues[max(0, margin.indexOfSelectedItem)]
+        Prefs.recPre = min(max(recPre.integerValue, 0), Prefs.recPadMax)
+        Prefs.recPost = min(max(margin.integerValue, 0), Prefs.recPadMax)
         if let d = chosenDir { Prefs.recDir = d }
         Prefs.uiLang = langValues[max(0, lang.indexOfSelectedItem)]
         let tf = max(0, timeFmt.indexOfSelectedItem)

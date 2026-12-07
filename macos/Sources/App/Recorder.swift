@@ -232,12 +232,12 @@ final class Recorder: NSObject {
 
     @objc private func tick() {
         let now = nowEpoch()
-        // Programmations arrivées à l'heure (30 s d'avance)
+        // Programmations arrivées à l'heure (marge avant le début réglée)
         var due: [Sched] = []
         var missed: [Sched] = []
         schedules.removeAll { s in
             if now >= s.end { missed.append(s); return true }        // ordinateur en veille à l'heure prévue
-            if now >= s.start - 60 { due.append(s); return true }    // 1 min avant (↔ sched.h)
+            if now >= s.start - Prefs.recPre { due.append(s); return true }   // marge avant (↔ sched.h)
             return false
         }
         for s in missed { onEvent?(L("sched_missed", s.chName, s.title)) }
@@ -246,7 +246,7 @@ final class Recorder: NSObject {
             updateActivity()
             for s in due {
                 start(channel: Channel(num: "", name: s.chName, url: s.chURL), title: s.title,
-                      endAt: s.end + Prefs.recMargin * 60)
+                      endAt: s.end + Prefs.recPost)
             }
         }
         var finished: [Rec] = []

@@ -2,8 +2,8 @@
  * sched.c — enregistrements programmés depuis le guide TV.                     (↔ sched.h, Windows)
  *
  * Une programmation = chaîne (adresse du flux) + début / fin de l'émission + titre.  Elles sont gardées
- * dans ~/.config/homerun-player/schedules.ini et vérifiées toutes les 15 s : l'enregistrement démarre
- * 1 min avant le début et s'arrête à la fin + la marge réglée (⚙ Paramètres › Guide TV).
+ * dans ~/.config/homerun-player/schedules.ini et vérifiées toutes les 5 s : l'enregistrement démarre et
+ * s'arrête selon les marges réglées en secondes (⚙ Paramètres › Guide TV ; 60 s avant par défaut).
  *
  * IMPORTANT : rien ne tourne quand HomeRun Player est fermé.  L'application doit rester ouverte (et
  * l'ordinateur allumé) à l'heure de l'enregistrement ; tant qu'une programmation est en attente ou qu'un
@@ -145,7 +145,7 @@ void sched_toggle(int idx, const Prog *p)
     if (p->end <= now) { app_flash(T(S_sched_ended)); return; }
     if (p->start <= now) {                                  /* en cours */
         if (rec_is_recording(c->url)) { app_flash(T(S_sched_already)); return; }
-        rec_start(idx, p->title, p->end + (gint64)cfg.rec_margin * 60);
+        rec_start(idx, p->title, p->end + cfg.rec_post);
         return;
     }
     int i = sched_find(c->url, p->start);
@@ -204,9 +204,9 @@ static gboolean sched_tick(gpointer p)
             changed = TRUE;
             continue;
         }
-        if (now >= s->st - 60) {                            /* 1 min avant le début */
+        if (now >= s->st - cfg.rec_pre) {                   /* marge avant le début */
             int ci = playlist_find_url(&app.ch, s->url);
-            gint64 end_at = s->en + (gint64)cfg.rec_margin * 60;
+            gint64 end_at = s->en + cfg.rec_post;
             if (ci < 0) {
                 char *t = TF(S_sched_nochan, s->ch);
                 app_flash_for(t, 8000);
@@ -231,7 +231,7 @@ void sched_init(void)
 {
     sched_load();
     if (g_nsch > 1) qsort(g_sch, (size_t)g_nsch, sizeof(Sched), cmp_sched);
-    g_timeout_add_seconds(15, sched_tick, NULL);
+    g_timeout_add_seconds(5, sched_tick, NULL);
     sched_power();
 }
 
@@ -273,7 +273,7 @@ void sched_menu(GtkWidget *anchor, double x, double y, int idx, const Prog *p)
     if (p->end > now) {
         if (p->start <= now) {
             if (!rec_is_recording(app.ch.v[idx].url)) {
-                char *h = hm(p->end + (gint64)cfg.rec_margin * 60), *t = TF(S_sched_rec_now, h);
+                char *h = hm(p->end + cfg.rec_post), *t = TF(S_sched_rec_now, h);
                 menu_add(m, t, on_toggle, si_new(idx, p), si_free);
                 g_free(t);
                 g_free(h);

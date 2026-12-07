@@ -34,6 +34,7 @@
 #endif
 #define APP_ID      "fr.popov.HomeRunPlayer"
 #define APP_NAME    "HomeRun Player"
+#define REC_PADMAX  1800          /* marges d'enregistrement avant / après l'émission : 30 min au plus (s) */
 #define UPD_REPO    "Popov2026/VlcMaster-V2"
 #define DEFAULT_PLAYLIST "http://192.168.1.90/lineup.m3u"
 
@@ -45,7 +46,8 @@ typedef struct {
     char *playlist_url;
     gboolean resume, hw, show_guide, check_updates, panel, ac4;
     gboolean playlist_user;                      /* adresse choisie par l'utilisateur (sinon : détection au démarrage) */
-    int caching, rec_margin, volume, pip_corner, win_w, win_h;
+    int caching, rec_pre, rec_post, volume,   /* rec_pre / rec_post : marges d'enregistrement (s) */
+        pip_corner, win_w, win_h;
     int time_fmt;                                /* 0 = celui du système, 1 = 24 h, 2 = 12 h */
     char *deint, *aspect, *rec_dir, *lang;
     char *last_channel, *audio_pref, *spu_pref, *skipped_version;

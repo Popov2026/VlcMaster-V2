@@ -273,7 +273,7 @@ void rec_menu(GtkWidget *anchor, int idx)
     gint64 now = now_s();
     const Prog *p = app_prog_at(idx, now);
     if (p) {
-        gint64 end = p->end + (gint64)cfg.rec_margin * 60;
+        gint64 end = p->end + cfg.rec_post;
         char *t = hm(end), *s = TF(S_rec_until_end, p->title, t);
         add_rc(m, s, idx, p->title, end, 0);
         g_free(s);

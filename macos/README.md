@@ -42,7 +42,8 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
   de l'émission + marge, 30 min…3 h ou sans limite ; nouvelles tentatives si le flux coupe ; la mise en veille
   est empêchée pendant l'enregistrement. Liste (E) : arrêter, lire avec reprise de la position, lire depuis le
   début, mettre à la corbeille (récupérable), ouvrir le dossier. Dossier par défaut : `~/Movies/HomeRun Player`
-  (modifiable dans ⚙). Les enregistrements programmés démarrent 1 min avant si l'appli est ouverte (elle peut être réduite) ;
+  (modifiable dans ⚙). Les enregistrements programmés démarrent avant le début selon la marge réglée en secondes (⚙ ; 60 s par
+  défaut, ainsi que la marge après la fin) si l'appli est ouverte (elle peut être réduite) ;
   tant qu'une programmation attend, la mise en veille automatique est bloquée ; une émission manquée (appli fermée,
   ordinateur en veille) est signalée, au démarrage suivant le cas échéant ; quitter demande confirmation.
 - **PIP** (P) : seconde chaîne en encart (2ᵉ tuner) ; cliquer une image lui donne le son ; inverser

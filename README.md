@@ -112,7 +112,8 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
   - témoins : point rouge dans la liste, « ● REC » dans la barre d'état et le HUD ; reconnexion automatique si le flux est coupé.
 - **Enregistrements programmés depuis le guide TV** : clic droit sur une émission › *Programmer l'enregistrement*, touche R
   ou bouton ● Programmer. L'émission est encadrée en rouge dans la grille et apparaît en tête de la fenêtre Enregistrements
-  (Supprimer = annuler). L'enregistrement démarre 1 min avant et s'arrête à la fin + la marge ; une émission en cours est
+  (Supprimer = annuler). L'enregistrement démarre avant le début et s'arrête après la fin selon deux marges réglables
+  à la seconde près (⚙ Paramètres › Source ; 60 s avant et 120 s après par défaut, 30 min au plus) ; une émission en cours est
   enregistrée tout de suite.
   ⚠ **HomeRun Player doit rester ouvert** (il peut être réduit) **et l'ordinateur allumé** à l'heure prévue : rien ne se fait
   appli fermée. La mise en veille automatique est bloquée tant qu'une programmation attend ; une émission manquée est signalée

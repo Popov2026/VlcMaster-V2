@@ -55,7 +55,10 @@ void cfg_load(void)
     cfg.deint = get_s(k, "deinterlace", "yadif");
     cfg.aspect = get_s(k, "aspect", "");
     cfg.show_guide = get_b(k, "show_guide", TRUE);
-    cfg.rec_margin = get_i(k, "rec_margin", 10);
+    cfg.rec_pre = CLAMP(get_i(k, "rec_pre_s", 60), 0, REC_PADMAX);
+    cfg.rec_post = get_i(k, "rec_post_s", -1);                     /* avant la 3.15 : rec_margin en minutes */
+    if (cfg.rec_post < 0) cfg.rec_post = get_i(k, "rec_margin", 10) * 60;
+    cfg.rec_post = CLAMP(cfg.rec_post, 0, REC_PADMAX);
     cfg.rec_dir = get_s(k, "rec_dir", "");
     cfg.lang = get_s(k, "lang", "");
     cfg.check_updates = get_b(k, "check_updates", TRUE);
@@ -114,7 +117,9 @@ void cfg_save(void)
     g_key_file_set_string(k, GROUP, "deinterlace", cfg.deint);
     g_key_file_set_string(k, GROUP, "aspect", cfg.aspect);
     g_key_file_set_boolean(k, GROUP, "show_guide", cfg.show_guide);
-    g_key_file_set_integer(k, GROUP, "rec_margin", cfg.rec_margin);
+    g_key_file_set_integer(k, GROUP, "rec_pre_s", cfg.rec_pre);
+    g_key_file_set_integer(k, GROUP, "rec_post_s", cfg.rec_post);
+    g_key_file_set_integer(k, GROUP, "rec_margin", (cfg.rec_post + 59) / 60);   /* pour une version plus ancienne */
     g_key_file_set_string(k, GROUP, "rec_dir", cfg.rec_dir);
     g_key_file_set_string(k, GROUP, "lang", cfg.lang);
     g_key_file_set_boolean(k, GROUP, "check_updates", cfg.check_updates);

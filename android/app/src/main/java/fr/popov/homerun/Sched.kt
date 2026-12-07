@@ -13,8 +13,8 @@ import org.json.JSONObject
  * Enregistrements programmés depuis le guide TV.                                  (↔ src/sched.h)
  *
  * Une programmation = chaîne (adresse, nom) + début / fin de l'émission + titre, gardée dans les
- * réglages.  Une alarme exacte (AlarmManager) démarre l'enregistrement 1 min avant le début, même appli
- * fermée ; il s'arrête à la fin + la marge réglée.  Les alarmes sont reposées au redémarrage de
+ * réglages.  Une alarme exacte (AlarmManager) démarre l'enregistrement avant le début (marge réglée en
+ * secondes), même appli fermée ; il s'arrête à la fin + la marge réglée.  Les alarmes sont reposées au redémarrage de
  * l'appareil ; une émission déjà commencée est enregistrée tout de suite ; une programmation ratée
  * (appareil éteint) est signalée au lancement suivant.
  */
@@ -24,7 +24,7 @@ object Sched {
     }
 
     private const val KEY = "schedules"
-    private const val LEAD = 60L                        // démarrage 1 min avant
+    private fun lead(ctx: Context) = Prefs.get(ctx).recPre.toLong()   // marge avant le début (s)
 
     fun list(ctx: Context): List<Item> {
         val a = runCatching { JSONArray(Prefs.get(ctx).sp.getString(KEY, "[]")) }.getOrNull() ?: return emptyList()
@@ -45,8 +45,8 @@ object Sched {
     fun add(ctx: Context, ch: Channel, p: Prog): Boolean {
         val now = nowEpoch()
         if (p.end <= now) return false
-        val end = p.end + Prefs.get(ctx).recMargin * 60L
-        if (p.start - LEAD <= now) {                     // déjà commencée : tout de suite
+        val end = p.end + Prefs.get(ctx).recPost
+        if (p.start - lead(ctx) <= now) {                     // déjà commencée : tout de suite
             RecordService.start(ctx, ch, p.title, end)
             return true
         }
@@ -69,7 +69,7 @@ object Sched {
 
     /** Alarme exacte (même en veille) ; à défaut d'autorisation, alarme approchée. */
     private fun arm(ctx: Context, it: Item) {
-        val at = (it.start - LEAD) * 1000
+        val at = (it.start - lead(ctx)) * 1000
         val am = alarms(ctx)
         val pi = pending(ctx, it)
         val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
@@ -90,7 +90,7 @@ object Sched {
         for (it in list(ctx)) {
             when {
                 it.end <= now -> missed += it
-                it.start - LEAD <= now -> fire(ctx, it, false)
+                it.start - lead(ctx) <= now -> fire(ctx, it, false)
                 else -> { keep += it; arm(ctx, it) }
             }
         }

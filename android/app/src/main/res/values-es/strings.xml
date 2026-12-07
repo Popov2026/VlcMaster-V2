@@ -135,7 +135,8 @@
     <string name="set_aspect">Relación de aspecto</string>
     <string name="set_guide">Guía de TV</string>
     <string name="set_guide_help">Programa actual bajo cada canal (servicio de guía de SiliconDust)</string>
-    <string name="set_margin">Margen tras el final del programa</string>
+    <string name="set_rec_pre">Margen antes del inicio del programa (s)</string>
+    <string name="set_margin">Margen tras el final del programa (s)</string>
     <string name="set_lang">Idioma</string>
     <string name="set_timefmt">Formato de hora</string>
     <string name="set_tuner_help">Modelo, firmware, búsqueda de canales</string>
@@ -228,13 +229,6 @@
         <item>16:10</item>
         <item>21:9</item>
         <item>2.35:1</item>
-    </string-array>
-    <string-array name="margin_labels">
-        <item>0 min</item>
-        <item>5 min</item>
-        <item>10 min</item>
-        <item>15 min</item>
-        <item>30 min</item>
     </string-array>
     <string-array name="lang_labels">
         <item>Idioma del sistema</item>

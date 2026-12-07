@@ -134,7 +134,8 @@
 "set_aspect" = "Relación de aspecto";
 "set_guide" = "Guía de TV";
 "set_guide_help" = "Programa actual bajo cada canal (servicio de guía de SiliconDust)";
-"set_margin" = "Margen tras el final del programa";
+"set_rec_pre" = "Margen antes del inicio del programa (s)";
+"set_margin" = "Margen tras el final del programa (s)";
 "set_lang" = "Idioma";
 "set_tuner_help" = "Modelo, firmware, búsqueda de canales";
 "set_updchk" = "Avisar de nuevas versiones";

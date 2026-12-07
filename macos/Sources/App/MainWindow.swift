@@ -1059,7 +1059,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         }
         let now = nowEpoch()
         if let p = guide.at(ch) {
-            let end = p.end + Prefs.recMargin * 60
+            let end = p.end + Prefs.recPost
             m.addItem(ClosureMenuItem(L("rec_until_end", p.title, hm(end))) { [weak self] in
                 self?.startRecording(ch, title: p.title, endAt: end)
             })

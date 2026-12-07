@@ -134,7 +134,8 @@
 "set_aspect" = "Seitenverhältnis";
 "set_guide" = "TV-Programm";
 "set_guide_help" = "Aktuelle Sendung unter jedem Sender (Programmdienst von SiliconDust)";
-"set_margin" = "Puffer nach Sendungsende";
+"set_rec_pre" = "Vorlauf vor Sendungsbeginn (s)";
+"set_margin" = "Nachlauf nach Sendungsende (s)";
 "set_lang" = "Sprache";
 "set_tuner_help" = "Modell, Firmware, Sendersuchlauf";
 "set_updchk" = "Neue Versionen melden";

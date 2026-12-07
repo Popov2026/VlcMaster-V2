@@ -3,8 +3,8 @@
  *
  * Une programmation = chaîne (clé d'URL) + début / fin de l'émission + titre.
  * Elles sont gardées dans l'INI (section [Programmations]) et vérifiées toutes
- * les 15 s : l'enregistrement démarre 1 min avant le début et s'arrête à la fin
- * + la marge réglée (Paramètres › Source).
+ * les 5 s : l'enregistrement démarre avant le début et s'arrête après la fin, selon les marges réglées
+ * en secondes (Paramètres › Source ; 60 s avant et 120 s après par défaut).
  *
  * IMPORTANT : rien ne tourne quand HomeRun Player est fermé.  L'application
  * doit rester ouverte (et l'ordinateur allumé) à l'heure de l'enregistrement ;
@@ -118,7 +118,7 @@ static void SchedToggle(int ci, const Prog *p)
     if (p->en <= now) { Flash(TR(L"Cette émission est terminée")); return; }
     if (p->st <= now) {                                   /* en cours */
         if (RecForCh(ci) >= 0) { Flash(TR(L"Cette chaîne est déjà en cours d'enregistrement")); return; }
-        RecStartEx(ci, p->en + (long long)C.recMargin * 60, p->title);
+        RecStartEx(ci, p->en + C.recPost, p->title);
         return;
     }
     int i = SchedFind(g_ch[ci].key, p->st);
@@ -149,7 +149,7 @@ static void SchedToggle(int ci, const Prog *p)
     }
 }
 
-/* Toutes les 15 s : démarre les programmations arrivées à l'heure, signale celles qui ont été manquées. */
+/* Toutes les 5 s : démarre les programmations arrivées à l'heure, signale celles qui ont été manquées. */
 static void SchedTick(void)
 {
     if (!g_nch) return;                                   /* liste des chaînes pas encore chargée */
@@ -162,9 +162,9 @@ static void SchedTick(void)
             Flash(t);
             SchedRemove(i); changed = 1; continue;
         }
-        if (now >= s.st - 60) {                           /* 1 min avant le début */
+        if (now >= s.st - C.recPre) {                     /* marge avant le début */
             int ci = ChByKey(s.key);
-            long long endAt = s.en + (long long)C.recMargin * 60;
+            long long endAt = s.en + C.recPost;
             int ri = ci >= 0 ? RecForCh(ci) : -1;
             if (ci < 0) {
                 wchar_t t[400]; swprintf(t, 400, TR(L"Enregistrement programmé impossible, chaîne introuvable : %ls"), s.ch);
@@ -189,7 +189,7 @@ static void SchedGridMenu(int x, int y, int ci, const Prog *p)
     AppendMenuW(m, MF_STRING | MF_DEFAULT, IDG_MWATCH, TR(L"▶  Regarder la chaîne"));
     if (p->en > now) {
         if (p->st <= now) {
-            wchar_t t[120], hm[16]; FmtHM(p->en + (long long)C.recMargin * 60, hm);
+            wchar_t t[120], hm[16]; FmtHM(p->en + C.recPost, hm);
             swprintf(t, 120, TR(L"●  Enregistrer maintenant (jusqu'à %ls)"), hm);
             AppendMenuW(m, MF_STRING | (RecForCh(ci) >= 0 ? MF_GRAYED : 0), IDG_MREC, t);
         } else if (SchedFind(g_ch[ci].key, p->st) >= 0)

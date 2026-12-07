@@ -238,7 +238,7 @@ static void RecStartEx(int ch, long long endAt, const wchar_t *title)
     }
     long long now = NowEpoch();
     const Prog *pr = ProgAt(GuideForCh(ch), now, NULL);
-    if (endAt < 0) endAt = pr ? pr->en + (long long)C.recMargin * 60 : 0;
+    if (endAt < 0) endAt = pr ? pr->en + C.recPost : 0;
 
     Rec *r = &g_rec[i];
     memset(r, 0, sizeof *r);
@@ -350,7 +350,7 @@ static void ShowRecMenu(int x, int y, UINT align)
         wchar_t t[200];
         const Prog *pr = ProgAt(GuideForCh(HudCh()), NowEpoch(), NULL);
         if (pr) {
-            wchar_t hm[16]; FmtHM(pr->en + (long long)C.recMargin * 60, hm);
+            wchar_t hm[16]; FmtHM(pr->en + C.recPost, hm);
             swprintf(t, 200, TR(L"Enregistrer jusqu'à la fin de l'émission  (%ls)"), hm);
             AppendMenuW(m, MF_STRING | MF_DEFAULT, IDM_RECEND, t);
         }

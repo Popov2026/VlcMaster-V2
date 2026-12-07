@@ -134,7 +134,8 @@
 "set_aspect" = "Aspect ratio";
 "set_guide" = "TV guide";
 "set_guide_help" = "Current programme under each channel (SiliconDust guide service)";
-"set_margin" = "Margin after the end of the programme";
+"set_rec_pre" = "Start recording early by (s)";
+"set_margin" = "Keep recording after the end for (s)";
 "set_lang" = "Language";
 "set_tuner_help" = "Model, firmware, channel scan";
 "set_updchk" = "Report new versions";
