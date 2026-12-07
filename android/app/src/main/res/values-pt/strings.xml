@@ -77,6 +77,8 @@
     <string name="rec_done">Gravação de %1$s terminada · %2$s · %3$s</string>
     <string name="rec_stopped_err">Gravação de %1$s parada (%2$s) · %3$s · %4$s</string>
     <string name="rec_failed">Não é possível gravar %1$s: %2$s</string>
+    <string name="rec_ac4_conv">som AC-4 convertido em AC-3</string>
+    <string name="rec_ac4_ff_stopped">o ffmpeg AC-4 parou</string>
     <string name="rec_no_data">nenhum dado recebido</string>
     <string name="rec_err_no_tuner">nenhum sintonizador livre</string>
     <string name="rec_until">até às %s</string>

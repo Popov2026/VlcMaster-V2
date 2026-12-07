@@ -418,7 +418,11 @@ static void play_ex(int idx, gboolean from_retry)
     if (ui.retry_id) { g_source_remove(ui.retry_id); ui.retry_id = 0; }
     const Channel *c = &app.ch.v[idx];
     cfg_set(&cfg.last_channel, c->url);
-    char *relay = ac4_play_url(c->url);            /* son AC-4 (ATSC 3.0) : relais ffmpeg */
+    /* son AC-4 (ATSC 3.0) : relais ffmpeg, sauf si la chaîne est en cours d'enregistrement converti
+       (l'image lit alors ce fichier, déjà en AC-3 : un seul tuner, un seul ffmpeg) */
+    char *relay = NULL;
+    if (rec_conv_tap(c->url)) ac4_stop();
+    else relay = ac4_play_url(c->url);
     if (relay && hr_debug) g_message("relais AC-4 : %s → %s", c->name, relay);
     char *tsu = ts_play_url(relay ? relay : c->url);   /* pause en différé : flux du tuner mis en mémoire */
     libvlc_media_t *m = app_new_media(tsu ? tsu : relay ? relay : c->url, FALSE);
@@ -463,12 +467,21 @@ void app_play_restart(void)
 }
 
 /* Enregistrement de la chaîne regardée : l'image passe sur le fichier de l'enregistrement (timeshift.c),
-   ce qui libère son tuner.  Pas avec le relais AC-4 (ffmpeg lit le tuner). */
-void app_rec_started(int idx)
+   ce qui libère son tuner.  Avec le relais AC-4, seulement si l'enregistrement est converti (sinon muet). */
+void app_rec_started(int idx, gboolean conv)
 {
-    if (idx != app.cur || !app.mp || !ui.playing || app.live_paused || ac4_active()) return;
+    if (idx != app.cur || !app.mp || !ui.playing || app.live_paused || (ac4_active() && !conv)) return;
     if (hr_debug) g_message("enregistrement de la chaîne regardée : l'image lit l'enregistrement (un seul tuner)");
     play_ex(idx, FALSE);
+}
+
+/* Fin d'un enregistrement converti de la chaîne regardée : le tuner seul serait muet, le relais reprend. */
+void app_rec_conv_ended(const char *url)
+{
+    if (app.cur < 0 || app.cur >= app.ch.n || !app.mp || !ui.playing || app.live_paused) return;
+    if (strcmp(app.ch.v[app.cur].url, url) || !ac4_rec_convert(url)) return;
+    if (hr_debug) g_message("fin de l'enregistrement converti de la chaîne regardée : le relais AC-4 reprend");
+    play_ex(app.cur, FALSE);
 }
 
 void app_play_url(const char *url)

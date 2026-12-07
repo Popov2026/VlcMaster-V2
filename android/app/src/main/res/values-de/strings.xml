@@ -77,6 +77,8 @@
     <string name="rec_done">Aufnahme von %1$s beendet · %2$s · %3$s</string>
     <string name="rec_stopped_err">Aufnahme von %1$s abgebrochen (%2$s) · %3$s · %4$s</string>
     <string name="rec_failed">Aufnahme von %1$s nicht möglich: %2$s</string>
+    <string name="rec_ac4_conv">AC-4-Ton in AC-3 umgewandelt</string>
+    <string name="rec_ac4_ff_stopped">ffmpeg AC-4 wurde beendet</string>
     <string name="rec_no_data">keine Daten empfangen</string>
     <string name="rec_err_no_tuner">kein Tuner frei</string>
     <string name="rec_until">bis %s</string>

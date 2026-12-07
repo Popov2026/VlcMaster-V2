@@ -71,8 +71,10 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
   l'image mais aucune piste son qu'il sait décoder, la chaîne est notée (`~/.config/homerun-player/ac4.ini`) puis
   relue par un relais : ffmpeg lit le flux du tuner, copie l'image et convertit le son en AC-3, servi à libVLC
   par un petit serveur HTTP local (127.0.0.1).  Sans l'option ou sans ffmpeg : message « Son AC-4 (ATSC 3.0)
-  illisible par VLC ».  Image principale seulement (pas l'encart PIP) ; les enregistrements gardent le flux
-  d'origine.  ffmpeg s'arrête au zapping et avec l'appli.
+  illisible par VLC ».  Image principale seulement (pas l'encart PIP).  ffmpeg s'arrête au zapping et avec l'appli.
+  **Enregistrements** : une chaîne AC-4 est enregistrée par ffmpeg avec le son converti en AC-3 (image copiée, piste
+  AC-4 d'origine non gardée) ; la regarder pendant l'enregistrement lit ce fichier (un seul tuner, un seul ffmpeg),
+  le relais reprend à la fin de l'enregistrement.
   Si ffmpeg s'arrête, l'image affiche sa cause à la place du seul « Flux interrompu » : « Son AC-4 : ffmpeg s'est
   arrêté — <première erreur de ffmpeg> (code N) », ou « Son AC-4 : ffmpeg n'a pas pu démarrer (<raison>) » ; les
   nouvelles tentatives continuent.

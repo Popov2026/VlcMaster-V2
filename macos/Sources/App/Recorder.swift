@@ -1,7 +1,17 @@
 import Foundation
 
+/** Ce qui remplit le fichier d'un enregistrement : connexion HTTP au tuner, ou ffmpeg (chaîne AC-4). */
+protocol RecSink: AnyObject {
+    var bytes: Int64 { get }
+    var running: Bool { get }
+    var error: String? { get }
+    func cancel()
+}
+
+extension Ac4RecTask: RecSink {}
+
 /** Une connexion HTTP au flux d'une chaîne, copiée dans un fichier (thread URLSession). */
-final class RecTask: NSObject, URLSessionDataDelegate {
+final class RecTask: NSObject, URLSessionDataDelegate, RecSink {
     private let lock = NSLock()
     private var _bytes: Int64 = 0
     private var _running = false
@@ -109,7 +119,8 @@ final class Rec {
     let file: URL
     let start = Date()
     var endAt: Int          // secondes epoch, 0 = sans limite
-    var task: RecTask?
+    var task: RecSink?
+    var ac4 = false         // chaîne AC-4 : flux passé par ffmpeg, son converti en AC-3
     var tries = 0
     var lastAttempt = Date()
     var bytesAtAttempt: Int64 = 0
@@ -163,6 +174,8 @@ final class Recorder: NSObject {
     var onChange: [() -> Void] = []
     /** Enregistrement lancé (adresse de la chaîne) : l'image principale peut passer sur son fichier. */
     var onStarted: [(String) -> Void] = []
+    /** Fin d'un enregistrement au son converti (adresse) : le relais AC-4 reprend l'image si besoin. */
+    var onConvEnded: [(String) -> Void] = []
     /** Message de fin (« terminé · 1 h 02 · 2,1 Go » ou erreur). */
     var onEvent: ((String) -> Void)?
 
@@ -188,12 +201,17 @@ final class Recorder: NSObject {
     /** Fichier de l'enregistrement en cours de cette chaîne (lu à la place d'un second tuner), ou nil. */
     func tap(for url: String) -> RecTap? { active.first { $0.url == url && !$0.stopRequested }?.tap }
 
+    /** Enregistrement en cours de cette chaîne avec le son AC-4 converti : l'image le lit plutôt que de
+        lancer le relais (un seul tuner, un seul ffmpeg). */
+    func convTap(for url: String) -> Bool { active.contains { $0.url == url && !$0.stopRequested && $0.ac4 } }
+
     /** Lance un enregistrement ; endAt en secondes epoch (0 = sans limite). */
     @discardableResult
     func start(channel: Channel, title: String?, endAt: Int) -> Rec {
         let base = Naming.baseName(date: Date(), channel: channel.name, title: title)
         let f = Naming.freeFile(dir: dir, base: base) { FileManager.default.fileExists(atPath: $0.path) }
         let r = Rec(id: nextId, chName: channel.name, title: title ?? "", url: channel.url, file: f, endAt: endAt)
+        r.ac4 = Ac4Manager.shared.wants(channel.url)     // son AC-4 : enregistré converti en AC-3
         nextId += 1
         active.append(r)
         connect(r)
@@ -215,6 +233,15 @@ final class Recorder: NSObject {
 
     private func connect(_ r: Rec) {
         if let old = r.task { r.bytesBefore += old.bytes }
+        r.lastAttempt = Date()
+        if r.ac4 {
+            let relay = Ac4Manager.shared.relay
+            let t = Ac4RecTask(ffmpegPath: relay.ffmpegPath, logPath: relay.logPath)
+            r.task = t
+            r.bytesAtAttempt = r.bytes
+            t.start(src: r.url, file: r.file)
+            return
+        }
         let t = RecTask(noTunerText: L("rec_err_no_tuner"))
         r.task = t
         r.lastAttempt = Date()
@@ -312,6 +339,7 @@ final class Recorder: NSObject {
         }
         updateActivity()
         onEvent?(msg)
+        if r.ac4 { for f in onConvEnded { f(r.url) } }
     }
 
     private func updateActivity() {

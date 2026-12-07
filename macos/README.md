@@ -75,7 +75,10 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
   Une chaîne AC-4 est alors relue par un relais : ffmpeg lit le flux du tuner, copie l'image, convertit le son
   en AC-3, et un petit serveur HTTP local (`127.0.0.1`, `/ac4/<génération>`) passe le résultat à VLC.
   ffmpeg est arrêté au zapping, à l'arrêt et à la fermeture.
-  Image principale seulement (pas l'encart PIP). Sans l'option : message « Son AC-4 (ATSC 3.0) illisible… ».
+  Image principale seulement (pas l'encart PIP).
+  Enregistrements : une chaîne AC-4 est enregistrée par ffmpeg avec le son converti en AC-3 (image copiée, piste
+  AC-4 d'origine non gardée) ; la regarder pendant l'enregistrement lit ce fichier (un seul tuner, un seul ffmpeg),
+  le relais reprend à la fin de l'enregistrement. Sans l'option : message « Son AC-4 (ATSC 3.0) illisible… ».
   Si ffmpeg s'arrête, l'image affiche sa cause à la place du seul « Flux interrompu » :
   « Son AC-4 : ffmpeg s'est arrêté — Connection to tcp://…:5004 failed: Connection refused (code 1) » (première
   erreur `[error]`/`[fatal]` du dernier lancement, sinon sa dernière ligne utile, et le code de sortie ou le signal),

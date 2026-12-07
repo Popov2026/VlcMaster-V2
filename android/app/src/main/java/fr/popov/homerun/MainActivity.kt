@@ -157,10 +157,14 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             RecordService.active.collect { l ->
                 // un seul tuner : la chaîne regardée vient d'être mise en enregistrement → relue depuis le fichier
-                val fresh = l.filter { it.id !in recSeen }
-                recSeen = l.map { it.id }.toSet()
+                // (avec le relais AC-4, seulement si l'enregistrement est converti : sinon le fichier serait muet)
+                val fresh = l.filter { r -> recSeen.none { it.id == r.id } }
+                val gone = recSeen.filter { r -> l.none { it.id == r.id } }
+                recSeen = l
                 val ch = curCh
-                if (ch != null && playing && !ac4Relay && fresh.any { it.url == ch.url }) playCh(ch)
+                if (ch != null && playing && fresh.any { it.url == ch.url && (!ac4Relay || it.ac4) }) playCh(ch)
+                // fin d'un enregistrement converti de la chaîne regardée : le tuner seul serait muet, le relais reprend
+                else if (ch != null && playing && gone.any { it.url == ch.url && it.ac4 } && Ac4.recConvert(this@MainActivity, ch.url)) playCh(ch)
                 recIndicator.visibility = if (l.isEmpty()) View.GONE else View.VISIBLE
                 recIndicator.text = if (l.size > 1) getString(R.string.rec_indicator) + " ×" + l.size else getString(R.string.rec_indicator)
             }
@@ -324,7 +328,8 @@ class MainActivity : AppCompatActivity() {
         h.removeCallbacks(ac4Run)
         prefs.lastChannel = ch.url
         // Son AC-4 (ATSC 3.0) : chaîne déjà repérée → relue par ffmpeg (Ac4.kt)
-        val relay = Ac4.playUrl(this, ch.url, ch.name)
+        // (sauf si la chaîne est en cours d'enregistrement au son converti : l'image lit ce fichier, déjà en AC-3)
+        val relay = if (RecordService.convTap(ch.url)) { Ac4.stop(); null } else Ac4.playUrl(this, ch.url, ch.name)
         ac4Relay = relay != null
         // Pause en différé : lecture par le serveur local (pas avec le relais AC-4) ; nouvelle connexion = direct.
         // Chaîne en cours d'enregistrement : lue depuis le fichier (un seul tuner), même sans l'option.
@@ -695,7 +700,7 @@ class MainActivity : AppCompatActivity() {
     // ---- pause en différé (↔ TsOnPause, TsTick, TsLive de src/timeshift.h)
 
     private var tsOn = false
-    private var recSeen = emptySet<Int>()   // enregistrements déjà vus (départ d'un enregistrement de la chaîne regardée)
+    private var recSeen = emptyList<RecordService.Rec>()   // enregistrements déjà vus (départ / fin d'un enregistrement de la chaîne regardée)
     private var tsBase = 0L                 // différé cumulé (ms)
     private var tsPauseAt = 0L              // début de la pause en cours (elapsedRealtime ; 0 = pas en pause)
     private fun now() = android.os.SystemClock.elapsedRealtime()
@@ -1069,7 +1074,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun startRec(ch: Channel, title: String?, endAt: Long) {
         RecordService.start(this, ch, title, endAt)
-        flash(if (endAt > 0) getString(R.string.rec_started_until, ch.name, hm(endAt)) else getString(R.string.rec_started, ch.name))
+        val s = if (endAt > 0) getString(R.string.rec_started_until, ch.name, hm(endAt)) else getString(R.string.rec_started, ch.name)
+        flash(if (Ac4.recConvert(this, ch.url)) s + " · " + getString(R.string.rec_ac4_conv) else s)
     }
 
     // ------------------------------------------------------------------ télécommande / clavier

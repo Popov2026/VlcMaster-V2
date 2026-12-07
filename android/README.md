@@ -25,6 +25,8 @@ pour tuners HDHomeRun. Téléphones, tablettes et Android TV (télécommande / D
 - **Tuner** (⚙ › Tuner HDHomeRun) : modèle, firmware, mise à jour disponible, scan des chaînes
   (`lineup.post?scan=start`, suivi `lineup_status.json`, arrêt).
 - **Son AC-4 (chaînes ATSC 3.0, États-Unis)** : libVLC 3 ne décode pas le Dolby AC-4 (image sans son).
+  Les **enregistrements** d'une chaîne AC-4 passent aussi par ffmpeg : son converti en AC-3 (image copiée, piste
+  AC-4 d'origine non gardée) ; regarder la chaîne pendant l'enregistrement lit ce fichier (un seul tuner).
   Une chaîne dont l'image passe sans aucune piste son lisible est repérée après 4 s ; avec l'option
   ⚙ › « Son des chaînes ATSC 3.0 » (désactivée par défaut), elle est relue par **ffmpeg inclus dans l'APK**
   (librempeg, décodeur AC-4), qui garde l'image et convertit le son en AC-3, servi à libVLC par un petit

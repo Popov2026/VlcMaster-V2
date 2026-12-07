@@ -67,6 +67,7 @@ static int      g_tsRecIdx; static long long g_tsRecStart;
 /* record.h : enregistrement en cours de cette adresse (−1 sinon) ; toujours en cours ? */
 static int RecTapFind(const char *url, wchar_t *path, long long *start);
 static int RecTapAlive(int i, long long start);
+static int RecConvTap(const char *url);              /* … avec le son AC-4 converti */
 
 /* état côté interface (thread principal) */
 static int       g_tsOn;                    /* l'image principale lit via le différé */

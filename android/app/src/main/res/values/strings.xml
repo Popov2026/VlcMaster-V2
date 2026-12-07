@@ -77,6 +77,8 @@
     <string name="rec_done">Recording of %1$s finished · %2$s · %3$s</string>
     <string name="rec_stopped_err">Recording of %1$s stopped (%2$s) · %3$s · %4$s</string>
     <string name="rec_failed">Cannot record %1$s: %2$s</string>
+    <string name="rec_ac4_conv">AC-4 sound converted to AC-3</string>
+    <string name="rec_ac4_ff_stopped">ffmpeg AC-4 stopped</string>
     <string name="rec_no_data">no data received</string>
     <string name="rec_err_no_tuner">no tuner available</string>
     <string name="rec_until">until %s</string>

@@ -70,7 +70,7 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
   depuis le fichier de l'enregistrement (≈ 0,5 s derrière le direct) au lieu d'ouvrir un second tuner. Lancer un
   enregistrement de la chaîne regardée bascule l'image sur le fichier. La pause garde alors le différé, même sans
   l'option et avec MPC-HC / MPC-BE. À la fin de l'enregistrement, le tuner prend le relais sans trou ni retour au direct.
-  Pas sur les chaînes AC-4 relues par ffmpeg. Les quatre versions.
+  Chaînes AC-4 relues par ffmpeg : seulement si l'enregistrement est converti (voir ci-dessous). Les quatre versions.
 - **Son des chaînes ATSC 3.0** (États-Unis, option, ⚙ Paramètres › Moteur) : ces chaînes diffusent le son en Dolby **AC-4**,
   que VLC ne sait pas décoder (image sans son) :
   - le bouton **Télécharger ffmpeg AC-4 et activer** installe `ffmpeg.exe` (compilé depuis [librempeg](https://github.com/librempeg/librempeg),
@@ -84,6 +84,9 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
   - **journaux** (bouton *Journaux AC-4…*) : `%TEMP%\HomeRunPlayer-ac4.log` (pistes vues, relais, lancement de ffmpeg,
     octets relayés, code de sortie, événements de libVLC, téléchargement) et `%TEMP%\HomeRunPlayer-ffmpeg.log` (ffmpeg en
     mode détaillé) ; si le relais échoue, l'image affiche l'erreur précise de ffmpeg.
+  - **enregistrements** : une chaîne AC-4 est enregistrée par ffmpeg avec le son **converti en AC-3** (image copiée
+    telle quelle), lisible ensuite par VLC ; la piste AC-4 d'origine n'est pas gardée. Regarder la chaîne pendant son
+    enregistrement lit ce fichier (un seul tuner, un seul ffmpeg) ; à la fin de l'enregistrement, le relais reprend.
   - même option sous Linux (⚙ Paramètres › Lecture, x86_64) et macOS (Apple et Intel) avec leur propre ffmpeg téléchargé ;
     sous Android, ffmpeg est inclus dans l'apk (arm64, armv7, x86_64) et l'option s'active dans les paramètres.
 - **Moteur de lecture au choix** (⚙ Paramètres › Moteur de lecture) : **VLC** (libVLC intégré, par défaut), **MPC-HC** ou **MPC-BE** :

@@ -168,6 +168,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         setupPlayers()
         Recorder.shared.onChange.append { [weak self] in self?.updateRecBadge() }
         Recorder.shared.onStarted.append { [weak self] url in self?.recStarted(url) }
+        Recorder.shared.onConvEnded.append { [weak self] url in self?.recConvEnded(url) }
         Recorder.shared.onEvent = { [weak self] msg in self?.showOSD(msg, seconds: 8) }
         Timer.scheduledTimer(timeInterval: 60, target: self, selector: #selector(minuteTick), userInfo: nil, repeats: true)
         // Nouvelle version : vérifiée au démarrage (AppDelegate) puis toutes les 12 h   (↔ TMR_UPDCHECK)
@@ -700,7 +701,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
     /** Image principale : flux direct, ou relais ffmpeg pour une chaîne AC-4 ; détection 4 s plus tard. */
     private func playMain(_ url: String) {
-        var u = Ac4Manager.shared.playURL(for: url, name: current?.name ?? "")
+        // Chaîne en cours d'enregistrement au son converti : l'image lit ce fichier (déjà en AC-3), pas de relais
+        var u = url
+        if Recorder.shared.convTap(for: url) { Ac4Manager.shared.stop() }
+        else { u = Ac4Manager.shared.playURL(for: url, name: current?.name ?? "") }
         // Pause en différé : chaînes du tuner, hors relais AC-4 ; chaîne en cours d'enregistrement : son
         // fichier, sans second tuner (même sans l'option)
         tsClock.reset()
@@ -722,9 +726,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     }
 
     /** Enregistrement de la chaîne regardée : l'image passe sur le fichier de l'enregistrement, ce qui
-        libère son tuner.  Pas avec le relais AC-4 (ffmpeg lit le tuner). */
+        libère son tuner.  Avec le relais AC-4, seulement si l'enregistrement est converti (sinon muet). */
     private func recStarted(_ url: String) {
-        guard let ch = current, ch.url == url, main.isPlaying, !Ac4Manager.shared.active else { return }
+        guard let ch = current, ch.url == url, main.isPlaying,
+              !Ac4Manager.shared.active || Recorder.shared.convTap(for: url) else { return }
+        playMain(ch.url)
+    }
+
+    /** Fin d'un enregistrement converti de la chaîne regardée : le tuner seul serait muet, le relais reprend. */
+    private func recConvEnded(_ url: String) {
+        guard let ch = current, ch.url == url, main.isPlaying, Ac4Manager.shared.wants(url) else { return }
         playMain(ch.url)
     }
 
@@ -1087,8 +1098,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     }
 
     func startRecording(_ ch: Channel, title: String?, endAt: Int) {
-        Recorder.shared.start(channel: ch, title: title, endAt: endAt)
-        showOSD(endAt > 0 ? L("rec_started_until", ch.name, hm(endAt)) : L("rec_started", ch.name))
+        let r = Recorder.shared.start(channel: ch, title: title, endAt: endAt)
+        var s = endAt > 0 ? L("rec_started_until", ch.name, hm(endAt)) : L("rec_started", ch.name)
+        if r.ac4 { s += " · " + L("rec_ac4_conv") }
+        showOSD(s)
         table.reloadData()
         selectCurrentRow()
     }

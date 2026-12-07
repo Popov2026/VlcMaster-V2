@@ -258,6 +258,18 @@ static GSubprocess *spawn(const char *url)
     return p;
 }
 
+/* Enregistrement d'une chaîne AC-4 (rec.c) : ffmpeg lit le tuner, copie l'image et convertit le son en
+   AC-3 ; l'appelant lit sa sortie et l'arrête lui-même (indépendant du relais de l'image). */
+gboolean ac4_rec_convert(const char *url)
+{
+    return cfg.ac4 && url && ac4_installed() && known(url);
+}
+
+GSubprocess *ac4_spawn_rec(const char *url)
+{
+    return spawn(url);
+}
+
 static gboolean send_all(int s, const void *b, size_t n)
 {
     const char *p = b;

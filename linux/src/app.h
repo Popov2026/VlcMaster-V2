@@ -213,7 +213,9 @@ void rec_start(int idx, const char *title, gint64 end_at);
 gboolean rec_is_recording(const char *url);
 char *rec_tap_find(const char *url, int *id);     /* fichier (g_free) de l'enregistrement en cours de cette adresse, ou NULL */
 gboolean rec_tap_alive(int id);                  /* cet enregistrement écrit-il encore son fichier ? (tous threads) */
-void app_rec_started(int idx);                   /* enregistrement de la chaîne regardée : l'image lit le fichier */
+gboolean rec_conv_tap(const char *url);          /* enregistrement en cours de cette adresse, son AC-4 converti */
+void app_rec_started(int idx, gboolean conv);    /* enregistrement de la chaîne regardée : l'image lit le fichier */
+void app_rec_conv_ended(const char *url);        /* fin d'un enregistrement converti : le relais AC-4 reprend */
 int rec_active_count(void);
 void rec_stop_all(void);
 void recordings_window_show(void);
@@ -260,5 +262,7 @@ const char *ac4_folder(void);
 void ac4_log(const char *fmt, ...) G_GNUC_PRINTF(1, 2);   /* journal HomeRunPlayer-ac4.log (tous threads) */
 char *ac4_fail_text(void);                       /* cause du dernier échec du relais (« ffmpeg s'est arrêté — … »), ou NULL */
 void ac4_open_logs(GtkWindow *parent);           /* bouton « Journaux AC-4… » */
+gboolean ac4_rec_convert(const char *url);        /* enregistrer cette chaîne avec le son converti en AC-3 ? */
+GSubprocess *ac4_spawn_rec(const char *url);      /* ffmpeg pour un enregistrement (sortie MPEG-TS sur stdout) */
 
 #endif

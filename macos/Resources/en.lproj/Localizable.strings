@@ -76,6 +76,7 @@
 "rec_done" = "Recording of %1$@ finished · %2$@ · %3$@";
 "rec_stopped_err" = "Recording of %1$@ stopped (%2$@) · %3$@ · %4$@";
 "rec_failed" = "Cannot record %1$@: %2$@";
+"rec_ac4_conv" = "AC-4 sound converted to AC-3";
 "rec_no_data" = "no data received";
 "rec_err_no_tuner" = "no tuner available";
 "rec_until" = "until %@";

@@ -5,6 +5,7 @@
  * sans réencodage, par un thread par enregistrement : on peut enregistrer
  * une chaîne et en regarder une autre (chaque flux occupe un tuner).  Regarder la chaîne qu'on
  * enregistre ne prend pas de second tuner : l'image lit le fichier en cours (timeshift.h).
+ * Chaîne AC-4 (option du son ATSC 3.0, ac4.h) : le flux passe par ffmpeg, image copiée et son converti en AC-3.
  * Les fichiers sont nommés « AAAA-MM-JJ HHhMM - Chaîne - Émission.ts » ;
  * la liste les relit depuis le dossier (durée = dernière écriture − création).
  *
@@ -23,6 +24,8 @@ typedef struct {
     long long start, endAt;           /* epoch ; endAt = 0 : sans limite */
     volatile LONGLONG bytes;
     volatile LONG done;               /* thread terminé (fichier fermé) */
+    int ac4;                          /* chaîne AC-4 : flux passé par ffmpeg, son converti en AC-3 */
+    HANDLE volatile proc;             /* ffmpeg de cet enregistrement (fermé par RecStop ou par le thread) */
     wchar_t err[160];
 } Rec;
 static Rec g_rec[MAXREC];
@@ -148,6 +151,7 @@ static void RecRowsUpdate(void);
 
 /* Thread d'enregistrement : copie le flux HTTP du tuner dans le fichier .ts, se reconnecte si le flux
    coupe. */
+static void RecStop(int i);
 static DWORD WINAPI RecThread(LPVOID pv)
 {
     Rec *r = (Rec *)pv;
@@ -167,6 +171,36 @@ static DWORD WINAPI RecThread(LPVOID pv)
 
     int fails = 0;
     while (!r->stop) {
+        if (r->ac4) {
+            /* Chaîne AC-4 : ffmpeg lit le tuner, copie l'image et convertit le son en AC-3 (comme le relais),
+               et l'appli écrit sa sortie dans le fichier. */
+            HANDLE p = NULL;
+            HANDLE rd = Ac4SpawnEx(r->url, &p);
+            if (!rd) swprintf(r->err, 160, TR(L"ffmpeg AC-4 n'a pas pu démarrer"));
+            else {
+                InterlockedExchangePointer((PVOID volatile *)&r->proc, p);
+                if (r->stop) RecStop((int)(r - g_rec));
+                DWORD n = 0, w0 = 0;
+                while (!r->stop && ReadFile(rd, buf, REC_BUF, &n, NULL) && n) {
+                    DWORD wr = 0;
+                    if (!WriteFile(f, buf, n, &wr, NULL) || wr != n) {
+                        swprintf(r->err, 160, TR(L"écriture impossible (disque plein ?)"));
+                        r->stop = 1; break;
+                    }
+                    InterlockedExchangeAdd64(&r->bytes, (LONGLONG)n);
+                    w0 += n;
+                    if (w0 > 4 * 188 * 1024) { fails = 0; r->err[0] = 0; }
+                }
+                CloseHandle(rd);
+                HANDLE p2 = (HANDLE)InterlockedExchangePointer((PVOID volatile *)&r->proc, NULL);
+                if (p2) { TerminateProcess(p2, 0); CloseHandle(p2); }
+                if (!r->stop && !r->err[0]) swprintf(r->err, 160, TR(L"ffmpeg AC-4 s'est arrêté"));
+            }
+            if (r->stop) break;
+            if (++fails > 8) break;
+            for (int i = 0; i < 30 && !r->stop; i++) Sleep(100);
+            continue;
+        }
         HINTERNET q = InternetOpenUrlW(net, wurl, NULL, 0,
                                        INTERNET_FLAG_NO_CACHE_WRITE | INTERNET_FLAG_RELOAD | INTERNET_FLAG_NO_UI, 0);
         if (q) {
@@ -221,6 +255,14 @@ static int RecTapFind(const char *url, wchar_t *path, long long *start)
     return -1;
 }
 
+/* Enregistrement en cours de cette adresse avec le son AC-4 converti : l'image le lit plutôt que de
+   lancer le relais (un seul tuner, un seul ffmpeg, le son est déjà en AC-3). */
+static int RecConvTap(const char *url)
+{
+    int i = RecTapFind(url, NULL, NULL);
+    return i >= 0 && g_rec[i].ac4;
+}
+
 /* L'enregistrement i (commencé à start) écrit-il encore son fichier ? */
 static int RecTapAlive(int i, long long start)
 {
@@ -273,6 +315,7 @@ static void RecStartEx(int ch, long long endAt, const wchar_t *title)
     if (title && title[0]) wcsncpy(r->title, title, 199);
     else if (pr && pr->title) wcsncpy(r->title, pr->title, 199);
     r->start = now; r->endAt = endAt;
+    r->ac4 = C.ac4 && Ac4Installed() && Ac4Known(c->key);     /* son AC-4 : enregistré converti en AC-3 */
 
     SYSTEMTIME st; GetLocalTime(&st);
     wchar_t nm[128], ti[96], base[260];
@@ -291,8 +334,9 @@ static void RecStartEx(int ch, long long endAt, const wchar_t *title)
     SetTimer(g_main, TMR_REC, 1000, NULL);
 
     /* La chaîne enregistrée est celle qu'on regarde : l'image passe sur le fichier de l'enregistrement,
-       ce qui libère son tuner (un seul tuner pour les deux).  Pas avec le relais AC-4 (ffmpeg lit le tuner). */
-    if (!g_fileMode && ch == g_cur && !g_userStopped && !g_acOn && g_vlcState == 1) {
+       ce qui libère son tuner (un seul tuner pour les deux).  Avec le relais AC-4, seulement si l'enregistrement
+       est lui-même converti (sinon le fichier serait muet). */
+    if (!g_fileMode && ch == g_cur && !g_userStopped && (!g_acOn || r->ac4) && g_vlcState == 1) {
         g_tsWhy = "enregistrement de la chaîne regardée : l'image lit l'enregistrement (un seul tuner)";
         RequestPlayCur();
     }
@@ -300,6 +344,7 @@ static void RecStartEx(int ch, long long endAt, const wchar_t *title)
     wchar_t t[200], hm[16] = L"";
     if (endAt) FmtHM(endAt, hm);
     swprintf(t, 200, TR(L"● Enregistrement de %ls%ls%ls"), c->name, endAt ? TR(L" jusqu'à ") : TR(L" (sans limite)"), hm);
+    if (r->ac4) { size_t k = wcslen(t); swprintf(t + k, 200 - k, L" · %ls", TR(L"son AC-4 converti en AC-3")); }
     Flash(t);
     RecChanged();
 }
@@ -319,6 +364,8 @@ static void RecStop(int i)
     g_rec[i].stop = 1;
     HINTERNET q = (HINTERNET)InterlockedExchangePointer((PVOID volatile *)&g_rec[i].hreq, NULL);
     if (q) InternetCloseHandle(q);
+    HANDLE p = (HANDLE)InterlockedExchangePointer((PVOID volatile *)&g_rec[i].proc, NULL);
+    if (p) { TerminateProcess(p, 0); CloseHandle(p); }      /* ffmpeg arrêté : sa sortie se ferme */
 }
 
 /* Fin du thread (WM_APP_REC). */
@@ -339,6 +386,12 @@ static void RecFinished(int i)
         if (!g_quitting) Flash(t);
     }
     r->used = 0;
+    /* L'image lisait cet enregistrement converti : le tuner seul n'aurait pas de son, le relais AC-4 reprend. */
+    if (!g_quitting && r->ac4 && !g_fileMode && !g_userStopped && g_cur >= 0 && g_cur < g_nch &&
+        g_ch[g_cur].key == r->key && !g_engine && C.ac4 && Ac4Installed()) {
+        g_tsWhy = "fin de l'enregistrement converti de la chaîne regardée : le relais AC-4 reprend";
+        RequestPlayCur();
+    }
     if (!g_quitting) RecChanged();
 }
 

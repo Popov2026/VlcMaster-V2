@@ -1154,6 +1154,7 @@ static void RequestPlayCur(void)
     }
     char url[1024];
     if (g_fileMode) { TsReset(); Ac4Stop(); WToUtf8(g_file, url, sizeof url); }
+    else if (RecConvTap(g_ch[g_cur].url)) { Ac4Stop(); TsPlayUrl(g_ch[g_cur].url, url, sizeof url); }  /* enregistrement converti en cours */
     else if (Ac4PlayUrl(&g_ch[g_cur], url, sizeof url)) TsReset();     /* son AC-4 : relais ffmpeg */
     else TsPlayUrl(g_ch[g_cur].url, url, sizeof url);      /* direct, ou via le différé */
     EnterCriticalSection(&g_cs);

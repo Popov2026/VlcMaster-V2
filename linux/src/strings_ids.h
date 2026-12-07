@@ -102,6 +102,8 @@ enum {
     S_rec_done,
     S_rec_stopped_err,
     S_rec_failed,
+    S_rec_ac4_conv,
+    S_rec_ac4_ff_stopped,
     S_rec_no_data,
     S_rec_err_no_tuner,
     S_rec_until,

@@ -76,6 +76,7 @@
 "rec_done" = "Grabación de %1$@ terminada · %2$@ · %3$@";
 "rec_stopped_err" = "Grabación de %1$@ detenida (%2$@) · %3$@ · %4$@";
 "rec_failed" = "No se puede grabar %1$@: %2$@";
+"rec_ac4_conv" = "sonido AC-4 convertido a AC-3";
 "rec_no_data" = "no se recibieron datos";
 "rec_err_no_tuner" = "ningún sintonizador libre";
 "rec_until" = "hasta las %@";
