@@ -3,7 +3,8 @@
  *
  * Le flux HTTP du tuner (MPEG-TS) est copié tel quel dans un fichier .ts,
  * sans réencodage, par un thread par enregistrement : on peut enregistrer
- * une chaîne et en regarder une autre (chaque flux occupe un tuner).
+ * une chaîne et en regarder une autre (chaque flux occupe un tuner).  Regarder la chaîne qu'on
+ * enregistre ne prend pas de second tuner : l'image lit le fichier en cours (timeshift.h).
  * Les fichiers sont nommés « AAAA-MM-JJ HHhMM - Chaîne - Émission.ts » ;
  * la liste les relit depuis le dossier (durée = dernière écriture − création).
  *
@@ -21,6 +22,7 @@ typedef struct {
     wchar_t path[MAX_PATH], name[128], title[200];
     long long start, endAt;           /* epoch ; endAt = 0 : sans limite */
     volatile LONGLONG bytes;
+    volatile LONG done;               /* thread terminé (fichier fermé) */
     wchar_t err[160];
 } Rec;
 static Rec g_rec[MAXREC];
@@ -200,8 +202,31 @@ done:
     if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
     free(buf);
     if (net) InternetCloseHandle(net);
+    InterlockedExchange(&r->done, 1);
     PostMessageW(g_main, WM_APP_REC, (WPARAM)(r - g_rec), 0);
     return 0;
+}
+
+/* Pour timeshift.h (thread du serveur local) : enregistrement en cours de cette adresse, ou −1. */
+static int RecTapFind(const char *url, wchar_t *path, long long *start)
+{
+    for (int i = 0; i < MAXREC; i++) {
+        Rec *r = &g_rec[i];
+        if (r->used && !r->done && !r->stop && !strcmp(r->url, url)) {
+            if (path) wcscpy(path, r->path);
+            if (start) *start = r->start;
+            return i;
+        }
+    }
+    return -1;
+}
+
+/* L'enregistrement i (commencé à start) écrit-il encore son fichier ? */
+static int RecTapAlive(int i, long long start)
+{
+    if (i < 0 || i >= MAXREC) return 0;
+    Rec *r = &g_rec[i];
+    return r->used && !r->done && r->start == start;
 }
 
 /* ------------------------------------------------------------------ */
@@ -264,6 +289,13 @@ static void RecStartEx(int ch, long long endAt, const wchar_t *title)
     r->th = CreateThread(NULL, 0, RecThread, r, 0, NULL);
     if (!r->th) { r->used = 0; Flash(TR(L"Impossible de lancer l'enregistrement")); return; }
     SetTimer(g_main, TMR_REC, 1000, NULL);
+
+    /* La chaîne enregistrée est celle qu'on regarde : l'image passe sur le fichier de l'enregistrement,
+       ce qui libère son tuner (un seul tuner pour les deux).  Pas avec le relais AC-4 (ffmpeg lit le tuner). */
+    if (!g_fileMode && ch == g_cur && !g_userStopped && !g_acOn && g_vlcState == 1) {
+        g_tsWhy = "enregistrement de la chaîne regardée : l'image lit l'enregistrement (un seul tuner)";
+        RequestPlayCur();
+    }
 
     wchar_t t[200], hm[16] = L"";
     if (endAt) FmtHM(endAt, hm);

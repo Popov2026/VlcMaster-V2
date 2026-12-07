@@ -1143,10 +1143,12 @@ static void RequestPlayCur(void)
     if (!g_fileMode && (g_cur < 0 || g_cur >= g_nch)) return;
     if (g_vlcState != 1) { SetState(g_vlcState == 0 ? TR(L"En attente du lecteur…") : TR(L"Lecteur indisponible")); return; }
     if (g_engine) {
-        TsReset();
         wchar_t u[1024];
-        if (g_fileMode) wcsncpy(u, g_file, 1023), u[1023] = 0;
-        else Utf8ToW(g_ch[g_cur].url, u, 1024);
+        if (g_fileMode) { TsReset(); wcsncpy(u, g_file, 1023); u[1023] = 0; }
+        else {                                   /* direct, ou l'enregistrement en cours de la chaîne */
+            char url[1024]; TsPlayUrl(g_ch[g_cur].url, url, sizeof url);
+            Utf8ToW(url, u, 1024);
+        }
         MpcOpen(u);
         return;
     }
