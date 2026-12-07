@@ -142,8 +142,10 @@ static void Ac4Stop(void)
     Ac4Kill();
 }
 
-/* Lance ffmpeg sur src ; renvoie l'extrémité de lecture de sa sortie (MPEG-TS), ou NULL. */
-static HANDLE Ac4Spawn(const char *src)
+/* Lance ffmpeg sur src ; renvoie l'extrémité de lecture de sa sortie (MPEG-TS), ou NULL.
+   proc = NULL : ffmpeg du relais (g_acProc, un seul à la fois) ; sinon le processus est rendu à
+   l'appelant (enregistrement converti, record.h), qui l'arrête et le ferme lui-même. */
+static HANDLE Ac4SpawnEx(const char *src, HANDLE *proc)
 {
     SECURITY_ATTRIBUTES sa = { sizeof sa, NULL, TRUE };
     HANDLE rd = NULL, wr = NULL;
@@ -181,6 +183,7 @@ static HANDLE Ac4Spawn(const char *src)
     { char c8[2400]; Ac4Log("ffmpeg lancé, pid %lu : %s", pi.dwProcessId, Ac4U8(cmd, c8, sizeof c8)); }
     if (g_acJob) AssignProcessToJobObject(g_acJob, pi.hProcess);
     ResumeThread(pi.hThread); CloseHandle(pi.hThread);
+    if (proc) { *proc = pi.hProcess; return rd; }
     EnterCriticalSection(&g_acCs);
     if (g_acProc) { TerminateProcess(g_acProc, 0); CloseHandle(g_acProc); }
     g_acProc = pi.hProcess;
@@ -209,7 +212,7 @@ static DWORD WINAPI Ac4Client(LPVOID pv)
     char src[1024];
     EnterCriticalSection(&g_acCs); memcpy(src, g_acSrc, sizeof src); LeaveCriticalSection(&g_acCs);
     Ac4Log("  source : %s", src);
-    HANDLE out = Ac4Spawn(src);
+    HANDLE out = Ac4SpawnEx(src, NULL);
     if (!out) {
         Ac4Log("  → 503 (ffmpeg non lancé)");
         static const char er[] = "HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n";

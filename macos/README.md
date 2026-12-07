@@ -42,7 +42,8 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
   de l'émission + marge, 30 min…3 h ou sans limite ; nouvelles tentatives si le flux coupe ; la mise en veille
   est empêchée pendant l'enregistrement. Liste (E) : arrêter, lire avec reprise de la position, lire depuis le
   début, mettre à la corbeille (récupérable), ouvrir le dossier. Dossier par défaut : `~/Movies/HomeRun Player`
-  (modifiable dans ⚙). Les enregistrements programmés démarrent 1 min avant si l'appli est ouverte (elle peut être réduite) ;
+  (modifiable dans ⚙). Les enregistrements programmés démarrent avant le début selon la marge réglée en secondes (⚙ ; 60 s par
+  défaut, ainsi que la marge après la fin) si l'appli est ouverte (elle peut être réduite) ;
   tant qu'une programmation attend, la mise en veille automatique est bloquée ; une émission manquée (appli fermée,
   ordinateur en veille) est signalée, au démarrage suivant le cas échéant ; quitter demande confirmation.
 - **PIP** (P) : seconde chaîne en encart (2ᵉ tuner) ; cliquer une image lui donne le son ; inverser
@@ -64,6 +65,9 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
   (`127.0.0.1`, `/live/<génération>`), en segments temporaires de 32 Mo dans `$TMPDIR/HomeRunPlayer-timeshift`,
   effacés dès qu'ils sont lus, au retour au direct, au zapping et à la fermeture (et ceux d'une session interrompue
   au démarrage suivant). Un seul tuner utilisé ; chaînes du tuner seulement, pas sur le relais AC-4.
+- **Un seul tuner pour regarder et enregistrer** : la chaîne regardée en cours d'enregistrement est lue depuis le
+  fichier de l'enregistrement (≈ 0,5 s derrière le direct), la pause garde le différé même sans l'option ; à la fin
+  de l'enregistrement, le tuner prend le relais sans trou (pas sur le relais AC-4).
 - **Son ATSC 3.0 (AC-4, États-Unis)** : VLCKit 3 ne décode pas le Dolby AC-4 (image sans son). 4 s après le
   début d'une chaîne, si l'image est là sans aucune piste son lisible par VLC, la chaîne est notée AC-4.
   Option ⚙ › *Son ATSC 3.0* : « Télécharger ffmpeg AC-4 et activer » installe `ffmpeg-ac4-macos-universal.zip`
@@ -71,7 +75,10 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
   Une chaîne AC-4 est alors relue par un relais : ffmpeg lit le flux du tuner, copie l'image, convertit le son
   en AC-3, et un petit serveur HTTP local (`127.0.0.1`, `/ac4/<génération>`) passe le résultat à VLC.
   ffmpeg est arrêté au zapping, à l'arrêt et à la fermeture.
-  Image principale seulement (pas l'encart PIP). Sans l'option : message « Son AC-4 (ATSC 3.0) illisible… ».
+  Image principale seulement (pas l'encart PIP).
+  Enregistrements : une chaîne AC-4 est enregistrée par ffmpeg avec le son converti en AC-3 (image copiée, piste
+  AC-4 d'origine non gardée) ; la regarder pendant l'enregistrement lit ce fichier (un seul tuner, un seul ffmpeg),
+  le relais reprend à la fin de l'enregistrement. Sans l'option : message « Son AC-4 (ATSC 3.0) illisible… ».
   Si ffmpeg s'arrête, l'image affiche sa cause à la place du seul « Flux interrompu » :
   « Son AC-4 : ffmpeg s'est arrêté — Connection to tcp://…:5004 failed: Connection refused (code 1) » (première
   erreur `[error]`/`[fatal]` du dernier lancement, sinon sa dernière ligne utile, et le code de sortie ou le signal),

@@ -78,7 +78,7 @@ class GuideActivity : AppCompatActivity() {
             b.setTitle("${ch.label} — ${p.title}").setMessage(msg)
             if (now >= p.start && now < p.end) {
                 b.setNeutralButton(R.string.guide_record) { _, _ ->
-                    val end = p.end + Prefs.get(this).recMargin * 60L
+                    val end = p.end + Prefs.get(this).recPost
                     RecordService.start(this, ch, p.title, end)
                     info.visibility = View.VISIBLE
                     info.text = getString(R.string.rec_started_until, ch.name, hm(end))

@@ -34,6 +34,7 @@
 #endif
 #define APP_ID      "fr.popov.HomeRunPlayer"
 #define APP_NAME    "HomeRun Player"
+#define REC_PADMAX  1800          /* marges d'enregistrement avant / après l'émission : 30 min au plus (s) */
 #define UPD_REPO    "Popov2026/VlcMaster-V2"
 #define DEFAULT_PLAYLIST "http://192.168.1.90/lineup.m3u"
 
@@ -45,7 +46,8 @@ typedef struct {
     char *playlist_url;
     gboolean resume, hw, show_guide, check_updates, panel, ac4;
     gboolean playlist_user;                      /* adresse choisie par l'utilisateur (sinon : détection au démarrage) */
-    int caching, rec_margin, volume, pip_corner, win_w, win_h;
+    int caching, rec_pre, rec_post, volume,   /* rec_pre / rec_post : marges d'enregistrement (s) */
+        pip_corner, win_w, win_h;
     int time_fmt;                                /* 0 = celui du système, 1 = 24 h, 2 = 12 h */
     char *deint, *aspect, *rec_dir, *lang;
     char *last_channel, *audio_pref, *spu_pref, *skipped_version;
@@ -209,6 +211,11 @@ void rec_menu(GtkWidget *anchor, int idx);
 gboolean rec_extend(const char *url, gint64 end_at);   /* enregistrement en cours de url prolongé ; FALSE si aucun */
 void rec_start(int idx, const char *title, gint64 end_at);
 gboolean rec_is_recording(const char *url);
+char *rec_tap_find(const char *url, int *id);     /* fichier (g_free) de l'enregistrement en cours de cette adresse, ou NULL */
+gboolean rec_tap_alive(int id);                  /* cet enregistrement écrit-il encore son fichier ? (tous threads) */
+gboolean rec_conv_tap(const char *url);          /* enregistrement en cours de cette adresse, son AC-4 converti */
+void app_rec_started(int idx, gboolean conv);    /* enregistrement de la chaîne regardée : l'image lit le fichier */
+void app_rec_conv_ended(const char *url);        /* fin d'un enregistrement converti : le relais AC-4 reprend */
 int rec_active_count(void);
 void rec_stop_all(void);
 void recordings_window_show(void);
@@ -255,5 +262,7 @@ const char *ac4_folder(void);
 void ac4_log(const char *fmt, ...) G_GNUC_PRINTF(1, 2);   /* journal HomeRunPlayer-ac4.log (tous threads) */
 char *ac4_fail_text(void);                       /* cause du dernier échec du relais (« ffmpeg s'est arrêté — … »), ou NULL */
 void ac4_open_logs(GtkWindow *parent);           /* bouton « Journaux AC-4… » */
+gboolean ac4_rec_convert(const char *url);        /* enregistrer cette chaîne avec le son converti en AC-3 ? */
+GSubprocess *ac4_spawn_rec(const char *url);      /* ffmpeg pour un enregistrement (sortie MPEG-TS sur stdout) */
 
 #endif

@@ -66,6 +66,11 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
     un seul tuner est utilisé, comme sans l'option. Moteur VLC seulement.
   - **journal** : `%TEMP%\HomeRunPlayer-timeshift.log` (connexions, pauses, fin du flux du tuner) ; si le différé est
     perdu, la ligne « DIFFÉRÉ PERDU » en donne la cause (retour au direct demandé, changement de chaîne, coupure du flux…).
+- **Regarder et enregistrer avec un seul tuner** : quand la chaîne regardée est en cours d'enregistrement, l'image est lue
+  depuis le fichier de l'enregistrement (≈ 0,5 s derrière le direct) au lieu d'ouvrir un second tuner. Lancer un
+  enregistrement de la chaîne regardée bascule l'image sur le fichier. La pause garde alors le différé, même sans
+  l'option et avec MPC-HC / MPC-BE. À la fin de l'enregistrement, le tuner prend le relais sans trou ni retour au direct.
+  Chaînes AC-4 relues par ffmpeg : seulement si l'enregistrement est converti (voir ci-dessous). Les quatre versions.
 - **Son des chaînes ATSC 3.0** (États-Unis, option, ⚙ Paramètres › Moteur) : ces chaînes diffusent le son en Dolby **AC-4**,
   que VLC ne sait pas décoder (image sans son) :
   - le bouton **Télécharger ffmpeg AC-4 et activer** installe `ffmpeg.exe` (compilé depuis [librempeg](https://github.com/librempeg/librempeg),
@@ -79,6 +84,9 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
   - **journaux** (bouton *Journaux AC-4…*) : `%TEMP%\HomeRunPlayer-ac4.log` (pistes vues, relais, lancement de ffmpeg,
     octets relayés, code de sortie, événements de libVLC, téléchargement) et `%TEMP%\HomeRunPlayer-ffmpeg.log` (ffmpeg en
     mode détaillé) ; si le relais échoue, l'image affiche l'erreur précise de ffmpeg.
+  - **enregistrements** : une chaîne AC-4 est enregistrée par ffmpeg avec le son **converti en AC-3** (image copiée
+    telle quelle), lisible ensuite par VLC ; la piste AC-4 d'origine n'est pas gardée. Regarder la chaîne pendant son
+    enregistrement lit ce fichier (un seul tuner, un seul ffmpeg) ; à la fin de l'enregistrement, le relais reprend.
   - même option sous Linux (⚙ Paramètres › Lecture, x86_64) et macOS (Apple et Intel) avec leur propre ffmpeg téléchargé ;
     sous Android, ffmpeg est inclus dans l'apk (arm64, armv7, x86_64) et l'option s'active dans les paramètres.
 - **Moteur de lecture au choix** (⚙ Paramètres › Moteur de lecture) : **VLC** (libVLC intégré, par défaut), **MPC-HC** ou **MPC-BE** :
@@ -112,7 +120,8 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
   - témoins : point rouge dans la liste, « ● REC » dans la barre d'état et le HUD ; reconnexion automatique si le flux est coupé.
 - **Enregistrements programmés depuis le guide TV** : clic droit sur une émission › *Programmer l'enregistrement*, touche R
   ou bouton ● Programmer. L'émission est encadrée en rouge dans la grille et apparaît en tête de la fenêtre Enregistrements
-  (Supprimer = annuler). L'enregistrement démarre 1 min avant et s'arrête à la fin + la marge ; une émission en cours est
+  (Supprimer = annuler). L'enregistrement démarre avant le début et s'arrête après la fin selon deux marges réglables
+  à la seconde près (⚙ Paramètres › Source ; 60 s avant et 120 s après par défaut, 30 min au plus) ; une émission en cours est
   enregistrée tout de suite.
   ⚠ **HomeRun Player doit rester ouvert** (il peut être réduit) **et l'ordinateur allumé** à l'heure prévue : rien ne se fait
   appli fermée. La mise en veille automatique est bloquée tant qu'une programmation attend ; une émission manquée est signalée

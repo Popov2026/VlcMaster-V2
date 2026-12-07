@@ -76,6 +76,7 @@
 "rec_done" = "Registrazione di %1$@ terminata · %2$@ · %3$@";
 "rec_stopped_err" = "Registrazione di %1$@ interrotta (%2$@) · %3$@ · %4$@";
 "rec_failed" = "Impossibile registrare %1$@: %2$@";
+"rec_ac4_conv" = "audio AC-4 convertito in AC-3";
 "rec_no_data" = "nessun dato ricevuto";
 "rec_err_no_tuner" = "nessun sintonizzatore libero";
 "rec_until" = "fino alle %@";
@@ -134,7 +135,8 @@
 "set_aspect" = "Formato immagine";
 "set_guide" = "Guida TV";
 "set_guide_help" = "Programma in corso sotto ogni canale (servizio guida di SiliconDust)";
-"set_margin" = "Margine dopo la fine del programma";
+"set_rec_pre" = "Margine prima dell'inizio del programma (s)";
+"set_margin" = "Margine dopo la fine del programma (s)";
 "set_lang" = "Lingua";
 "set_tuner_help" = "Modello, firmware, ricerca canali";
 "set_updchk" = "Segnala nuove versioni";

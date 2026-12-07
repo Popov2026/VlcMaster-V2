@@ -76,6 +76,7 @@
 "rec_done" = "Aufnahme von %1$@ beendet · %2$@ · %3$@";
 "rec_stopped_err" = "Aufnahme von %1$@ abgebrochen (%2$@) · %3$@ · %4$@";
 "rec_failed" = "Aufnahme von %1$@ nicht möglich: %2$@";
+"rec_ac4_conv" = "AC-4-Ton in AC-3 umgewandelt";
 "rec_no_data" = "keine Daten empfangen";
 "rec_err_no_tuner" = "kein Tuner frei";
 "rec_until" = "bis %@";
@@ -134,7 +135,8 @@
 "set_aspect" = "Seitenverhältnis";
 "set_guide" = "TV-Programm";
 "set_guide_help" = "Aktuelle Sendung unter jedem Sender (Programmdienst von SiliconDust)";
-"set_margin" = "Puffer nach Sendungsende";
+"set_rec_pre" = "Vorlauf vor Sendungsbeginn (s)";
+"set_margin" = "Nachlauf nach Sendungsende (s)";
 "set_lang" = "Sprache";
 "set_tuner_help" = "Modell, Firmware, Sendersuchlauf";
 "set_updchk" = "Neue Versionen melden";

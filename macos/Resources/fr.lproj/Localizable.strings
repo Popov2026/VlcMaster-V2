@@ -76,6 +76,7 @@
 "rec_done" = "Enregistrement de %1$@ terminé · %2$@ · %3$@";
 "rec_stopped_err" = "Enregistrement de %1$@ arrêté (%2$@) · %3$@ · %4$@";
 "rec_failed" = "Enregistrement de %1$@ impossible : %2$@";
+"rec_ac4_conv" = "son AC-4 converti en AC-3";
 "rec_no_data" = "aucune donnée reçue";
 "rec_err_no_tuner" = "aucun tuner libre";
 "rec_until" = "jusqu'à %@";
@@ -134,7 +135,8 @@
 "set_aspect" = "Format d'image";
 "set_guide" = "Guide TV";
 "set_guide_help" = "Programme en cours sous chaque chaîne (service guide de SiliconDust)";
-"set_margin" = "Marge après la fin de l'émission";
+"set_rec_pre" = "Marge avant le début de l'émission (s)";
+"set_margin" = "Marge après la fin de l'émission (s)";
 "set_lang" = "Langue / Language";
 "set_tuner_help" = "Modèle, firmware, scan des chaînes";
 "set_updchk" = "Signaler les nouvelles versions";

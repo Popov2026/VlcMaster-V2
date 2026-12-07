@@ -2,7 +2,8 @@
  * rec.c — enregistrement : copie du flux HTTP de la chaîne dans un fichier .ts
  * (« AAAA-MM-JJ HHhMM - Chaîne - Émission.ts »), jusqu'à l'heure de fin (fin de
  * l'émission + marge, ou durée choisie) ou sans limite.  Un thread par enregistrement
- * (libcurl) ; quelques nouvelles tentatives si le flux coupe.
+ * (libcurl) ; quelques nouvelles tentatives si le flux coupe.  Regarder la chaîne qu'on enregistre ne
+ * prend pas de second tuner : l'image lit le fichier en cours (timeshift.c, rec_tap_*).
  *
  * Fenêtre « Enregistrements » : en cours (arrêter), fichiers (lire avec reprise de
  * la position, lire depuis le début, supprimer), ouvrir le dossier.
@@ -27,11 +28,15 @@ typedef struct Rec {
     gint64 end_at;            /* secondes epoch, 0 = sans limite (lu par le thread) */
     volatile gint64 bytes;
     volatile gint stop;
+    volatile gint done;       /* thread terminé, fichier fermé */
+    gboolean ac4;             /* chaîne AC-4 : flux passé par ffmpeg, son converti en AC-3 */
+    GSubprocess *proc;        /* ffmpeg de cet enregistrement (recs_mu) */
     char *error;
     GThread *th;
 } Rec;
 
 static GList *g_recs;
+static GMutex recs_mu;        /* g_recs, pour les threads du serveur local (rec_tap_*) */
 static int g_next_id = 1;
 
 static void recs_window_rebuild(void);
@@ -43,6 +48,47 @@ gboolean rec_is_recording(const char *url)
     for (GList *l = g_recs; l; l = l->next)
         if (!strcmp(((Rec *)l->data)->url, url)) return TRUE;
     return FALSE;
+}
+
+/* ---- pour timeshift.c (thread du serveur local) ------------------------------ */
+char *rec_tap_find(const char *url, int *id)
+{
+    char *p = NULL;
+    g_mutex_lock(&recs_mu);
+    for (GList *l = g_recs; l && url; l = l->next) {
+        Rec *r = l->data;
+        if (!g_atomic_int_get(&r->done) && !g_atomic_int_get(&r->stop) && !strcmp(r->url, url)) {
+            p = g_strdup(r->path);
+            if (id) *id = r->id;
+            break;
+        }
+    }
+    g_mutex_unlock(&recs_mu);
+    return p;
+}
+
+gboolean rec_conv_tap(const char *url)
+{
+    gboolean ok = FALSE;
+    g_mutex_lock(&recs_mu);
+    for (GList *l = g_recs; l; l = l->next) {
+        Rec *r = l->data;
+        if (r->ac4 && !g_atomic_int_get(&r->done) && !g_atomic_int_get(&r->stop) && !strcmp(r->url, url)) { ok = TRUE; break; }
+    }
+    g_mutex_unlock(&recs_mu);
+    return ok;
+}
+
+gboolean rec_tap_alive(int id)
+{
+    gboolean a = FALSE;
+    g_mutex_lock(&recs_mu);
+    for (GList *l = g_recs; l; l = l->next) {
+        Rec *r = l->data;
+        if (r->id == id) { a = !g_atomic_int_get(&r->done); break; }
+    }
+    g_mutex_unlock(&recs_mu);
+    return a;
 }
 
 /* ---- thread de copie ---------------------------------------------------- */
@@ -69,6 +115,51 @@ static int on_progress(void *ud, curl_off_t a, curl_off_t b, curl_off_t c, curl_
 
 static gboolean rec_finished(gpointer p);
 
+/* Chaîne AC-4 : ffmpeg lit le tuner et convertit le son en AC-3 (comme le relais) ; sa sortie va dans le
+   fichier.  Relancé si ffmpeg s'arrête avant l'heure de fin.  FALSE : erreur d'écriture. */
+static gboolean rec_ffmpeg(Rec *r, FILE *f)
+{
+    int tries = 0;
+    char *buf = g_malloc(256 * 1024);
+    gboolean ok = TRUE;
+    while (ok && !g_atomic_int_get(&r->stop) && (r->end_at == 0 || now_s() < r->end_at)) {
+        GSubprocess *p = ac4_spawn_rec(r->url);
+        gint64 got = 0;
+        if (p) {
+            g_mutex_lock(&recs_mu);
+            r->proc = p;
+            g_mutex_unlock(&recs_mu);
+            if (g_atomic_int_get(&r->stop)) g_subprocess_force_exit(p);
+            GInputStream *in = g_subprocess_get_stdout_pipe(p);
+            for (;;) {
+                gssize n = g_input_stream_read(in, buf, 256 * 1024, NULL, NULL);
+                if (n <= 0) break;
+                if (fwrite(buf, 1, (size_t)n, f) != (size_t)n) {
+                    g_free(r->error); r->error = g_strdup(g_strerror(errno)); ok = FALSE; break;
+                }
+                got += n;
+                r->bytes += n;
+                if (g_atomic_int_get(&r->stop) || (r->end_at != 0 && now_s() >= r->end_at)) break;
+            }
+            fflush(f);
+            g_mutex_lock(&recs_mu);
+            r->proc = NULL;
+            g_mutex_unlock(&recs_mu);
+            g_subprocess_force_exit(p);
+            g_subprocess_wait(p, NULL, NULL);
+            g_object_unref(p);
+        }
+        if (!ok || g_atomic_int_get(&r->stop) || (r->end_at != 0 && now_s() >= r->end_at)) break;
+        g_free(r->error);
+        r->error = g_strdup(T(S_rec_ac4_ff_stopped));
+        if (got > 4 * 188 * 1024) tries = 0;
+        if (++tries > 8) break;
+        for (int i = 0; i < 30 && !g_atomic_int_get(&r->stop); i++) g_usleep(100000);
+    }
+    g_free(buf);
+    return ok;
+}
+
 static gpointer rec_thread(gpointer p)
 {
     Rec *r = p;
@@ -76,6 +167,9 @@ static gpointer rec_thread(gpointer p)
     Ctx c = { r, g_fopen(r->path, "ab"), 0 };
     if (!c.f) {
         r->error = g_strdup(g_strerror(errno));
+    } else if (r->ac4) {
+        rec_ffmpeg(r, c.f);
+        fclose(c.f);
     } else {
         while (!g_atomic_int_get(&r->stop) && (r->end_at == 0 || now_s() < r->end_at)) {
             CURL *h = curl_easy_init();
@@ -113,6 +207,7 @@ static gpointer rec_thread(gpointer p)
         }
         fclose(c.f);
     }
+    g_atomic_int_set(&r->done, 1);
     g_idle_add(rec_finished, r);
     return NULL;
 }
@@ -131,7 +226,9 @@ static gboolean rec_finished(gpointer p)
 {
     Rec *r = p;
     if (r->th) { g_thread_join(r->th); r->th = NULL; }
+    g_mutex_lock(&recs_mu);
     g_recs = g_list_remove(g_recs, r);
+    g_mutex_unlock(&recs_mu);
     char dur[64];
     fmt_dur(now_s() - r->start, dur, sizeof dur);
     char *size = fmt_size(r->bytes), *msg;
@@ -147,6 +244,7 @@ static gboolean rec_finished(gpointer p)
     g_message("%s", msg);
     g_free(msg);
     g_free(size);
+    if (r->ac4) app_rec_conv_ended(r->url);       /* l'image lisait ce fichier : le relais AC-4 reprend */
     rec_free(r);
     app_rec_changed();
     recs_window_rebuild();
@@ -179,14 +277,19 @@ void rec_start(int idx, const char *title, gint64 end_at)
     free(path);
     r->start = now_s();
     r->end_at = end_at;
+    r->ac4 = ac4_rec_convert(ch->url);            /* son AC-4 : enregistré converti en AC-3 */
+    g_mutex_lock(&recs_mu);
     g_recs = g_list_append(g_recs, r);
+    g_mutex_unlock(&recs_mu);
     r->th = g_thread_new("rec", rec_thread, r);
+    app_rec_started(idx, r->ac4);
     char *s;
     if (end_at > 0) {
         char *t = hm(end_at);
         s = TF(S_rec_started_until, ch->name, t);
         g_free(t);
     } else s = TF(S_rec_started, ch->name);
+    if (r->ac4) { char *s2 = g_strdup_printf("%s · %s", s, T(S_rec_ac4_conv)); g_free(s); s = s2; }
     app_flash(s);
     g_free(s);
     app_rec_changed();
@@ -196,6 +299,9 @@ void rec_start(int idx, const char *title, gint64 end_at)
 static void rec_stop(Rec *r)
 {
     g_atomic_int_set(&r->stop, 1);
+    g_mutex_lock(&recs_mu);
+    if (r->proc) g_subprocess_force_exit(r->proc);    /* ffmpeg arrêté : sa sortie se ferme */
+    g_mutex_unlock(&recs_mu);
 }
 
 void rec_stop_all(void)
@@ -273,7 +379,7 @@ void rec_menu(GtkWidget *anchor, int idx)
     gint64 now = now_s();
     const Prog *p = app_prog_at(idx, now);
     if (p) {
-        gint64 end = p->end + (gint64)cfg.rec_margin * 60;
+        gint64 end = p->end + cfg.rec_post;
         char *t = hm(end), *s = TF(S_rec_until_end, p->title, t);
         add_rc(m, s, idx, p->title, end, 0);
         g_free(s);

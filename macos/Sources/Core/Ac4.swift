@@ -197,6 +197,96 @@ public final class Ac4Log: @unchecked Sendable {
  * arrêter change de génération et arrête ffmpeg (les vieilles connexions reçoivent 404).
  * Quand ffmpeg s'arrête tout seul (ou ne démarre pas), `lastError` donne la cause à afficher.
  */
+/**
+ * Enregistrement d'une chaîne AC-4 : ffmpeg lit le flux du tuner, copie l'image et convertit le son en
+ * AC-3 (mêmes options que le relais) ; sa sortie est ajoutée au fichier .ts.  Indépendant du relais de
+ * l'image (un ffmpeg par enregistrement).  Le Recorder relance une tâche si ffmpeg s'arrête trop tôt.
+ */
+public final class Ac4RecTask: @unchecked Sendable {
+    public let ffmpegPath: String
+    public let logPath: String
+    private let lock = NSLock()
+    private var _bytes: Int64 = 0
+    private var _running = false
+    private var _error: String?
+    private var proc: Process?
+    private var cancelled = false
+
+    public init(ffmpegPath: String, logPath: String) {
+        self.ffmpegPath = ffmpegPath
+        self.logPath = logPath
+    }
+
+    public var bytes: Int64 { lock.lock(); defer { lock.unlock() }; return _bytes }
+    public var running: Bool { lock.lock(); defer { lock.unlock() }; return _running }
+    public var error: String? { lock.lock(); defer { lock.unlock() }; return _error }
+
+    /** Lance ffmpeg sur src, sortie ajoutée à file (créé si besoin). */
+    public func start(src: String, file: URL) {
+        if !FileManager.default.fileExists(atPath: file.path) {
+            FileManager.default.createFile(atPath: file.path, contents: nil)
+        }
+        guard let h = try? FileHandle(forWritingTo: file) else {
+            lock.lock(); _error = "\(file.path) : écriture impossible"; lock.unlock()
+            return
+        }
+        h.seekToEndOfFile()
+        let args = Ac4.ffmpegArgs(src: src)
+        Ac4Log(path: logPath).append("\n=== \(Ac4Log.stamp())  HomeRun Player \(Ac4Relay.appVersion) — \(Ac4Relay.commandLine(ffmpegPath, args)) (enregistrement)\n")
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: ffmpegPath)
+        p.arguments = args
+        let out = Pipe()
+        p.standardOutput = out
+        p.standardInput = FileHandle.nullDevice
+        let efd = Darwin.open(logPath, O_WRONLY | O_APPEND | O_CREAT, 0o644)
+        let errH = efd >= 0 ? FileHandle(fileDescriptor: efd, closeOnDealloc: true) : nil
+        p.standardError = errH ?? FileHandle.nullDevice
+        lock.lock()
+        if cancelled { lock.unlock(); try? errH?.close(); try? h.close(); return }
+        do { try p.run() } catch {
+            _error = String(format: Ac4Relay.cannotStartFormat, error.localizedDescription)
+            lock.unlock()
+            try? errH?.close()
+            try? h.close()
+            return
+        }
+        proc = p
+        _running = true
+        _error = nil
+        lock.unlock()
+        try? errH?.close()
+        try? out.fileHandleForWriting.close()
+        let rd = out.fileHandleForReading
+        let t = Thread { [self] in
+            while true {
+                let d = rd.availableData                     // bloquant ; vide à la fin de la sortie
+                if d.isEmpty { break }
+                h.write(d)
+                lock.lock(); _bytes += Int64(d.count); lock.unlock()
+            }
+            try? h.synchronize()
+            try? h.close()
+            p.waitUntilExit()
+            lock.lock()
+            if !cancelled { _error = String(format: Ac4Relay.stoppedFormat, "code \(p.terminationStatus)") }
+            _running = false
+            proc = nil
+            lock.unlock()
+        }
+        t.start()
+    }
+
+    /** Arrêt demandé (fin de l'enregistrement) : ffmpeg arrêté, sa sortie se ferme. */
+    public func cancel() {
+        lock.lock()
+        cancelled = true
+        let p = proc
+        lock.unlock()
+        if let p = p, p.isRunning { p.terminate() }
+    }
+}
+
 public final class Ac4Relay: @unchecked Sendable {
     public let ffmpegPath: String
     /** Journal de ffmpeg (sa sortie d'erreur, en ajout). */

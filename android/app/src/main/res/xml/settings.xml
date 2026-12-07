@@ -117,12 +117,14 @@
             app:summary="@string/set_guide_help"
             app:defaultValue="true"
             app:iconSpaceReserved="false" />
-        <ListPreference
-            app:key="rec_margin"
+        <EditTextPreference
+            app:key="rec_pre_s"
+            app:title="@string/set_rec_pre"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+        <EditTextPreference
+            app:key="rec_post_s"
             app:title="@string/set_margin"
-            app:entries="@array/margin_labels"
-            app:entryValues="@array/margin_values"
-            app:defaultValue="10"
             app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false" />
         <Preference

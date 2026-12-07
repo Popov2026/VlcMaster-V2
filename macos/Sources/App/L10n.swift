@@ -105,7 +105,14 @@ enum Prefs {
     static var aspect: String { get { s("aspect", "") } set { d.set(newValue, forKey: "aspect") } }
     static var resume: Bool { get { b("resume", true) } set { d.set(newValue, forKey: "resume") } }
     static var showGuide: Bool { get { b("show_guide", true) } set { d.set(newValue, forKey: "show_guide") } }
-    static var recMargin: Int { get { i("rec_margin", 10) } set { d.set(newValue, forKey: "rec_margin") } }
+    /** Marges d'enregistrement avant le début / après la fin de l'émission, en secondes (0…30 min). */
+    static let recPadMax = 1800
+    static var recPre: Int { get { min(max(i("rec_pre_s", 60), 0), recPadMax) } set { d.set(newValue, forKey: "rec_pre_s") } }
+    static var recPost: Int {
+        get { d.object(forKey: "rec_post_s") != nil ? min(max(i("rec_post_s", 600), 0), recPadMax)
+                                                    : min(max(i("rec_margin", 10) * 60, 0), recPadMax) }   // avant la 3.15 : minutes
+        set { d.set(newValue, forKey: "rec_post_s"); d.set((newValue + 59) / 60, forKey: "rec_margin") }
+    }
     /** Lancer la lecture au démarrage (sinon la chaîne est seulement sélectionnée). */
     static var autoplay: Bool { get { b("autoplay", true) } set { d.set(newValue, forKey: "autoplay") } }
     /** Synchro audio en ms (positif = son retardé), −10000…10000. */

@@ -77,6 +77,8 @@
     <string name="rec_done">Enregistrement de %1$s terminé · %2$s · %3$s</string>
     <string name="rec_stopped_err">Enregistrement de %1$s arrêté (%2$s) · %3$s · %4$s</string>
     <string name="rec_failed">Enregistrement de %1$s impossible : %2$s</string>
+    <string name="rec_ac4_conv">son AC-4 converti en AC-3</string>
+    <string name="rec_ac4_ff_stopped">ffmpeg AC-4 s\'est arrêté</string>
     <string name="rec_no_data">aucune donnée reçue</string>
     <string name="rec_err_no_tuner">aucun tuner libre</string>
     <string name="rec_until">jusqu\'à %s</string>
@@ -135,7 +137,8 @@
     <string name="set_aspect">Format d\'image</string>
     <string name="set_guide">Guide TV</string>
     <string name="set_guide_help">Programme en cours sous chaque chaîne (service guide de SiliconDust)</string>
-    <string name="set_margin">Marge après la fin de l\'émission</string>
+    <string name="set_rec_pre">Marge avant le début de l\'émission (s)</string>
+    <string name="set_margin">Marge après la fin de l\'émission (s)</string>
     <string name="set_lang">Langue / Language</string>
     <string name="set_timefmt">Format de l\'heure</string>
     <string name="set_tuner_help">Modèle, firmware, scan des chaînes</string>
@@ -228,13 +231,6 @@
         <item>16:10</item>
         <item>21:9</item>
         <item>2.35:1</item>
-    </string-array>
-    <string-array name="margin_labels">
-        <item>0 min</item>
-        <item>5 min</item>
-        <item>10 min</item>
-        <item>15 min</item>
-        <item>30 min</item>
     </string-array>
     <string-array name="lang_labels">
         <item>Langue du système</item>

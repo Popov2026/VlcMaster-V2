@@ -336,7 +336,7 @@ final class GuideWindowController: NSWindowController {
                 Recorder.shared.schedule(Sched(chName: ch.name, chURL: ch.url, title: p.title, start: p.start, end: p.end))
                 mw.showOSD(L("rec_scheduled_osd", p.title, hm(p.start)))
             } else {
-                mw.startRecording(ch, title: p.title, endAt: p.end + Prefs.recMargin * 60)
+                mw.startRecording(ch, title: p.title, endAt: p.end + Prefs.recPost)
             }
             grid.needsDisplay = true
         }

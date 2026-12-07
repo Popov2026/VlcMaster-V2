@@ -317,7 +317,7 @@ static void on_record(GtkButton *b, gpointer ud)
 {
     (void)b;
     Det *d = ud;
-    rec_start(d->row, d->p.title, d->p.end + (gint64)cfg.rec_margin * 60);
+    rec_start(d->row, d->p.title, d->p.end + cfg.rec_post);
     gtk_window_destroy(GTK_WINDOW(d->win));
 }
 

@@ -304,9 +304,26 @@ object Ac4 {
         return sb.toString()
     }
 
+    /** Enregistrer cette chaîne avec le son converti en AC-3 (option active, ffmpeg présent, chaîne notée) ? */
+    fun recConvert(ctx: Context, url: String) = enabled(ctx) && binary(ctx) != null && known(ctx, url)
+
+    /**
+     * ffmpeg pour un enregistrement (RecordService) : mêmes options que le relais, sortie MPEG-TS sur
+     * stdout ; indépendant du relais de l'image, arrêté par l'appelant.
+     */
+    fun spawnRec(ctx: Context, url: String): Process? {
+        initLogs(ctx)
+        val b = binary(ctx) ?: return null
+        return spawn(b, url, relay = false)?.first
+    }
+
     /** Lance ffmpeg ; renvoie le processus et le thread qui recopie son journal. */
     private fun spawn(): Pair<Process, Thread>? {
         val b = bin ?: return null
+        return spawn(b, src, relay = true)
+    }
+
+    private fun spawn(b: File, src: String, relay: Boolean): Pair<Process, Thread>? {
         val cmd = listOf(b.absolutePath, "-hide_banner", "-nostdin", "-loglevel", "level+verbose", "-stats", "-stats_period", "10",
             "-fflags", "+genpts+discardcorrupt", "-probesize", "5000000", "-analyzeduration", "3000000",
             "-i", src, "-map", "0:v:0?", "-map", "0:a?", "-c:v", "copy", "-c:a", "ac3", "-b:a", "384k",
@@ -332,15 +349,15 @@ object Ac4 {
                     }
                 }
             }, "ac4-log").apply { isDaemon = true; start() }
-            synchronized(lock) { proc?.destroy(); proc = p }
-            log("ffmpeg lancé, pid ${pid(p) ?: "?"} : $line")
+            if (relay) synchronized(lock) { proc?.destroy(); proc = p }
+            log("ffmpeg lancé${if (relay) "" else " (enregistrement)"}, pid ${pid(p) ?: "?"} : $line")
             Log.i(TAG, "ffmpeg lancé : $src")
             p to t
         } catch (e: Exception) {
             log("ÉCHEC du lancement de ffmpeg ($e) : $line")
             Log.w(TAG, "ffmpeg : $e")
             val why = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
-            lastErr = App.instanceOrNull()?.getString(R.string.ac4_ff_nostart, why) ?: "Son AC-4 : ffmpeg n'a pas pu démarrer ($why)"
+            if (relay) lastErr = App.instanceOrNull()?.getString(R.string.ac4_ff_nostart, why) ?: "Son AC-4 : ffmpeg n'a pas pu démarrer ($why)"
             null
         }
     }

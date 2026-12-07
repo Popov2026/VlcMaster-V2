@@ -101,6 +101,8 @@ static const char *const STRINGS[S_COUNT][6] = {
     { "Enregistrement de %1$s terminé · %2$s · %3$s", "Recording of %1$s finished · %2$s · %3$s", "Grabación de %1$s terminada · %2$s · %3$s", "Aufnahme von %1$s beendet · %2$s · %3$s", "Registrazione di %1$s terminata · %2$s · %3$s", "Gravação de %1$s terminada · %2$s · %3$s" },   /* rec_done */
     { "Enregistrement de %1$s arrêté (%2$s) · %3$s · %4$s", "Recording of %1$s stopped (%2$s) · %3$s · %4$s", "Grabación de %1$s detenida (%2$s) · %3$s · %4$s", "Aufnahme von %1$s abgebrochen (%2$s) · %3$s · %4$s", "Registrazione di %1$s interrotta (%2$s) · %3$s · %4$s", "Gravação de %1$s parada (%2$s) · %3$s · %4$s" },   /* rec_stopped_err */
     { "Enregistrement de %1$s impossible : %2$s", "Cannot record %1$s: %2$s", "No se puede grabar %1$s: %2$s", "Aufnahme von %1$s nicht möglich: %2$s", "Impossibile registrare %1$s: %2$s", "Não é possível gravar %1$s: %2$s" },   /* rec_failed */
+    { "son AC-4 converti en AC-3", "AC-4 sound converted to AC-3", "sonido AC-4 convertido a AC-3", "AC-4-Ton in AC-3 umgewandelt", "audio AC-4 convertito in AC-3", "som AC-4 convertido em AC-3" },   /* rec_ac4_conv */
+    { "ffmpeg AC-4 s'est arrêté", "ffmpeg AC-4 stopped", "ffmpeg AC-4 se detuvo", "ffmpeg AC-4 wurde beendet", "ffmpeg AC-4 si è fermato", "o ffmpeg AC-4 parou" },   /* rec_ac4_ff_stopped */
     { "aucune donnée reçue", "no data received", "no se recibieron datos", "keine Daten empfangen", "nessun dato ricevuto", "nenhum dado recebido" },   /* rec_no_data */
     { "aucun tuner libre", "no tuner available", "ningún sintonizador libre", "kein Tuner frei", "nessun sintonizzatore libero", "nenhum sintonizador livre" },   /* rec_err_no_tuner */
     { "jusqu'à %s", "until %s", "hasta las %s", "bis %s", "fino alle %s", "até às %s" },   /* rec_until */
@@ -159,7 +161,8 @@ static const char *const STRINGS[S_COUNT][6] = {
     { "Format d'image", "Aspect ratio", "Relación de aspecto", "Seitenverhältnis", "Formato immagine", "Proporção da imagem" },   /* set_aspect */
     { "Guide TV", "TV guide", "Guía de TV", "TV-Programm", "Guida TV", "Guia de TV" },   /* set_guide */
     { "Programme en cours sous chaque chaîne (service guide de SiliconDust)", "Current programme under each channel (SiliconDust guide service)", "Programa actual bajo cada canal (servicio de guía de SiliconDust)", "Aktuelle Sendung unter jedem Sender (Programmdienst von SiliconDust)", "Programma in corso sotto ogni canale (servizio guida di SiliconDust)", "Programa atual sob cada canal (serviço de guia da SiliconDust)" },   /* set_guide_help */
-    { "Marge après la fin de l'émission", "Margin after the end of the programme", "Margen tras el final del programa", "Puffer nach Sendungsende", "Margine dopo la fine del programma", "Margem após o fim do programa" },   /* set_margin */
+    { "Marge avant le début de l'émission (s)", "Start recording early by (s)", "Margen antes del inicio del programa (s)", "Vorlauf vor Sendungsbeginn (s)", "Margine prima dell'inizio del programma (s)", "Margem antes do início do programa (s)" },   /* set_rec_pre */
+    { "Marge après la fin de l'émission (s)", "Keep recording after the end for (s)", "Margen tras el final del programa (s)", "Nachlauf nach Sendungsende (s)", "Margine dopo la fine del programma (s)", "Margem após o fim do programa (s)" },   /* set_margin */
     { "Langue / Language", "Language", "Idioma", "Sprache", "Lingua", "Idioma" },   /* set_lang */
     { "Modèle, firmware, scan des chaînes", "Model, firmware, channel scan", "Modelo, firmware, búsqueda de canales", "Modell, Firmware, Sendersuchlauf", "Modello, firmware, ricerca canali", "Modelo, firmware, procura de canais" },   /* set_tuner_help */
     { "Signaler les nouvelles versions", "Report new versions", "Avisar de nuevas versiones", "Neue Versionen melden", "Segnala nuove versioni", "Avisar de novas versões" },   /* set_updchk */
@@ -279,14 +282,6 @@ static const char *const ARRAYS_T[A_COUNT][6][8] = {
         { "Predefinito", "16:9", "4:3", "16:10", "21:9", "2.35:1", NULL },
         { "Predefinido", "16:9", "4:3", "16:10", "21:9", "2.35:1", NULL },
     },
-    {   /* margin_labels */
-        { "0 min", "5 min", "10 min", "15 min", "30 min", NULL },
-        { "0 min", "5 min", "10 min", "15 min", "30 min", NULL },
-        { "0 min", "5 min", "10 min", "15 min", "30 min", NULL },
-        { "0 min", "5 min", "10 min", "15 min", "30 min", NULL },
-        { "0 min", "5 min", "10 min", "15 min", "30 min", NULL },
-        { "0 min", "5 min", "10 min", "15 min", "30 min", NULL },
-    },
     {   /* timefmt_labels */
         { "Celui du système (automatique)", "24 heures (20:30)", "12 heures (8:30 PM)", NULL },
         { "System setting (automatic)", "24-hour (20:30)", "12-hour (8:30 PM)", NULL },
@@ -325,7 +320,6 @@ static const char *const VALUES_T[A_COUNT][8] = {
     { "300", "1000", "2000", "3000", "5000", NULL },   /* cache_labels */
     { "off", "yadif", "yadif2x", "bob", "linear", "blend", NULL },   /* deint_labels */
     { "", "16:9", "4:3", "16:10", "21:9", "235:100", NULL },   /* aspect_labels */
-    { "0", "5", "10", "15", "30", NULL },   /* margin_labels */
     { "0", "1", "2", NULL },   /* timefmt_labels */
     { "0", "1", "2", "3", "4", "5", "6", NULL },   /* days_labels */
     { "0", "1", "2", "3", "4", "5", "6", NULL },   /* days_short_labels */

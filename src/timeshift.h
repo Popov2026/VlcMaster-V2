@@ -21,6 +21,11 @@
  * mesure, au retour au direct, au changement de chaîne et à la fermeture ; ceux
  * d'une session interrompue (plantage) sont effacés au démarrage suivant.
  *
+ * Chaîne en cours d'enregistrement (record.h) : l'image ne prend pas un second tuner, elle lit le
+ * fichier de l'enregistrement au fur et à mesure qu'il s'écrit (même sans l'option, la pause garde alors
+ * le différé, puisque tout est dans le fichier).  Si l'enregistrement s'arrête pendant qu'on regarde, la
+ * connexion passe toute seule au tuner (copie dans les segments, comme ci-dessus).  Moteurs VLC et MPC.
+ *
  * Journal : %TEMP%\HomeRunPlayer-timeshift.log (connexions, pauses, fin du flux du tuner, nouvelle
  * lecture et sa cause) ; quand le différé est perdu, la ligne « DIFFÉRÉ PERDU » dit pourquoi.
  *
@@ -44,6 +49,9 @@ typedef struct {
     HINTERNET volatile hreq;        /* requête du tuner (fermée pour interrompre) */
     int wseg, wdone;                /* segment en cours d'écriture ; flux du tuner terminé */
     volatile LONGLONG written, sent;
+    wchar_t recPath[MAX_PATH];      /* lecture depuis un enregistrement en cours (vide sinon) */
+    int recIdx; long long recStart;
+    volatile LONG recNoWait;        /* le writer n'attend plus la fin de l'enregistrement */
 } TsSess;
 
 static SOCKET   g_tsLs = INVALID_SOCKET;
@@ -53,6 +61,13 @@ static CRITICAL_SECTION g_tsCs;
 static char     g_tsUrl[1024];
 static volatile LONG g_tsGen, g_tsSessN;
 static wchar_t  g_tsDir[MAX_PATH];
+static wchar_t  g_tsRecPath[MAX_PATH];      /* enregistrement de la chaîne demandée (vide sinon) */
+static int      g_tsRecIdx; static long long g_tsRecStart;
+
+/* record.h : enregistrement en cours de cette adresse (−1 sinon) ; toujours en cours ? */
+static int RecTapFind(const char *url, wchar_t *path, long long *start);
+static int RecTapAlive(int i, long long start);
+static int RecConvTap(const char *url);              /* … avec le son AC-4 converti */
 
 /* état côté interface (thread principal) */
 static int       g_tsOn;                    /* l'image principale lit via le différé */
@@ -110,6 +125,10 @@ static DWORD WINAPI TsWriter(LPVOID pv)
     HINTERNET net = InternetOpenW(L"HomeRunPlayer/" APP_VER, INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
     HANDLE f = INVALID_HANDLE_VALUE;
     LONGLONG segBytes = 0;
+    /* Lecture depuis un enregistrement : le tuner n'est pris qu'à la fin de celui-ci (les segments
+       recueillent alors la suite pendant que la lecture finit le fichier). */
+    while (s->recPath[0] && !s->recNoWait && !s->stop && RecTapAlive(s->recIdx, s->recStart)) Sleep(200);
+    if (s->recPath[0] && !s->stop) TsLog("tuner : copie dans les segments (fin de l'enregistrement)");
     if (buf && net && !s->stop) {
         DWORD to = 6000;  InternetSetOptionW(net, INTERNET_OPTION_CONNECT_TIMEOUT, &to, sizeof to);
         to = 15000;       InternetSetOptionW(net, INTERNET_OPTION_RECEIVE_TIMEOUT, &to, sizeof to);
@@ -167,7 +186,70 @@ static int TsSendAll(SOCKET c, const char *p, int n)
     return 1;
 }
 
-/* Une connexion de libVLC : lance la copie du tuner, puis envoie les segments dans l'ordre. */
+static const char TS_HDR[] = "HTTP/1.0 200 OK\r\nContent-Type: video/mp2t\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n";
+
+/* Lecture depuis le fichier d'un enregistrement en cours, à partir de sa fin (le direct).
+   Renvoie 1 quand l'enregistrement est fini et tout envoyé (la suite vient du tuner), 2 si le fichier
+   n'a rien donné (en-tête pas encore envoyé : le tuner prend le relais), 0 pour fermer la connexion. */
+static int TsFromRec(TsSess *s, SOCKET c, BYTE *buf, const char **why)
+{
+    HANDLE f = INVALID_HANDLE_VALUE;
+    LARGE_INTEGER sz = { 0 };
+    for (int i = 0; i < 200; i++) {                       /* fichier créé et premières données : 20 s au plus */
+        if (f == INVALID_HANDLE_VALUE)
+            f = CreateFileW(s->recPath, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                            OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+        if (f != INVALID_HANDLE_VALUE && GetFileSizeEx(f, &sz) && sz.QuadPart >= 188 * 64) break;
+        if (!RecTapAlive(s->recIdx, s->recStart)) break;
+        Sleep(100);
+    }
+    if (f == INVALID_HANDLE_VALUE || sz.QuadPart < 188 * 64) {
+        if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
+        TsLog("enregistrement : pas de données, le tuner prend le relais");
+        return 2;
+    }
+    /* Départ ≈ 0,5 s avant la fin, sur un début de paquet TS (0x47 tous les 188 octets). */
+    LONGLONG start = sz.QuadPart - 188LL * 4096;
+    if (start < 0) start = 0;
+    start -= start % 188;
+    LARGE_INTEGER at; at.QuadPart = start;
+    SetFilePointerEx(f, at, NULL, FILE_BEGIN);
+    DWORD n = 0;
+    if (ReadFile(f, buf, 188 * 3, &n, NULL) && n >= 188 * 3) {
+        int k = 0;
+        while (k < 188 && !(buf[k] == 0x47 && buf[k + 188] == 0x47 && buf[k + 376] == 0x47)) k++;
+        if (k < 188) start += k;
+    }
+    at.QuadPart = start;
+    SetFilePointerEx(f, at, NULL, FILE_BEGIN);
+    TsLog("lecture depuis l'enregistrement en cours (un seul tuner) : départ à %.1f Mo sur %.1f Mo", TsMo(start), TsMo(sz.QuadPart));
+    if (!TsSendAll(c, TS_HDR, (int)sizeof TS_HDR - 1)) { CloseHandle(f); *why = "libVLC a fermé la connexion"; return 0; }
+    int ret = 0;
+    LONGLONG sent = 0;
+    for (;;) {
+        n = 0;
+        if (!ReadFile(f, buf, TS_BUF, &n, NULL)) { *why = "lecture de l'enregistrement impossible"; break; }
+        if (n) {
+            if (!TsSendAll(c, (const char *)buf, (int)n)) { *why = "libVLC a fermé la connexion"; break; }
+            sent += n;
+            continue;
+        }
+        if (RecTapAlive(s->recIdx, s->recStart)) { Sleep(40); continue; }
+        if (ReadFile(f, buf, TS_BUF, &n, NULL) && n) {     /* dernières données écrites avant la fin */
+            if (!TsSendAll(c, (const char *)buf, (int)n)) { *why = "libVLC a fermé la connexion"; break; }
+            sent += n;
+            continue;
+        }
+        TsLog("enregistrement terminé pendant la lecture (%.1f Mo envoyés) : la suite vient du tuner", TsMo(sent));
+        ret = 1;
+        break;
+    }
+    CloseHandle(f);
+    return ret;
+}
+
+/* Une connexion de libVLC : lance la copie du tuner, puis envoie les segments dans l'ordre
+   (ou lit d'abord l'enregistrement en cours de la chaîne). */
 static DWORD WINAPI TsConn(LPVOID pv)
 {
     SOCKET c = (SOCKET)(UINT_PTR)pv;
@@ -183,8 +265,11 @@ static DWORD WINAPI TsConn(LPVOID pv)
     TsSess *s = NULL;
     if (sscanf(req, "GET /live/%x/%ld", &key, &gen) == 2) {
         EnterCriticalSection(&g_tsCs);
-        if (key == g_tsKey && gen == g_tsGen && g_tsUrl[0] && (s = (TsSess *)calloc(1, sizeof *s)))
+        if (key == g_tsKey && gen == g_tsGen && g_tsUrl[0] && (s = (TsSess *)calloc(1, sizeof *s))) {
             memcpy(s->url, g_tsUrl, sizeof s->url);
+            memcpy(s->recPath, g_tsRecPath, sizeof s->recPath);
+            s->recIdx = g_tsRecIdx; s->recStart = g_tsRecStart;
+        }
         LeaveCriticalSection(&g_tsCs);
     }
     if (!s) {
@@ -197,10 +282,21 @@ static DWORD WINAPI TsConn(LPVOID pv)
     InitializeCriticalSection(&s->cs);
     s->ev = CreateEventW(NULL, FALSE, FALSE, NULL);
     swprintf(s->base, MAX_PATH, L"%ls\\%lu-%ld", g_tsDir, GetCurrentProcessId(), InterlockedIncrement(&g_tsSessN));
-    HANDLE wt = CreateThread(NULL, 0, TsWriter, s, 0, NULL);
+    BYTE *buf = (BYTE *)malloc(TS_BUF);
+    const char *why = "fin";
+    int hdrSent = 0, ok = 0, rseg = 0;
+    HANDLE wt = NULL, rf = INVALID_HANDLE_VALUE;
+    wchar_t p[MAX_PATH];
+    if (!buf) s->recPath[0] = 0;
+    wt = CreateThread(NULL, 0, TsWriter, s, 0, NULL);     /* (attend la fin de l'enregistrement, s'il y en a un) */
+    if (s->recPath[0]) {                                  /* chaîne en cours d'enregistrement : son fichier d'abord */
+        int k = TsFromRec(s, c, buf, &why);
+        if (k == 0) goto end;
+        hdrSent = k == 1;
+        InterlockedExchange(&s->recNoWait, 1);
+    }
 
     /* Attend les premières données du tuner : sans elles (aucun tuner libre…), erreur 503. */
-    int ok = 0;
     for (int i = 0; wt && i < 200; i++) {
         EnterCriticalSection(&s->cs); LONGLONG w = s->written; int d = s->wdone; LeaveCriticalSection(&s->cs);
         if (w > 0) { ok = 1; break; }
@@ -209,18 +305,12 @@ static DWORD WINAPI TsConn(LPVOID pv)
     }
     TsLog("connexion de libVLC n°%ld (génération %ld) : %s", (long)g_tsSessN, gen, ok ? "flux du tuner reçu" : "pas de flux du tuner (503)");
     if (ok) {
-        static const char hdr[] = "HTTP/1.0 200 OK\r\nContent-Type: video/mp2t\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n";
-        ok = TsSendAll(c, hdr, (int)sizeof hdr - 1);
-    } else {
+        if (!hdrSent) ok = TsSendAll(c, TS_HDR, (int)sizeof TS_HDR - 1);
+    } else if (!hdrSent) {
         static const char un[] = "HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
         TsSendAll(c, un, (int)sizeof un - 1);
     }
 
-    BYTE *buf = (BYTE *)malloc(TS_BUF);
-    int rseg = 0;
-    HANDLE rf = INVALID_HANDLE_VALUE;
-    wchar_t p[MAX_PATH];
-    const char *why = "fin";
     while (ok && buf) {
         if (rf == INVALID_HANDLE_VALUE) {
             TsSegPath(s, rseg, p);
@@ -258,6 +348,7 @@ static DWORD WINAPI TsConn(LPVOID pv)
         WaitForSingleObject(s->ev, 300);
     }
 
+end:
     TsLog("connexion de libVLC terminée : %s ; %.1f Mo non lus effacés", why, TsMo(s->written - s->sent));
     /* Fin : arrête la copie du tuner (libère le tuner), efface les segments restants. */
     InterlockedExchange(&s->stop, 1);
@@ -464,15 +555,18 @@ static void TsPlayUrl(const char *chUrl, char *out, size_t cap)
     if (lost >= 1000) { wchar_t t[24]; char t8[24]; TsFmt(lost, t, 24); WideCharToMultiByte(CP_UTF8, 0, t, -1, t8, 24, NULL, NULL);
                         TsLog("DIFFÉRÉ PERDU (−%s) : %s", t8, why); }
     g_tsBase = 0; g_tsPauseAt = 0;
-    g_tsOn = C.timeshift && !g_engine && !g_fileMode && TsStart();
+    wchar_t rp[MAX_PATH] = L""; long long rst = 0;
+    int ri = g_fileMode ? -1 : RecTapFind(chUrl, rp, &rst);      /* chaîne en cours d'enregistrement */
+    g_tsOn = !g_fileMode && (ri >= 0 || (C.timeshift && !g_engine)) && TsStart();
     if (!g_tsOn) snprintf(out, cap, "%s", chUrl);
     else {
         EnterCriticalSection(&g_tsCs);
         snprintf(g_tsUrl, sizeof g_tsUrl, "%s", chUrl);
+        if (ri >= 0) { wcscpy(g_tsRecPath, rp); g_tsRecIdx = ri; g_tsRecStart = rst; } else g_tsRecPath[0] = 0;
         long gen = InterlockedIncrement(&g_tsGen);
         LeaveCriticalSection(&g_tsCs);
         snprintf(out, cap, "http://127.0.0.1:%d/live/%x/%ld", g_tsPort, g_tsKey, gen);
-        TsLog("lecture via le différé, génération %ld : %s", gen, why);
+        TsLog("lecture via le différé, génération %ld%s : %s", gen, ri >= 0 ? " (depuis l'enregistrement en cours)" : "", why);
     }
     KillTimer(g_main, TMR_TS);
     TsBadgeUpdate();

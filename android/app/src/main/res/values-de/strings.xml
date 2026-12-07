@@ -77,6 +77,8 @@
     <string name="rec_done">Aufnahme von %1$s beendet · %2$s · %3$s</string>
     <string name="rec_stopped_err">Aufnahme von %1$s abgebrochen (%2$s) · %3$s · %4$s</string>
     <string name="rec_failed">Aufnahme von %1$s nicht möglich: %2$s</string>
+    <string name="rec_ac4_conv">AC-4-Ton in AC-3 umgewandelt</string>
+    <string name="rec_ac4_ff_stopped">ffmpeg AC-4 wurde beendet</string>
     <string name="rec_no_data">keine Daten empfangen</string>
     <string name="rec_err_no_tuner">kein Tuner frei</string>
     <string name="rec_until">bis %s</string>
@@ -135,7 +137,8 @@
     <string name="set_aspect">Seitenverhältnis</string>
     <string name="set_guide">TV-Programm</string>
     <string name="set_guide_help">Aktuelle Sendung unter jedem Sender (Programmdienst von SiliconDust)</string>
-    <string name="set_margin">Puffer nach Sendungsende</string>
+    <string name="set_rec_pre">Vorlauf vor Sendungsbeginn (s)</string>
+    <string name="set_margin">Nachlauf nach Sendungsende (s)</string>
     <string name="set_lang">Sprache</string>
     <string name="set_timefmt">Zeitformat</string>
     <string name="set_tuner_help">Modell, Firmware, Sendersuchlauf</string>
@@ -228,13 +231,6 @@
         <item>16:10</item>
         <item>21:9</item>
         <item>2.35:1</item>
-    </string-array>
-    <string-array name="margin_labels">
-        <item>0 min</item>
-        <item>5 min</item>
-        <item>10 min</item>
-        <item>15 min</item>
-        <item>30 min</item>
     </string-array>
     <string-array name="lang_labels">
         <item>Systemsprache</item>

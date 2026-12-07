@@ -34,9 +34,13 @@ import java.util.concurrent.atomic.AtomicInteger
 class RecordService : Service() {
 
     class Rec(
-        val id: Int, val chName: String, val title: String, val url: String, val file: File,
+        val id: Int, val chName: String, val title: String, val url: String, override val file: File,
         val start: Long, @Volatile var endAt: Long,
-    ) {
+    ) : Timeshift.RecSource {
+        @Volatile var done = false                       // fichier fermé (copie terminée)
+        @Volatile var ac4 = false                        // chaîne AC-4 : flux passé par ffmpeg, son converti en AC-3
+        @Volatile var proc: Process? = null              // ffmpeg de cet enregistrement
+        override val alive get() = !done
         @Volatile var bytes = 0L
         @Volatile var stop = false
         @Volatile var error: String? = null
@@ -85,6 +89,13 @@ class RecordService : Service() {
 
         fun isRecording(url: String) = active.value.any { it.url == url }
 
+        /** Enregistrement en cours de cette chaîne, lisible par le serveur local (un seul tuner). */
+        fun tap(url: String): Rec? = active.value.firstOrNull { it.url == url && !it.done && !it.stop }
+
+        /** Enregistrement en cours de cette chaîne au son AC-4 converti : l'image le lit plutôt que de lancer
+         *  le relais (un seul tuner, un seul ffmpeg). */
+        fun convTap(url: String) = tap(url)?.ac4 == true
+
         fun fmtDur(sec: Long): String {
             val h = sec / 3600; val m = (sec / 60) % 60; val s = sec % 60
             return when {
@@ -117,6 +128,7 @@ class RecordService : Service() {
                 val name = intent.getStringExtra("name") ?: ""
                 val title = intent.getStringExtra("title") ?: ""
                 val r = Rec(nextId.getAndIncrement(), name, title, url, fileFor(this, name, title), nowEpoch(), intent.getLongExtra("endAt", 0))
+                r.ac4 = Ac4.recConvert(this, url)           // son AC-4 : enregistré converti en AC-3
                 active.value = active.value + r
                 Thread({ run(r) }, "rec-${r.id}").start()
                 if (wake == null) {
@@ -131,7 +143,7 @@ class RecordService : Service() {
                 val id = intent.getIntExtra("id", -1)
                 active.value.filter { id < 0 || it.id == id }.forEach { r ->
                     r.stop = true
-                    Thread { try { r.conn?.disconnect() } catch (_: Exception) {} }.start()
+                    Thread { try { r.conn?.disconnect() } catch (_: Exception) {}; r.proc?.destroy() }.start()
                 }
                 if (active.value.isEmpty()) finishIfIdle()
             }
@@ -140,13 +152,52 @@ class RecordService : Service() {
         return START_NOT_STICKY
     }
 
+    /**
+     * Chaîne AC-4 : ffmpeg lit le tuner, copie l'image et convertit le son en AC-3 (comme le relais) ; sa
+     * sortie va dans le fichier.  Relancé si ffmpeg s'arrête avant l'heure de fin.
+     */
+    private fun runFfmpeg(r: Rec, out: FileOutputStream, buf: ByteArray) {
+        var tries = 0
+        while (!r.stop && (r.endAt == 0L || nowEpoch() < r.endAt)) {
+            val p = Ac4.spawnRec(this, r.url)
+            var got = 0L
+            if (p != null) {
+                r.proc = p
+                if (r.stop) p.destroy()
+                try {
+                    p.inputStream.use { ins ->
+                        while (!r.stop) {
+                            val n = ins.read(buf)
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                            r.bytes += n
+                            got += n
+                            if (r.endAt != 0L && nowEpoch() >= r.endAt) break
+                        }
+                    }
+                } catch (e: java.io.IOException) {
+                    if (!r.stop) r.error = e.message ?: e.javaClass.simpleName
+                } finally {
+                    r.proc = null
+                    p.destroy()
+                }
+            }
+            if (r.stop || (r.endAt != 0L && nowEpoch() >= r.endAt)) break
+            r.error = getString(R.string.rec_ac4_ff_stopped)
+            if (got > 4 * 188 * 1024) tries = 0
+            if (++tries > 8) break
+            Thread.sleep(3000)
+        }
+    }
+
     /** Boucle de copie (thread dédié). */
     private fun run(r: Rec) {
         var tries = 0
         val buf = ByteArray(188 * 512)
         try {
             FileOutputStream(r.file, true).use { out ->
-                while (!r.stop && (r.endAt == 0L || nowEpoch() < r.endAt)) {
+                if (r.ac4) runFfmpeg(r, out, buf)
+                else while (!r.stop && (r.endAt == 0L || nowEpoch() < r.endAt)) {
                     try {
                         val c = Net.open(r.url, timeout = 15000)
                         r.conn = c
@@ -176,6 +227,7 @@ class RecordService : Service() {
         } catch (e: Exception) {
             r.error = e.message ?: e.javaClass.simpleName
         }
+        r.done = true
         main.post { finished(r) }
     }
 
@@ -238,7 +290,7 @@ class RecordService : Service() {
     }
 
     override fun onDestroy() {
-        active.value.forEach { it.stop = true }
+        active.value.forEach { it.stop = true; it.proc?.destroy() }
         main.removeCallbacks(ticker)
         wake?.let { if (it.isHeld) it.release() }
         super.onDestroy()

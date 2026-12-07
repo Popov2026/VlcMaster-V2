@@ -85,6 +85,7 @@
 #define APP_VER  L"3.14.1"
 #endif
 #define INI_NAME L"HomeRunPlayer"
+#define REC_PADMAX 1800        /* marges d'enregistrement avant / après l'émission : 30 min au plus */
 
 /* ------------------------------------------------------------------ */
 /* Identifiants                                                        */
@@ -104,7 +105,7 @@ enum {
     IDS_AUTOPLAY, IDS_SHOWLIST, IDS_VLCDIR, IDS_VLCBROWSE, IDS_LV, IDS_UP,
     IDS_DOWN, IDS_RENAME, IDS_ORIGNAME, IDS_SHOWALL, IDS_CLOSE,
     IDS_THIN, IDS_THINBAR, IDS_SIZES, IDS_HUD, IDS_HUDSPIN, IDS_GUIDE,
-    IDS_RECDIR, IDS_RECBROWSE, IDS_RECMARGIN, IDS_RECMARGINSPIN,
+    IDS_RECDIR, IDS_RECBROWSE, IDS_RECMARGIN, IDS_RECMARGINSPIN, IDS_RECPRE, IDS_RECPRESPIN,
     IDS_ENGINE, IDS_MPCPATH, IDS_MPCBROWSE, IDS_TAB, IDS_LANG, IDS_PIPPOS, IDS_PIPSIZE, IDS_PIPSIZESPIN, IDS_SCAN, IDS_TUNERPAGE, IDS_UPDCHK, IDS_UPDNOW, IDS_TIMESHIFT, IDS_VLCDL, IDS_DETECT,
     IDS_PLSEL, IDS_PLNAME, IDS_EPG, IDS_EPGBROWSE,
     IDS_AC4, IDS_AC4DL, IDS_TIMEFMT, IDS_AC4LOG,
@@ -186,7 +187,7 @@ static struct {
     int topmost, resume, autoplay, showlist;
     int thin, thinHideBar, sizeIdx, hudSecs;
     int guide; RECT guiderc;
-    wchar_t recdir[MAX_PATH]; int recMargin; RECT recrc;
+    wchar_t recdir[MAX_PATH]; int recPre, recPost; RECT recrc;   /* marges avant / après l'émission (s) */
     int engine; wchar_t mpcPath[MAX_PATH];
     int lang;
     int timefmt;                             /* format de l'heure : 0 = celui de Windows, 1 = 24 h, 2 = 12 h */
@@ -255,7 +256,7 @@ static struct {
     HWND topmost, resume, autoplay, showlist;
     HWND thin, thinbar, lblSizes, sizes, lblHud, hud, hudSp;
     HWND guideChk, guideInfo;
-    HWND lblRec, recdir, recBr, lblMargin, margin, marginSp;
+    HWND lblRec, recdir, recBr, lblPre, pre, preSp, lblMargin, margin, marginSp;
     HWND lblVlc, vlcdir, vlcBr, vlcInfo, vlcDl;
     HWND lblEng, engine, lblMpc, mpcPath, mpcBr;
     HWND tab, lblLang, lang, lblTime, timeFmt;
@@ -481,7 +482,10 @@ static void LoadConfig(void)
     C.guide    = IniInt(L"Interface", L"GuideTV", 1) != 0;
     IniRect(L"Guide", &C.guiderc);
     GetPrivateProfileStringW(L"Enregistrement", L"Dossier", L"", C.recdir, MAX_PATH, g_ini);
-    C.recMargin = Clamp(IniInt(L"Enregistrement", L"MargeFin", 2), 0, 60);
+    C.recPre  = Clamp(IniInt(L"Enregistrement", L"MargeDebutS", 60), 0, REC_PADMAX);
+    C.recPost = IniInt(L"Enregistrement", L"MargeFinS", -1);                        /* avant la 3.15 : MargeFin en minutes */
+    if (C.recPost < 0) C.recPost = IniInt(L"Enregistrement", L"MargeFin", 2) * 60;
+    C.recPost = Clamp(C.recPost, 0, REC_PADMAX);
     IniRect(L"Enregistrements", &C.recrc);
     GetPrivateProfileStringW(L"Fenetres", L"Tailles", L"1080p, 720p, 480p, 240p", C.sizes, 256, g_ini);
     C.mainmax  = IniInt(L"Fenetres", L"PrincipaleMax", 0) != 0;
@@ -562,7 +566,9 @@ static void SaveConfig(void)
     IniPutInt(L"Interface", L"GuideTV", C.guide);
     if (!IsRectEmpty(&C.guiderc)) IniPutRect(L"Guide", &C.guiderc);
     WritePrivateProfileStringW(L"Enregistrement", L"Dossier", C.recdir, g_ini);
-    IniPutInt(L"Enregistrement", L"MargeFin", C.recMargin);
+    IniPutInt(L"Enregistrement", L"MargeDebutS", C.recPre);
+    IniPutInt(L"Enregistrement", L"MargeFinS", C.recPost);
+    IniPutInt(L"Enregistrement", L"MargeFin", (C.recPost + 59) / 60);              /* pour une version plus ancienne */
     if (!IsRectEmpty(&C.recrc)) IniPutRect(L"Enregistrements", &C.recrc);
     WritePrivateProfileStringW(L"Fenetres", L"Tailles", C.sizes, g_ini);
     IniPutInt(L"Fenetres", L"PrincipaleMax", C.mainmax);
@@ -1137,15 +1143,18 @@ static void RequestPlayCur(void)
     if (!g_fileMode && (g_cur < 0 || g_cur >= g_nch)) return;
     if (g_vlcState != 1) { SetState(g_vlcState == 0 ? TR(L"En attente du lecteur…") : TR(L"Lecteur indisponible")); return; }
     if (g_engine) {
-        TsReset();
         wchar_t u[1024];
-        if (g_fileMode) wcsncpy(u, g_file, 1023), u[1023] = 0;
-        else Utf8ToW(g_ch[g_cur].url, u, 1024);
+        if (g_fileMode) { TsReset(); wcsncpy(u, g_file, 1023); u[1023] = 0; }
+        else {                                   /* direct, ou l'enregistrement en cours de la chaîne */
+            char url[1024]; TsPlayUrl(g_ch[g_cur].url, url, sizeof url);
+            Utf8ToW(url, u, 1024);
+        }
         MpcOpen(u);
         return;
     }
     char url[1024];
     if (g_fileMode) { TsReset(); Ac4Stop(); WToUtf8(g_file, url, sizeof url); }
+    else if (RecConvTap(g_ch[g_cur].url)) { Ac4Stop(); TsPlayUrl(g_ch[g_cur].url, url, sizeof url); }  /* enregistrement converti en cours */
     else if (Ac4PlayUrl(&g_ch[g_cur], url, sizeof url)) TsReset();     /* son AC-4 : relais ffmpeg */
     else TsPlayUrl(g_ch[g_cur].url, url, sizeof url);      /* direct, ou via le différé */
     EnterCriticalSection(&g_cs);
@@ -2900,6 +2909,8 @@ static int LayoutSettings(int W, int H, BOOL apply)
     P(U.lblRec, x, y, lw, lh); y += lh + SS(4);
     P(U.recdir, x, y, lw - SS(34) - sp, rh);
     P(U.recBr, x + lw - SS(34), y, SS(34), rh); y += rh + SS(8);
+    P(U.lblPre, x, y + (rh - lh) / 2, labw + SS(110), lh);
+    P(U.pre, x + labw + SS(110) + g, y, SS(90), rh); y += rh + SS(6);
     P(U.lblMargin, x, y + (rh - lh) / 2, labw + SS(110), lh);
     P(U.margin, x + labw + SS(110) + g, y, SS(90), rh); y += rh + SS(16);
     P(U.tunerInfo, x, y, lw, lh * 2 + SS(2)); y += lh * 2 + SS(10);       /* HDHomeRun : modèle, firmware */
@@ -2977,9 +2988,9 @@ static int LayoutSettings(int W, int H, BOOL apply)
         d = DeferWindowPos(d, U.close, NULL, W - m - SS(120), closeY, SS(120), rh, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
         d = DeferWindowPos(d, U.hint, NULL, m, closeY + (rh - lh) / 2, W - 2 * m - SS(130), lh, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
         EndDeferWindowPos(d);
-        HWND spins[5][2] = { { U.cacheSp, U.cache }, { U.delaySp, U.delay }, { U.hudSp, U.hud }, { U.marginSp, U.margin }, { U.pipSizeSp, U.pipSize } };
-        int spg[5] = { 1, 1, 2, 0, 2 };
-        for (int i = 0; i < 5; i++) {
+        HWND spins[6][2] = { { U.cacheSp, U.cache }, { U.delaySp, U.delay }, { U.hudSp, U.hud }, { U.marginSp, U.margin }, { U.pipSizeSp, U.pipSize }, { U.preSp, U.pre } };
+        int spg[6] = { 1, 1, 2, 0, 2, 0 };
+        for (int i = 0; i < 6; i++) {
             SendMessageW(spins[i][0], UDM_SETBUDDY, (WPARAM)spins[i][1], 0);
             ShowWindow(spins[i][0], spg[i] == g_setPage ? SW_SHOWNA : SW_HIDE);
         }
@@ -3058,7 +3069,8 @@ static void SettingsSync(void)
     SendMessageW(U.hudSp, UDM_SETPOS32, 0, C.hudSecs);
     Button_SetCheck(U.guideChk, C.guide ? BST_CHECKED : BST_UNCHECKED);
     SetWindowTextW(U.guideInfo, g_gdInfo);
-    SendMessageW(U.marginSp, UDM_SETPOS32, 0, C.recMargin);
+    SendMessageW(U.preSp, UDM_SETPOS32, 0, C.recPre);
+    SendMessageW(U.marginSp, UDM_SETPOS32, 0, C.recPost);
     GetWindowTextW(U.recdir, cur, MAX_PATH);
     if (wcscmp(cur, C.recdir)) SetWindowTextW(U.recdir, C.recdir);
     GetWindowTextW(U.sizes, cur, 256);
@@ -3184,11 +3196,18 @@ static void CreateSettingsControls(HWND h)
     { wchar_t def[MAX_PATH], keep = C.recdir[0]; C.recdir[0] = 0; RecDir(def); C.recdir[0] = keep;
       SendMessageW(U.recdir, EM_SETCUEBANNER, TRUE, (LPARAM)def); }
     U.recBr    = Mk(h, WC_BUTTONW, L"…", BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_RECBROWSE);
-    U.lblMargin = Mk(h, WC_STATICW, TR(L"Marge après la fin de l'émission (min) :"), SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, 0, -1);
+    U.lblPre   = Mk(h, WC_STATICW, TR(L"Marge avant le début de l'émission (s) :"), SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, 0, -1);
+    U.pre      = Mk(h, WC_EDITW, L"", ES_NUMBER | ES_AUTOHSCROLL | WS_TABSTOP, WS_EX_CLIENTEDGE, IDS_RECPRE);
+    U.preSp    = Mk(h, UPDOWN_CLASSW, NULL, UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_ARROWKEYS | UDS_NOTHOUSANDS, 0, IDS_RECPRESPIN);
+    SendMessageW(U.preSp, UDM_SETBUDDY, (WPARAM)U.pre, 0);
+    SendMessageW(U.preSp, UDM_SETRANGE32, 0, REC_PADMAX);
+    { UDACCEL ac[3] = { { 0, 5 }, { 2, 30 }, { 4, 60 } }; SendMessageW(U.preSp, UDM_SETACCEL, 3, (LPARAM)ac); }
+    U.lblMargin = Mk(h, WC_STATICW, TR(L"Marge après la fin de l'émission (s) :"), SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, 0, -1);
     U.margin   = Mk(h, WC_EDITW, L"", ES_NUMBER | ES_AUTOHSCROLL | WS_TABSTOP, WS_EX_CLIENTEDGE, IDS_RECMARGIN);
     U.marginSp = Mk(h, UPDOWN_CLASSW, NULL, UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_ARROWKEYS | UDS_NOTHOUSANDS, 0, IDS_RECMARGINSPIN);
     SendMessageW(U.marginSp, UDM_SETBUDDY, (WPARAM)U.margin, 0);
-    SendMessageW(U.marginSp, UDM_SETRANGE32, 0, 60);
+    SendMessageW(U.marginSp, UDM_SETRANGE32, 0, REC_PADMAX);
+    { UDACCEL ac[3] = { { 0, 5 }, { 2, 30 }, { 4, 60 } }; SendMessageW(U.marginSp, UDM_SETACCEL, 3, (LPARAM)ac); }
     U.tunerInfo = Mk(h, WC_STATICW, L"", SS_LEFT | SS_NOPREFIX, 0, -1);
     U.scanBtn   = Mk(h, WC_BUTTONW, L"", BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_SCAN);
     U.tunerPage = Mk(h, WC_BUTTONW, TR(L"Page du tuner…"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_TUNERPAGE);
@@ -3483,7 +3502,13 @@ static void SettingsCommand(HWND h, int id, int code)
     case IDS_RECMARGIN:
         if (code == EN_CHANGE && !g_setInit) {
             wchar_t b[16]; GetWindowTextW(U.margin, b, 16);
-            C.recMargin = Clamp(_wtoi(b), 0, 60);
+            C.recPost = Clamp(_wtoi(b), 0, REC_PADMAX);
+        }
+        break;
+    case IDS_RECPRE:
+        if (code == EN_CHANGE && !g_setInit) {
+            wchar_t b[16]; GetWindowTextW(U.pre, b, 16);
+            C.recPre = Clamp(_wtoi(b), 0, REC_PADMAX);
         }
         break;
     case IDS_SCAN: ScanStart(h); break;
@@ -3764,7 +3789,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmd, int show)
         Ac4Download();
     }
     SchedLoad();
-    SetTimer(h, TMR_SCHED, 15000, NULL);      /* enregistrements programmés */
+    SetTimer(h, TMR_SCHED, 5000, NULL);       /* enregistrements programmés (marges à 5 s près) */
     SetTimer(h, TMR_UPDCHECK, 4000, NULL);   /* nouvelle version ? (si activé) */
     ApplyTopmost();
 

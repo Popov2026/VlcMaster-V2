@@ -27,6 +27,9 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
 - **Pause en différé** (option, ⚙ › Lecture) : pendant la pause, le flux continue d'être copié dans des segments
   temporaires (`~/.cache/homerun-player/timeshift`, 32 Mo chacun) ; Espace reprend là où l'émission s'était
   arrêtée, D ou le badge du différé en haut à droite revient au direct.
+- **Un seul tuner pour regarder et enregistrer** : la chaîne regardée en cours d'enregistrement est lue depuis le
+  fichier de l'enregistrement (≈ 0,5 s derrière le direct), la pause garde le différé même sans l'option ; à la fin
+  de l'enregistrement, le tuner prend le relais sans trou (pas sur le relais AC-4).
 - **Fenêtre** : L = afficher / masquer la liste des chaînes, H = masquer toute l'interface, B = bordure fine
   (fenêtre sans barre de titre), T = taille prédéfinie suivante de l'image (« 1080p, 720p, 480p, 240p » par
   défaut, ⚙ › Interface ; aussi au clic droit sur l'image) : la fenêtre est redimensionnée pour que l'image ait
@@ -43,7 +46,8 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
   une case → détails, Regarder, Enregistrer (émission en cours), Programmer.  Actualisé toutes les 3 h.
   Heures au format du système, 24 h ou 12 h (⚙ › Interface).
 - **Enregistrements programmés** : clic droit (ou R) sur une émission à venir du guide › « Programmer
-  l'enregistrement » ; case encadrée de rouge.  Démarre 1 min avant, s'arrête à la fin + la marge ; liste et
+  l'enregistrement » ; case encadrée de rouge.  Démarre et s'arrête selon deux marges réglables en secondes (⚙, 60 s avant
+  par défaut) ; liste et
   annulation en haut de la fenêtre Enregistrements (`~/.config/homerun-player/schedules.ini`).  L'appli doit
   rester ouverte : la mise en veille automatique est bloquée tant qu'une programmation attend, et la fermeture
   demande confirmation ; une émission ratée est signalée.
@@ -67,8 +71,10 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
   l'image mais aucune piste son qu'il sait décoder, la chaîne est notée (`~/.config/homerun-player/ac4.ini`) puis
   relue par un relais : ffmpeg lit le flux du tuner, copie l'image et convertit le son en AC-3, servi à libVLC
   par un petit serveur HTTP local (127.0.0.1).  Sans l'option ou sans ffmpeg : message « Son AC-4 (ATSC 3.0)
-  illisible par VLC ».  Image principale seulement (pas l'encart PIP) ; les enregistrements gardent le flux
-  d'origine.  ffmpeg s'arrête au zapping et avec l'appli.
+  illisible par VLC ».  Image principale seulement (pas l'encart PIP).  ffmpeg s'arrête au zapping et avec l'appli.
+  **Enregistrements** : une chaîne AC-4 est enregistrée par ffmpeg avec le son converti en AC-3 (image copiée, piste
+  AC-4 d'origine non gardée) ; la regarder pendant l'enregistrement lit ce fichier (un seul tuner, un seul ffmpeg),
+  le relais reprend à la fin de l'enregistrement.
   Si ffmpeg s'arrête, l'image affiche sa cause à la place du seul « Flux interrompu » : « Son AC-4 : ffmpeg s'est
   arrêté — <première erreur de ffmpeg> (code N) », ou « Son AC-4 : ffmpeg n'a pas pu démarrer (<raison>) » ; les
   nouvelles tentatives continuent.

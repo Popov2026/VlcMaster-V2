@@ -76,6 +76,7 @@
 "rec_done" = "Gravação de %1$@ terminada · %2$@ · %3$@";
 "rec_stopped_err" = "Gravação de %1$@ parada (%2$@) · %3$@ · %4$@";
 "rec_failed" = "Não é possível gravar %1$@: %2$@";
+"rec_ac4_conv" = "som AC-4 convertido em AC-3";
 "rec_no_data" = "nenhum dado recebido";
 "rec_err_no_tuner" = "nenhum sintonizador livre";
 "rec_until" = "até às %@";
@@ -134,7 +135,8 @@
 "set_aspect" = "Proporção da imagem";
 "set_guide" = "Guia de TV";
 "set_guide_help" = "Programa atual sob cada canal (serviço de guia da SiliconDust)";
-"set_margin" = "Margem após o fim do programa";
+"set_rec_pre" = "Margem antes do início do programa (s)";
+"set_margin" = "Margem após o fim do programa (s)";
 "set_lang" = "Idioma";
 "set_tuner_help" = "Modelo, firmware, procura de canais";
 "set_updchk" = "Avisar de novas versões";

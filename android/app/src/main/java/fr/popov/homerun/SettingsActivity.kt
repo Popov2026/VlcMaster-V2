@@ -3,6 +3,7 @@ package fr.popov.homerun
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.text.InputType
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
@@ -26,8 +27,14 @@ class SettingsActivity : AppCompatActivity() {
 
     class Frag : PreferenceFragmentCompat() {
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+            Prefs.get(requireContext()).seedRecPads()
             setPreferencesFromResource(R.xml.settings, rootKey)
             val ctx = requireContext()
+            // marges d'enregistrement (s) : chiffres seulement, 0 à 30 min
+            for (k in arrayOf("rec_pre_s", "rec_post_s")) findPreference<EditTextPreference>(k)?.apply {
+                setOnBindEditTextListener { it.inputType = InputType.TYPE_CLASS_NUMBER; it.setSelection(it.text.length) }
+                setOnPreferenceChangeListener { _, v -> (v as String).toIntOrNull()?.let { it in 0..REC_PADMAX } == true }
+            }
 
             setupPlaylists()
             // chaînes masquées : tout afficher

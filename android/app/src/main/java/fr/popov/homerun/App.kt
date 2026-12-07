@@ -9,6 +9,9 @@ import android.os.Build
 import androidx.preference.PreferenceManager
 import org.videolan.libvlc.LibVLC
 
+/** Marge d'enregistrement maximale avant / après l'émission (s). */
+const val REC_PADMAX = 1800
+
 /**
  * HomeRun Player pour Android — lecteur TV pour tuners HDHomeRun (libVLC).
  *
@@ -132,7 +135,15 @@ class Prefs(val sp: SharedPreferences) {
     /** Synchro audio (ms, + = son retardé). */
     val audioDelay: Int get() = sp.getString("audio_delay", "0")!!.toIntOrNull() ?: 0
     val showGuide: Boolean get() = sp.getBoolean("show_guide", true)
-    val recMargin: Int get() = sp.getString("rec_margin", "10")!!.toIntOrNull() ?: 10
+    /** Marges d'enregistrement avant le début / après la fin de l'émission (s, 0 à 30 min ; ↔ sched.h). */
+    val recPre: Int get() = (sp.getString("rec_pre_s", null)?.toIntOrNull() ?: 60).coerceIn(0, REC_PADMAX)
+    val recPost: Int get() = (sp.getString("rec_post_s", null)?.toIntOrNull()
+        ?: ((sp.getString("rec_margin", "10")!!.toIntOrNull() ?: 10) * 60)).coerceIn(0, REC_PADMAX)   // avant la 3.15 : minutes
+    /** Écrit les marges dans les réglages (affichage des champs de saisie ; reprend l'ancienne marge en minutes). */
+    fun seedRecPads() {
+        if (sp.getString("rec_pre_s", null) == null || sp.getString("rec_post_s", null) == null)
+            sp.edit().putString("rec_pre_s", recPre.toString()).putString("rec_post_s", recPost.toString()).apply()
+    }
     /** Format de l'heure : 0 = celui du système, 1 = 24 h, 2 = 12 h (TimeFmt). */
     val timeFmt: Int get() = (sp.getString("time_fmt", "0")!!.toIntOrNull() ?: 0).coerceIn(0, 2)
     /** Liens YouTube / Dailymotion / Twitch affichés dans la liste (masqués par défaut). */
