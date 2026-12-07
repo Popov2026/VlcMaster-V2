@@ -27,6 +27,9 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
 - **Pause en différé** (option, ⚙ › Lecture) : pendant la pause, le flux continue d'être copié dans des segments
   temporaires (`~/.cache/homerun-player/timeshift`, 32 Mo chacun) ; Espace reprend là où l'émission s'était
   arrêtée, D ou le badge du différé en haut à droite revient au direct.
+- **Un seul tuner pour regarder et enregistrer** : la chaîne regardée en cours d'enregistrement est lue depuis le
+  fichier de l'enregistrement (≈ 0,5 s derrière le direct), la pause garde le différé même sans l'option ; à la fin
+  de l'enregistrement, le tuner prend le relais sans trou (pas sur le relais AC-4).
 - **Fenêtre** : L = afficher / masquer la liste des chaînes, H = masquer toute l'interface, B = bordure fine
   (fenêtre sans barre de titre), T = taille prédéfinie suivante de l'image (« 1080p, 720p, 480p, 240p » par
   défaut, ⚙ › Interface ; aussi au clic droit sur l'image) : la fenêtre est redimensionnée pour que l'image ait

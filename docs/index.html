@@ -317,6 +317,11 @@
 <p class="note">The programme is kept in a temporary file (<code>%TEMP%\HomeRunPlayer-timeshift</code>) holding only what you have not
   watched yet — at most 1 to 4 GB for 30 minutes depending on the channel — deleted as you watch and when you quit. It uses the same single
   tuner as normal viewing. VLC engine only.</p>
+<h3>Watch and record with a single tuner</h3>
+<p>When the channel you are watching is being recorded, the picture is read from the recording file (about half a second behind
+  live) instead of using a second tuner. Starting a recording of the channel you are watching switches the picture to the file. Pause then
+  keeps the delay even without the time-shift option, and with MPC-HC / MPC-BE too. When the recording ends, the tuner takes over
+  with no gap and no jump back to live. Windows, Linux, macOS and Android; not on AC-4 channels relayed by ffmpeg.</p>
 
 <h3>Several playlists and XMLTV guides</h3>
 <p>In <strong>⚙ Settings › Source</strong>, the <strong>Playlist</strong> menu holds up to five playlists. Pick an empty one, type its
@@ -440,6 +445,7 @@
 </ul>
 <p>Sur chaque système, indiquez l'adresse <code>http://&lt;IP du tuner&gt;/lineup.m3u</code> dans ⚙ Paramètres au premier lancement.
   Option <em>pause en différé</em> (⚙ Paramètres › Lecture) : la pause garde le direct en mémoire, jusqu'à 30 min ; un compteur indique le retard, D = retour au direct.
+  Une chaîne regardée pendant son enregistrement n'utilise qu'<em>un seul tuner</em> (lue depuis le fichier, pause possible).
   Depuis la 3.13, les quatre versions ont les mêmes fonctions. ⚙ Paramètres mémorise <em>5 playlists</em> (menu au-dessus de la liste, Ctrl+1 … Ctrl+5 au clavier), chacune avec son
   <em>guide XMLTV</em> au choix (adresse ou fichier .xml, .xml.gz, .zip, par exemple <code>https://xmltvfr.fr/xmltv/xmltv_tnt.zip</code>).
   Chaînes <em>ATSC 3.0</em> des États-Unis (son AC-4, muet avec VLC) : ⚙ Paramètres › <em>Télécharger ffmpeg AC-4 et activer</em>

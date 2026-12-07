@@ -15,6 +15,11 @@
  * (main.c).  Disque : seulement ce qui n'a pas encore été regardé ; segments effacés au fur et à mesure,
  * au retour au direct, au changement de chaîne et à la fermeture ; ceux d'une session interrompue
  * (plantage) au démarrage suivant.
+ *
+ * Chaîne en cours d'enregistrement (rec.c) : l'image ne prend pas un second tuner, elle lit le fichier de
+ * l'enregistrement au fur et à mesure qu'il s'écrit (même sans l'option : la pause garde alors le différé,
+ * tout est dans le fichier).  Si l'enregistrement s'arrête pendant qu'on regarde, le tuner prend le relais
+ * dès sa fin (copie dans les segments, comme ci-dessus).
  */
 #include <arpa/inet.h>
 #include <errno.h>
@@ -48,6 +53,9 @@ typedef struct {
     gint64 written, sent;
     int fd;                         /* segment ouvert en écriture (writer) */
     gint64 seg_bytes;
+    char *rec_path;                 /* lecture depuis un enregistrement en cours (NULL sinon) */
+    int rec_id;
+    gint rec_nowait;                /* le writer n'attend plus la fin de l'enregistrement */
 } Sess;
 
 static int lsn = -1, lsn_port;
@@ -55,6 +63,8 @@ static guint key;
 static gint gen, sess_n;
 static GMutex mu;                   /* src */
 static char *src;
+static char *src_rec;               /* enregistrement en cours de la chaîne demandée (NULL sinon) */
+static int src_rec_id;
 static char *dir;
 
 /* état côté interface (thread GTK) */
@@ -104,6 +114,11 @@ static int progress_cb(void *ud, curl_off_t a, curl_off_t b, curl_off_t c, curl_
 static gpointer writer_thread(gpointer pv)
 {
     Sess *s = pv;
+    /* lecture depuis un enregistrement : le tuner n'est pris qu'à la fin de celui-ci (les segments
+       recueillent alors la suite pendant que la lecture finit le fichier) */
+    while (s->rec_path && !g_atomic_int_get(&s->rec_nowait) && !g_atomic_int_get(&s->stop) && rec_tap_alive(s->rec_id))
+        g_usleep(200000);
+    if (s->rec_path && hr_debug && !g_atomic_int_get(&s->stop)) g_message("différé : fin de l'enregistrement, le tuner prend le relais");
     CURL *c = curl_easy_init();
     if (c && !g_atomic_int_get(&s->stop)) {
         curl_easy_setopt(c, CURLOPT_URL, s->url);
@@ -150,7 +165,59 @@ static void wait_data(Sess *s, int ms)
     g_cond_wait_until(&s->cv, &s->mu, g_get_monotonic_time() + ms * G_TIME_SPAN_MILLISECOND);
 }
 
-/* Une connexion de libVLC : lance la copie du tuner, puis envoie les segments dans l'ordre. */
+static const char TS_HDR[] = "HTTP/1.0 200 OK\r\nContent-Type: video/mp2t\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n";
+
+/* Lecture depuis le fichier d'un enregistrement en cours, à partir de sa fin (le direct).  Renvoie 1 quand
+   l'enregistrement est fini et tout envoyé (la suite vient du tuner), 2 si le fichier n'a rien donné
+   (en-tête pas encore envoyé : le tuner prend le relais), 0 pour fermer la connexion. */
+static int from_rec(Sess *s, int c, char *buf)
+{
+    int f = -1;
+    off_t sz = 0;
+    for (int i = 0; i < 200; i++) {                       /* fichier créé et premières données : 20 s au plus */
+        if (f < 0) f = g_open(s->rec_path, O_RDONLY | O_CLOEXEC, 0);
+        if (f >= 0 && (sz = lseek(f, 0, SEEK_END)) >= 188 * 64) break;
+        if (!rec_tap_alive(s->rec_id)) break;
+        g_usleep(100000);
+    }
+    if (f < 0 || sz < 188 * 64) {
+        if (f >= 0) close(f);
+        if (hr_debug) g_message("différé : enregistrement sans données, le tuner prend le relais");
+        return 2;
+    }
+    /* départ ≈ 0,5 s avant la fin, sur un début de paquet TS (0x47 tous les 188 octets) */
+    off_t start = sz - 188 * 4096;
+    if (start < 0) start = 0;
+    start -= start % 188;
+    if (pread(f, buf, 188 * 3, start) == 188 * 3) {
+        int k = 0;
+        while (k < 188 && !(buf[k] == 0x47 && buf[k + 188] == 0x47 && buf[k + 376] == 0x47)) k++;
+        if (k < 188) start += k;
+    }
+    lseek(f, start, SEEK_SET);
+    if (hr_debug) g_message("différé : lecture depuis l'enregistrement en cours (un seul tuner)");
+    if (!send_all(c, TS_HDR, sizeof TS_HDR - 1)) { close(f); return 0; }
+    int ret = 0;
+    for (;;) {
+        ssize_t n = read(f, buf, TS_BUF);
+        if (n < 0 && errno == EINTR) continue;
+        if (n < 0) break;
+        if (n > 0) {
+            if (!send_all(c, buf, (size_t)n)) break;          /* libVLC a fermé (zapping, arrêt) */
+            continue;
+        }
+        if (rec_tap_alive(s->rec_id)) { g_usleep(40000); continue; }
+        n = read(f, buf, TS_BUF);                              /* dernières données écrites avant la fin */
+        if (n > 0) { if (!send_all(c, buf, (size_t)n)) break; continue; }
+        ret = 1;
+        break;
+    }
+    close(f);
+    return ret;
+}
+
+/* Une connexion de libVLC : lance la copie du tuner, puis envoie les segments dans l'ordre
+   (ou lit d'abord l'enregistrement en cours de la chaîne). */
 static gpointer client_thread(gpointer pv)
 {
     int c = GPOINTER_TO_INT(pv);
@@ -172,6 +239,8 @@ static gpointer client_thread(gpointer pv)
         if (k == key && g == g_atomic_int_get(&gen) && src && *src) {
             s = g_new0(Sess, 1);
             s->url = g_strdup(src);
+            s->rec_path = g_strdup(src_rec);
+            s->rec_id = src_rec_id;
         }
         g_mutex_unlock(&mu);
     }
@@ -186,10 +255,19 @@ static gpointer client_thread(gpointer pv)
     g_cond_init(&s->cv);
     s->fd = -1;
     s->base = g_strdup_printf("%s/%d-%d", dir, (int)getpid(), g_atomic_int_add(&sess_n, 1) + 1);
-    GThread *wt = g_thread_try_new("ts-writer", writer_thread, s, NULL);
+    char *buf = g_malloc(TS_BUF);
+    int rseg = 0, rf = -1, hdr_sent = 0;
+    char *path = NULL;
+    gboolean ok = FALSE;
+    GThread *wt = g_thread_try_new("ts-writer", writer_thread, s, NULL);   /* (attend la fin de l'enregistrement) */
+    if (s->rec_path) {                                    /* chaîne en cours d'enregistrement : son fichier d'abord */
+        int k = from_rec(s, c, buf);
+        g_atomic_int_set(&s->rec_nowait, 1);
+        if (k == 0) goto end;
+        hdr_sent = k == 1;
+    }
 
     /* premières données du tuner : sans elles (aucun tuner libre…), erreur 503 */
-    gboolean ok = FALSE;
     g_mutex_lock(&s->mu);
     for (int i = 0; wt && i < 200; i++) {
         if (s->written > 0) { ok = TRUE; break; }
@@ -199,16 +277,12 @@ static gpointer client_thread(gpointer pv)
     g_mutex_unlock(&s->mu);
     if (hr_debug) g_message("différé : %s", ok ? "premières données du tuner, lecture via les segments" : "aucune donnée du tuner (503)");
     if (ok) {
-        static const char hdr[] = "HTTP/1.0 200 OK\r\nContent-Type: video/mp2t\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n";
-        ok = send_all(c, hdr, sizeof hdr - 1);
-    } else {
+        if (!hdr_sent) ok = send_all(c, TS_HDR, sizeof TS_HDR - 1);
+    } else if (!hdr_sent) {
         static const char un[] = "HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
         send_all(c, un, sizeof un - 1);
     }
 
-    char *buf = g_malloc(TS_BUF);
-    int rseg = 0, rf = -1;
-    char *path = NULL;
     while (ok) {
         if (rf < 0) {
             g_free(path);
@@ -255,6 +329,7 @@ static gpointer client_thread(gpointer pv)
         }
     }
 
+end:
     /* fin : arrête la copie du tuner (libère le tuner), efface les segments restants */
     g_atomic_int_set(&s->stop, 1);
     if (wt) g_thread_join(wt);
@@ -271,6 +346,7 @@ static gpointer client_thread(gpointer pv)
     g_cond_clear(&s->cv);
     g_mutex_clear(&s->mu);
     g_free(s->url);
+    g_free(s->rec_path);
     g_free(s->base);
     g_free(s);
     return NULL;
@@ -365,11 +441,16 @@ static gint64 now_ms(void) { return g_get_monotonic_time() / 1000; }
 char *ts_play_url(const char *url)
 {
     base_ms = pause_at = 0;
-    on = cfg.timeshift && url && *url && server_up();
-    if (!on) return NULL;
+    int rid = 0;
+    char *rp = url ? rec_tap_find(url, &rid) : NULL;          /* chaîne en cours d'enregistrement */
+    on = (cfg.timeshift || rp) && url && *url && server_up();
+    if (!on) { g_free(rp); return NULL; }
     g_mutex_lock(&mu);
     g_free(src);
     src = g_strdup(url);
+    g_free(src_rec);
+    src_rec = rp;
+    src_rec_id = rid;
     g_mutex_unlock(&mu);
     int g = g_atomic_int_add(&gen, 1) + 1;
     return g_strdup_printf("http://127.0.0.1:%d/live/%x/%d", lsn_port, key, g);

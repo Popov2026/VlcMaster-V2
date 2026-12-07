@@ -88,6 +88,17 @@ final class RecTask: NSObject, URLSessionDataDelegate {
     }
 }
 
+/** Fichier d'un enregistrement en cours, lu par le serveur du différé quand on regarde la chaîne
+    (un seul tuner pour les deux ; tous fils). */
+final class RecTap: TimeshiftRecSource, @unchecked Sendable {
+    let path: String
+    private let lock = NSLock()
+    private var _alive = true
+    init(path: String) { self.path = path }
+    var alive: Bool { lock.lock(); defer { lock.unlock() }; return _alive }
+    func end() { lock.lock(); _alive = false; lock.unlock() }
+}
+
 /** Enregistrement en cours. */
 @MainActor
 final class Rec {
@@ -112,7 +123,10 @@ final class Rec {
         self.url = url
         self.file = file
         self.endAt = endAt
+        tap = RecTap(path: file.path)
     }
+
+    let tap: RecTap
 
     var bytes: Int64 { bytesBefore + (task?.bytes ?? 0) }
 }
@@ -147,6 +161,8 @@ final class Recorder: NSObject {
 
     /** Changement de la liste (interface à rafraîchir). */
     var onChange: [() -> Void] = []
+    /** Enregistrement lancé (adresse de la chaîne) : l'image principale peut passer sur son fichier. */
+    var onStarted: [(String) -> Void] = []
     /** Message de fin (« terminé · 1 h 02 · 2,1 Go » ou erreur). */
     var onEvent: ((String) -> Void)?
 
@@ -169,6 +185,9 @@ final class Recorder: NSObject {
 
     func isRecording(_ url: String) -> Bool { active.contains { $0.url == url } }
 
+    /** Fichier de l'enregistrement en cours de cette chaîne (lu à la place d'un second tuner), ou nil. */
+    func tap(for url: String) -> RecTap? { active.first { $0.url == url && !$0.stopRequested }?.tap }
+
     /** Lance un enregistrement ; endAt en secondes epoch (0 = sans limite). */
     @discardableResult
     func start(channel: Channel, title: String?, endAt: Int) -> Rec {
@@ -180,6 +199,7 @@ final class Recorder: NSObject {
         connect(r)
         updateActivity()
         changed()
+        for f in onStarted { f(channel.url) }
         return r
     }
 
@@ -276,6 +296,7 @@ final class Recorder: NSObject {
     }
 
     private func finish(_ r: Rec) {
+        r.tap.end()                              // lecture du fichier : le tuner prend le relais
         active.removeAll { $0 === r }
         let dur = Naming.duration(Int(Date().timeIntervalSince(r.start)))
         let size = UI.fileSize(r.bytes)

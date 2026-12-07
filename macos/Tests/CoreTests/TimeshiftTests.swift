@@ -108,6 +108,55 @@ final class TimeshiftTests: XCTestCase {
         if case .http(let c)? = get(cur).1 as? NetError { XCTAssertEqual(c, 404) } else { XCTFail("404 après stop") }
     }
 
+    /** Faux enregistrement : fichier qui grossit, puis s'arrête. */
+    final class FakeRec: TimeshiftRecSource, @unchecked Sendable {
+        let path: String
+        private let lock = NSLock()
+        private var _alive = true
+        init(path: String) { self.path = path }
+        var alive: Bool { lock.lock(); defer { lock.unlock() }; return _alive }
+        func end() { lock.lock(); _alive = false; lock.unlock() }
+    }
+
+    /** Paquets TS de 188 octets (0x47, puis le marqueur et le numéro du paquet). */
+    private func packets(_ range: Range<Int>, mark: UInt8) -> Data {
+        var d = Data()
+        for i in range {
+            var p = [UInt8](repeating: mark, count: 188)
+            p[0] = 0x47
+            p[1] = UInt8(i & 0xFF); p[2] = UInt8((i >> 8) & 0xFF)
+            d += p
+        }
+        return d
+    }
+
+    /** Chaîne en cours d'enregistrement : lecture du fichier depuis sa fin, puis le tuner prend le relais. */
+    func testRecordingThenTuner() throws {
+        let tunerData = packets(0..<50, mark: 0xEE)
+        let (tuner, port) = try fakeTuner(tunerData)
+        defer { tuner.cancel() }
+        let dir = tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let recFile = dir.appendingPathComponent("rec.ts")
+        let first = packets(0..<5000, mark: 0x11)
+        FileManager.default.createFile(atPath: recFile.path, contents: first)
+        let rec = FakeRec(path: recFile.path)
+        let more = packets(5000..<5100, mark: 0x11)
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) {      // l'enregistrement continue, puis s'arrête
+            if let h = try? FileHandle(forWritingTo: recFile) { h.seekToEndOfFile(); h.write(more); try? h.close() }
+            Thread.sleep(forTimeInterval: 0.5)
+            rec.end()
+        }
+        let ts = Timeshift(dir: dir.appendingPathComponent("seg"), segmentSize: 4000)
+        defer { ts.shutdown() }
+        guard let live = ts.url(for: "http://127.0.0.1:\(port)/auto/v5", rec: rec) else { return XCTFail("serveur") }
+        let (d, e) = get(live)
+        XCTAssertNil(e)
+        let start = 188 * (5000 - 4096)                                   // ≈ 0,5 s avant la fin du fichier
+        XCTAssertEqual(d, first.suffix(from: start) + more + tunerData)    // fichier puis tuner, sans trou
+    }
+
     func testCleanOld() throws {
         let dir = tempDir()
         defer { try? FileManager.default.removeItem(at: dir) }

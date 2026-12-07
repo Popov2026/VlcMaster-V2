@@ -167,6 +167,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         buildUI()
         setupPlayers()
         Recorder.shared.onChange.append { [weak self] in self?.updateRecBadge() }
+        Recorder.shared.onStarted.append { [weak self] url in self?.recStarted(url) }
         Recorder.shared.onEvent = { [weak self] msg in self?.showOSD(msg, seconds: 8) }
         Timer.scheduledTimer(timeInterval: 60, target: self, selector: #selector(minuteTick), userInfo: nil, repeats: true)
         // Nouvelle version : vérifiée au démarrage (AppDelegate) puis toutes les 12 h   (↔ TMR_UPDCHECK)
@@ -700,9 +701,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     /** Image principale : flux direct, ou relais ffmpeg pour une chaîne AC-4 ; détection 4 s plus tard. */
     private func playMain(_ url: String) {
         var u = Ac4Manager.shared.playURL(for: url, name: current?.name ?? "")
-        // Pause en différé : chaînes du tuner, hors relais AC-4
+        // Pause en différé : chaînes du tuner, hors relais AC-4 ; chaîne en cours d'enregistrement : son
+        // fichier, sans second tuner (même sans l'option)
         tsClock.reset()
-        if Prefs.timeshift && u == url && url.contains(":5004/auto/"), let t = timeshift.url(for: url) {
+        let tap = Recorder.shared.tap(for: url)
+        if (Prefs.timeshift || tap != nil) && u == url && url.contains(":5004/auto/"),
+           let t = timeshift.url(for: url, rec: tap) {
             u = t
             tsOn = true
         } else {
@@ -715,6 +719,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         ac4URL = url
         ac4Timer = Timer.scheduledTimer(timeInterval: 4, target: self, selector: #selector(ac4Check),
                                         userInfo: nil, repeats: false)
+    }
+
+    /** Enregistrement de la chaîne regardée : l'image passe sur le fichier de l'enregistrement, ce qui
+        libère son tuner.  Pas avec le relais AC-4 (ffmpeg lit le tuner). */
+    private func recStarted(_ url: String) {
+        guard let ch = current, ch.url == url, main.isPlaying, !Ac4Manager.shared.active else { return }
+        playMain(ch.url)
     }
 
     /** Image sans aucune piste son lisible par VLC : chaîne notée AC-4, relue par ffmpeg si possible. */

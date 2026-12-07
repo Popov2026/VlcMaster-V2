@@ -8,7 +8,18 @@ import Foundation
  *   - le fil de la connexion renvoie ces segments à VLC à son rythme et efface chaque segment dès qu'il est lu.
  * En pause, VLC ne lit plus : le tuner continue d'être mis en mémoire et, à la reprise, l'émission repart
  * là où elle s'était arrêtée.  Un seul tuner est utilisé, comme sans l'option.
+ *
+ * Chaîne en cours d'enregistrement : l'image ne prend pas un second tuner, elle lit le fichier de
+ * l'enregistrement au fur et à mesure qu'il s'écrit (url(for:rec:) ; même sans l'option, la pause garde alors
+ * le différé).  Si l'enregistrement s'arrête pendant qu'on regarde, le tuner prend le relais dès sa fin.
  */
+/** Fichier d'un enregistrement en cours (lu par les fils du serveur). */
+public protocol TimeshiftRecSource: AnyObject, Sendable {
+    var path: String { get }
+    /** L'enregistrement écrit-il encore ce fichier ? */
+    var alive: Bool { get }
+}
+
 public final class Timeshift: @unchecked Sendable {
     public static let defaultSegment = 32 << 20
     public static let maxUnread: Int64 = 8 << 30                 // garde-fou disque (non lu)
@@ -21,7 +32,9 @@ public final class Timeshift: @unchecked Sendable {
     private var listenFD: Int32 = -1
     private var gen = 0
     private var src = ""
+    private var srcRec: TimeshiftRecSource?
     private var sessN = 0
+    private static let okHeader = "HTTP/1.0 200 OK\r\nContent-Type: video/mp2t\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n"
 
     public init(dir: URL = Timeshift.defaultDir, segmentSize: Int = Timeshift.defaultSegment) {
         self.dir = dir
@@ -46,11 +59,13 @@ public final class Timeshift: @unchecked Sendable {
         for f in segmentFiles() { try? FileManager.default.removeItem(at: f) }
     }
 
-    /** Adresse locale à donner à VLC pour lire source en différé ; nil si le serveur ne démarre pas. */
-    public func url(for source: String) -> String? {
+    /** Adresse locale à donner à VLC pour lire source en différé ; nil si le serveur ne démarre pas.
+        rec : enregistrement en cours de cette chaîne, lu à la place du tuner tant qu'il dure. */
+    public func url(for source: String, rec: TimeshiftRecSource? = nil) -> String? {
         guard serverUp() else { return nil }
         lock.lock()
         src = source
+        srcRec = rec
         gen += 1
         let g = gen
         lock.unlock()
@@ -62,6 +77,7 @@ public final class Timeshift: @unchecked Sendable {
         lock.lock()
         gen += 1
         src = ""
+        srcRec = nil
         lock.unlock()
     }
 
@@ -153,19 +169,38 @@ public final class Timeshift: @unchecked Sendable {
             return
         }
         let source = src
+        let rec = srcRec
         sessN += 1
         let base = dir.appendingPathComponent("\(getpid())-\(sessN)").path
         lock.unlock()
 
         let s = TimeshiftSession(url: source, base: base, segmentSize: segmentSize)
-        s.start()
         defer { s.stopAndClean() }
+        var headerSent = false
+        if let rec = rec {
+            // Chaîne en cours d'enregistrement : son fichier d'abord ; le tuner n'est pris qu'à la fin de
+            // l'enregistrement (les segments recueillent alors la suite pendant que la lecture finit le fichier)
+            let noWait = TimeshiftFlag()
+            let w = Thread { [self] in
+                while !noWait.value && rec.alive && generation == g && !s.isStopped { usleep(200_000) }
+                if generation == g { s.start() }
+            }
+            w.start()
+            let k = fromRec(c, rec, g)
+            noWait.set()
+            if k == 0 { return }
+            headerSent = k == 1
+        } else {
+            s.start()
+        }
         // Premières données du tuner (20 s au plus) : sans elles (aucun tuner libre…), erreur 503
         guard s.waitFirstData(timeout: 20), generation == g else {
-            Timeshift.reply(c, "HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+            if !headerSent {
+                Timeshift.reply(c, "HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+            }
             return
         }
-        Timeshift.reply(c, "HTTP/1.0 200 OK\r\nContent-Type: video/mp2t\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n")
+        if !headerSent { Timeshift.reply(c, Timeshift.okHeader) }
         var data = [UInt8](repeating: 0, count: 256 * 1024)
         while generation == g {
             switch s.read(into: &data) {
@@ -179,6 +214,57 @@ public final class Timeshift: @unchecked Sendable {
             }
         }
     }
+}
+
+extension Timeshift {
+    /** Lecture du fichier d'un enregistrement en cours à partir de sa fin (le direct).  1 : enregistrement
+        fini et tout envoyé (la suite vient du tuner) ; 2 : rien à lire (en-tête pas envoyé, le tuner prend
+        le relais) ; 0 : fermer la connexion. */
+    fileprivate func fromRec(_ c: Int32, _ rec: TimeshiftRecSource, _ g: Int) -> Int {
+        var f: Int32 = -1
+        var sz: off_t = 0
+        for _ in 0..<200 {                                  // fichier créé et premières données : 20 s au plus
+            if f < 0 { f = Darwin.open(rec.path, O_RDONLY | O_CLOEXEC) }
+            if f >= 0 { sz = Darwin.lseek(f, 0, SEEK_END); if sz >= 188 * 64 { break } }
+            if !rec.alive || generation != g { break }
+            usleep(100_000)
+        }
+        guard f >= 0, sz >= 188 * 64 else {
+            if f >= 0 { Darwin.close(f) }
+            return 2
+        }
+        defer { Darwin.close(f) }
+        // Départ ≈ 0,5 s avant la fin, sur un début de paquet TS (0x47 tous les 188 octets)
+        var start = max(0, sz - 188 * 4096)
+        start -= start % 188
+        var buf = [UInt8](repeating: 0, count: 256 * 1024)
+        if Darwin.pread(f, &buf, 188 * 3, start) == 188 * 3 {
+            var k = 0
+            while k < 188 && !(buf[k] == 0x47 && buf[k + 188] == 0x47 && buf[k + 376] == 0x47) { k += 1 }
+            if k < 188 { start += off_t(k) }
+        }
+        _ = Darwin.lseek(f, start, SEEK_SET)
+        var h = Array(Timeshift.okHeader.utf8)
+        if !Timeshift.sendAll(c, &h, h.count) { return 0 }
+        while generation == g {
+            let n = buf.withUnsafeMutableBytes { Darwin.read(f, $0.baseAddress, $0.count) }
+            if n < 0 { if errno == EINTR { continue }; return 0 }
+            if n > 0 { if !Timeshift.sendAll(c, &buf, n) { return 0 }; continue }
+            if rec.alive { usleep(40_000); continue }
+            let m = buf.withUnsafeMutableBytes { Darwin.read(f, $0.baseAddress, $0.count) }   // dernières données
+            if m > 0 { if !Timeshift.sendAll(c, &buf, m) { return 0 }; continue }
+            return 1
+        }
+        return 0
+    }
+}
+
+/** Drapeau partagé entre fils. */
+final class TimeshiftFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var v = false
+    var value: Bool { lock.lock(); defer { lock.unlock() }; return v }
+    func set() { lock.lock(); v = true; lock.unlock() }
 }
 
 /** Copie du flux du tuner dans des segments, et lecture de ces segments dans l'ordre (effacés une fois lus). */
@@ -206,8 +292,14 @@ final class TimeshiftSession: NSObject, URLSessionDataDelegate, @unchecked Senda
 
     func segPath(_ i: Int) -> String { "\(base)-\(i).ts" }
 
+    var isStopped: Bool { cond.lock(); defer { cond.unlock() }; return stopped }
+
+    /** Lance la copie du tuner (une fois ; rien si la connexion est déjà finie). */
     func start() {
-        guard let u = URL(string: url) else { finish(); return }
+        cond.lock()
+        defer { cond.unlock() }
+        if stopped || session != nil { return }
+        guard let u = URL(string: url) else { wdone = true; cond.broadcast(); return }
         let cfg = URLSessionConfiguration.ephemeral
         cfg.timeoutIntervalForRequest = 15
         cfg.timeoutIntervalForResource = 24 * 3600
@@ -326,9 +418,10 @@ final class TimeshiftSession: NSObject, URLSessionDataDelegate, @unchecked Senda
     func stopAndClean() {
         cond.lock()
         stopped = true
-        cond.unlock()
-        session?.invalidateAndCancel()
+        let ses = session
         session = nil
+        cond.unlock()
+        ses?.invalidateAndCancel()
         finish()
         try? rf?.close()
         rf = nil

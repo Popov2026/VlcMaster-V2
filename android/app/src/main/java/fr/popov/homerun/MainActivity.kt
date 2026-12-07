@@ -156,6 +156,11 @@ class MainActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             RecordService.active.collect { l ->
+                // un seul tuner : la chaîne regardée vient d'être mise en enregistrement → relue depuis le fichier
+                val fresh = l.filter { it.id !in recSeen }
+                recSeen = l.map { it.id }.toSet()
+                val ch = curCh
+                if (ch != null && playing && !ac4Relay && fresh.any { it.url == ch.url }) playCh(ch)
                 recIndicator.visibility = if (l.isEmpty()) View.GONE else View.VISIBLE
                 recIndicator.text = if (l.size > 1) getString(R.string.rec_indicator) + " ×" + l.size else getString(R.string.rec_indicator)
             }
@@ -321,9 +326,11 @@ class MainActivity : AppCompatActivity() {
         // Son AC-4 (ATSC 3.0) : chaîne déjà repérée → relue par ffmpeg (Ac4.kt)
         val relay = Ac4.playUrl(this, ch.url, ch.name)
         ac4Relay = relay != null
-        // Pause en différé : lecture par le serveur local (pas avec le relais AC-4) ; nouvelle connexion = direct
+        // Pause en différé : lecture par le serveur local (pas avec le relais AC-4) ; nouvelle connexion = direct.
+        // Chaîne en cours d'enregistrement : lue depuis le fichier (un seul tuner), même sans l'option.
         tsBase = 0; tsPauseAt = 0
-        val ts = if (relay == null && prefs.timeshift) Timeshift.playUrl(this, ch.url) else null
+        val tap = if (relay == null) RecordService.tap(ch.url) else null
+        val ts = if (relay == null && (prefs.timeshift || tap != null)) Timeshift.playUrl(this, ch.url, tap) else null
         tsOn = ts != null
         tsUpdate()
         val m = newMedia(relay ?: ts ?: ch.url)
@@ -688,6 +695,7 @@ class MainActivity : AppCompatActivity() {
     // ---- pause en différé (↔ TsOnPause, TsTick, TsLive de src/timeshift.h)
 
     private var tsOn = false
+    private var recSeen = emptySet<Int>()   // enregistrements déjà vus (départ d'un enregistrement de la chaîne regardée)
     private var tsBase = 0L                 // différé cumulé (ms)
     private var tsPauseAt = 0L              // début de la pause en cours (elapsedRealtime ; 0 = pas en pause)
     private fun now() = android.os.SystemClock.elapsedRealtime()
@@ -721,7 +729,7 @@ class MainActivity : AppCompatActivity() {
     /** Compteur, bouton pause, limite de 30 min ; toutes les 500 ms pendant une pause ou un différé. */
     private fun tsUpdate() {
         h.removeCallbacks(tsTick)
-        btnPause.visibility = if (prefs.timeshift) View.VISIBLE else View.GONE
+        btnPause.visibility = if (prefs.timeshift || tsOn) View.VISIBLE else View.GONE
         val paused = tsPauseAt > 0
         btnPause.text = getString(if (paused) R.string.btn_play else R.string.btn_pause)
         if (paused && tsDelay() >= Timeshift.MAX_DELAY_MS) {

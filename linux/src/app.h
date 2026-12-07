@@ -211,6 +211,9 @@ void rec_menu(GtkWidget *anchor, int idx);
 gboolean rec_extend(const char *url, gint64 end_at);   /* enregistrement en cours de url prolongé ; FALSE si aucun */
 void rec_start(int idx, const char *title, gint64 end_at);
 gboolean rec_is_recording(const char *url);
+char *rec_tap_find(const char *url, int *id);     /* fichier (g_free) de l'enregistrement en cours de cette adresse, ou NULL */
+gboolean rec_tap_alive(int id);                  /* cet enregistrement écrit-il encore son fichier ? (tous threads) */
+void app_rec_started(int idx);                   /* enregistrement de la chaîne regardée : l'image lit le fichier */
 int rec_active_count(void);
 void rec_stop_all(void);
 void recordings_window_show(void);

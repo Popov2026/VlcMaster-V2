@@ -66,6 +66,11 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
     un seul tuner est utilisé, comme sans l'option. Moteur VLC seulement.
   - **journal** : `%TEMP%\HomeRunPlayer-timeshift.log` (connexions, pauses, fin du flux du tuner) ; si le différé est
     perdu, la ligne « DIFFÉRÉ PERDU » en donne la cause (retour au direct demandé, changement de chaîne, coupure du flux…).
+- **Regarder et enregistrer avec un seul tuner** : quand la chaîne regardée est en cours d'enregistrement, l'image est lue
+  depuis le fichier de l'enregistrement (≈ 0,5 s derrière le direct) au lieu d'ouvrir un second tuner. Lancer un
+  enregistrement de la chaîne regardée bascule l'image sur le fichier. La pause garde alors le différé, même sans
+  l'option et avec MPC-HC / MPC-BE. À la fin de l'enregistrement, le tuner prend le relais sans trou ni retour au direct.
+  Pas sur les chaînes AC-4 relues par ffmpeg. Les quatre versions.
 - **Son des chaînes ATSC 3.0** (États-Unis, option, ⚙ Paramètres › Moteur) : ces chaînes diffusent le son en Dolby **AC-4**,
   que VLC ne sait pas décoder (image sans son) :
   - le bouton **Télécharger ffmpeg AC-4 et activer** installe `ffmpeg.exe` (compilé depuis [librempeg](https://github.com/librempeg/librempeg),

@@ -15,6 +15,9 @@ pour tuners HDHomeRun. Téléphones, tablettes et Android TV (télécommande / D
   le choix est mémorisé et réappliqué sur les autres chaînes.
 - **Enregistrement** (R) : copie du flux en `.ts` « AAAA-MM-JJ HHhMM - Chaîne - Émission.ts », jusqu'à la fin
   de l'émission + marge, 30 min…3 h ou sans limite ; service au premier plan (continue appli fermée).
+- **Un seul tuner pour regarder et enregistrer** : la chaîne regardée en cours d'enregistrement est lue depuis le
+  fichier de l'enregistrement (≈ 0,5 s derrière le direct), la pause garde le différé même sans l'option ; à la fin
+  de l'enregistrement, le tuner prend le relais sans trou (pas sur le relais AC-4).
   Liste (E) : arrêter, lire avec reprise de position, supprimer. Dossier :
   `Android/data/fr.popov.homerun/files/Movies` (effacé si l'appli est désinstallée).
 - **PIP** (P) : seconde chaîne en encart (2ᵉ tuner) ; toucher une image lui donne le son ; inverser, déplacer.

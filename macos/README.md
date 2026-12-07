@@ -65,6 +65,9 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
   (`127.0.0.1`, `/live/<génération>`), en segments temporaires de 32 Mo dans `$TMPDIR/HomeRunPlayer-timeshift`,
   effacés dès qu'ils sont lus, au retour au direct, au zapping et à la fermeture (et ceux d'une session interrompue
   au démarrage suivant). Un seul tuner utilisé ; chaînes du tuner seulement, pas sur le relais AC-4.
+- **Un seul tuner pour regarder et enregistrer** : la chaîne regardée en cours d'enregistrement est lue depuis le
+  fichier de l'enregistrement (≈ 0,5 s derrière le direct), la pause garde le différé même sans l'option ; à la fin
+  de l'enregistrement, le tuner prend le relais sans trou (pas sur le relais AC-4).
 - **Son ATSC 3.0 (AC-4, États-Unis)** : VLCKit 3 ne décode pas le Dolby AC-4 (image sans son). 4 s après le
   début d'une chaîne, si l'image est là sans aucune piste son lisible par VLC, la chaîne est notée AC-4.
   Option ⚙ › *Son ATSC 3.0* : « Télécharger ffmpeg AC-4 et activer » installe `ffmpeg-ac4-macos-universal.zip`

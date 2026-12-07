@@ -462,6 +462,15 @@ void app_play_restart(void)
     if (app.cur >= 0 && app.mp) play_ex(app.cur, TRUE);
 }
 
+/* Enregistrement de la chaîne regardée : l'image passe sur le fichier de l'enregistrement (timeshift.c),
+   ce qui libère son tuner.  Pas avec le relais AC-4 (ffmpeg lit le tuner). */
+void app_rec_started(int idx)
+{
+    if (idx != app.cur || !app.mp || !ui.playing || app.live_paused || ac4_active()) return;
+    if (hr_debug) g_message("enregistrement de la chaîne regardée : l'image lit l'enregistrement (un seul tuner)");
+    play_ex(idx, FALSE);
+}
+
 void app_play_url(const char *url)
 {
     int i = playlist_find_url(&app.ch, url);

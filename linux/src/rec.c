@@ -2,7 +2,8 @@
  * rec.c — enregistrement : copie du flux HTTP de la chaîne dans un fichier .ts
  * (« AAAA-MM-JJ HHhMM - Chaîne - Émission.ts »), jusqu'à l'heure de fin (fin de
  * l'émission + marge, ou durée choisie) ou sans limite.  Un thread par enregistrement
- * (libcurl) ; quelques nouvelles tentatives si le flux coupe.
+ * (libcurl) ; quelques nouvelles tentatives si le flux coupe.  Regarder la chaîne qu'on enregistre ne
+ * prend pas de second tuner : l'image lit le fichier en cours (timeshift.c, rec_tap_*).
  *
  * Fenêtre « Enregistrements » : en cours (arrêter), fichiers (lire avec reprise de
  * la position, lire depuis le début, supprimer), ouvrir le dossier.
@@ -27,11 +28,13 @@ typedef struct Rec {
     gint64 end_at;            /* secondes epoch, 0 = sans limite (lu par le thread) */
     volatile gint64 bytes;
     volatile gint stop;
+    volatile gint done;       /* thread terminé, fichier fermé */
     char *error;
     GThread *th;
 } Rec;
 
 static GList *g_recs;
+static GMutex recs_mu;        /* g_recs, pour les threads du serveur local (rec_tap_*) */
 static int g_next_id = 1;
 
 static void recs_window_rebuild(void);
@@ -43,6 +46,35 @@ gboolean rec_is_recording(const char *url)
     for (GList *l = g_recs; l; l = l->next)
         if (!strcmp(((Rec *)l->data)->url, url)) return TRUE;
     return FALSE;
+}
+
+/* ---- pour timeshift.c (thread du serveur local) ------------------------------ */
+char *rec_tap_find(const char *url, int *id)
+{
+    char *p = NULL;
+    g_mutex_lock(&recs_mu);
+    for (GList *l = g_recs; l && url; l = l->next) {
+        Rec *r = l->data;
+        if (!g_atomic_int_get(&r->done) && !g_atomic_int_get(&r->stop) && !strcmp(r->url, url)) {
+            p = g_strdup(r->path);
+            if (id) *id = r->id;
+            break;
+        }
+    }
+    g_mutex_unlock(&recs_mu);
+    return p;
+}
+
+gboolean rec_tap_alive(int id)
+{
+    gboolean a = FALSE;
+    g_mutex_lock(&recs_mu);
+    for (GList *l = g_recs; l; l = l->next) {
+        Rec *r = l->data;
+        if (r->id == id) { a = !g_atomic_int_get(&r->done); break; }
+    }
+    g_mutex_unlock(&recs_mu);
+    return a;
 }
 
 /* ---- thread de copie ---------------------------------------------------- */
@@ -113,6 +145,7 @@ static gpointer rec_thread(gpointer p)
         }
         fclose(c.f);
     }
+    g_atomic_int_set(&r->done, 1);
     g_idle_add(rec_finished, r);
     return NULL;
 }
@@ -131,7 +164,9 @@ static gboolean rec_finished(gpointer p)
 {
     Rec *r = p;
     if (r->th) { g_thread_join(r->th); r->th = NULL; }
+    g_mutex_lock(&recs_mu);
     g_recs = g_list_remove(g_recs, r);
+    g_mutex_unlock(&recs_mu);
     char dur[64];
     fmt_dur(now_s() - r->start, dur, sizeof dur);
     char *size = fmt_size(r->bytes), *msg;
@@ -179,8 +214,11 @@ void rec_start(int idx, const char *title, gint64 end_at)
     free(path);
     r->start = now_s();
     r->end_at = end_at;
+    g_mutex_lock(&recs_mu);
     g_recs = g_list_append(g_recs, r);
+    g_mutex_unlock(&recs_mu);
     r->th = g_thread_new("rec", rec_thread, r);
+    app_rec_started(idx);
     char *s;
     if (end_at > 0) {
         char *t = hm(end_at);

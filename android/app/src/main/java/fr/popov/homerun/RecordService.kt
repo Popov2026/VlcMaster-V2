@@ -34,9 +34,11 @@ import java.util.concurrent.atomic.AtomicInteger
 class RecordService : Service() {
 
     class Rec(
-        val id: Int, val chName: String, val title: String, val url: String, val file: File,
+        val id: Int, val chName: String, val title: String, val url: String, override val file: File,
         val start: Long, @Volatile var endAt: Long,
-    ) {
+    ) : Timeshift.RecSource {
+        @Volatile var done = false                       // fichier fermé (copie terminée)
+        override val alive get() = !done
         @Volatile var bytes = 0L
         @Volatile var stop = false
         @Volatile var error: String? = null
@@ -84,6 +86,9 @@ class RecordService : Service() {
         }
 
         fun isRecording(url: String) = active.value.any { it.url == url }
+
+        /** Enregistrement en cours de cette chaîne, lisible par le serveur local (un seul tuner). */
+        fun tap(url: String): Rec? = active.value.firstOrNull { it.url == url && !it.done && !it.stop }
 
         fun fmtDur(sec: Long): String {
             val h = sec / 3600; val m = (sec / 60) % 60; val s = sec % 60
@@ -176,6 +181,7 @@ class RecordService : Service() {
         } catch (e: Exception) {
             r.error = e.message ?: e.javaClass.simpleName
         }
+        r.done = true
         main.post { finished(r) }
     }
 
