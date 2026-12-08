@@ -299,6 +299,9 @@
   <strong>Download ffmpeg AC-4 and enable</strong>. HomeRun Player then plays these channels through ffmpeg, which keeps the picture as it is
   and converts the sound to AC-3 (every language). A channel is recognised automatically a few seconds after you tune to it; untick the box
   to go back to VLC alone.</p>
+<p class="note"><strong>Why a separate ffmpeg?</strong> Decoding Dolby AC-4 requires a paid Dolby licence: if HomeRun Player
+  built in an AC-4 decoder, it could not stay free. The app therefore contains none: AC-4 is decoded by <strong>ffmpeg</strong>,
+  a separate tool that is only installed when you ask for it.</p>
 <ul>
   <li><strong>Linux</strong> (x86_64): same button, in the <strong>Play</strong> tab of ⚙ Settings.</li>
   <li><strong>macOS</strong> (Apple silicon and Intel): same button in ⚙ Settings.</li>
@@ -454,6 +457,8 @@
   <em>guide XMLTV</em> au choix (adresse ou fichier .xml, .xml.gz, .zip, par exemple <code>https://xmltvfr.fr/xmltv/xmltv_tnt.zip</code>).
   Chaînes <em>ATSC 3.0</em> des États-Unis (son AC-4, muet avec VLC) : ⚙ Paramètres › <em>Télécharger ffmpeg AC-4 et activer</em>
   (onglet Moteur sous Windows, Lecture sous Linux ; sous Android, ffmpeg est inclus, il suffit d'activer l'option) ; ffmpeg convertit alors le son en AC-3.
+  Pourquoi un ffmpeg séparé ? Le décodage du Dolby AC-4 est soumis à une licence Dolby payante : si HomeRun Player intégrait ce décodeur,
+  il ne pourrait pas rester gratuit ; c'est donc l'outil ffmpeg, séparé, qui décode l'AC-4.
   Format de l'heure 12 h / 24 h (celui du système par défaut). Raccourcis : ← → zapper, R enregistrer, E enregistrements, G guide, F plein écran, B bordure fine, T taille, X image dans l'image (clic sur une image pour l'entendre), V langue audio (VO…), U sous-titres, P paramètres.</p>
 <p><strong>Remerciements</strong> à <strong>SiliconDust</strong>, le fabricant des tuners <a href="https://www.silicondust.com/">HDHomeRun</a>,
   ouverts à tous les programmes du réseau (flux, liste des chaînes, guide TV), et à <strong>VideoLAN</strong> et aux bénévoles de

@@ -25,6 +25,8 @@ pour tuners HDHomeRun. Téléphones, tablettes et Android TV (télécommande / D
 - **Tuner** (⚙ › Tuner HDHomeRun) : modèle, firmware, mise à jour disponible, scan des chaînes
   (`lineup.post?scan=start`, suivi `lineup_status.json`, arrêt).
 - **Son AC-4 (chaînes ATSC 3.0, États-Unis)** : libVLC 3 ne décode pas le Dolby AC-4 (image sans son).
+  Pourquoi un ffmpeg séparé ? Le décodage du Dolby AC-4 est soumis à une licence Dolby payante : si HomeRun Player intégrait ce décodeur, il ne pourrait pas rester gratuit. L'appli n'en contient donc aucun : c'est l'outil ffmpeg, programme séparé
+  (fourni à côté de l'appli dans l'apk et lancé seulement si l'option est activée), qui décode l'AC-4.
   Les **enregistrements** d'une chaîne AC-4 passent aussi par ffmpeg : son converti en AC-3 (image copiée, piste
   AC-4 d'origine non gardée) ; regarder la chaîne pendant l'enregistrement lit ce fichier (un seul tuner).
   Une chaîne dont l'image passe sans aucune piste son lisible est repérée après 4 s ; avec l'option

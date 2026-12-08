@@ -68,7 +68,9 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
 - **Un seul tuner pour regarder et enregistrer** : la chaîne regardée en cours d'enregistrement est lue depuis le
   fichier de l'enregistrement (≈ 0,5 s derrière le direct), la pause garde le différé même sans l'option ; à la fin
   de l'enregistrement, le tuner prend le relais sans trou (pas sur le relais AC-4).
-- **Son ATSC 3.0 (AC-4, États-Unis)** : VLCKit 3 ne décode pas le Dolby AC-4 (image sans son). 4 s après le
+- **Son ATSC 3.0 (AC-4, États-Unis)** : Pourquoi un ffmpeg séparé ? Le décodage du Dolby AC-4 est soumis à une licence Dolby payante : si HomeRun Player intégrait ce décodeur, il ne pourrait pas rester gratuit.
+  L'appli n'en contient donc aucun : c'est l'outil ffmpeg, programme séparé installé seulement à la demande, qui
+  décode l'AC-4.  VLCKit 3 ne décode pas le Dolby AC-4 (image sans son). 4 s après le
   début d'une chaîne, si l'image est là sans aucune piste son lisible par VLC, la chaîne est notée AC-4.
   Option ⚙ › *Son ATSC 3.0* : « Télécharger ffmpeg AC-4 et activer » installe `ffmpeg-ac4-macos-universal.zip`
   (pré-release `ffmpeg-ac4-2`, SHA-256 vérifié) dans `~/Library/Application Support/HomeRun Player/ffmpeg-ac4-2/`.
