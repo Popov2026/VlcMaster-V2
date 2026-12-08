@@ -1,11 +1,15 @@
 # HomeRun Player — Linux
 
+🇫🇷 Français · 🇬🇧 [English version](README.en.md)
+
 Version Linux native (C + GTK 4 + libVLC 3) du lecteur TV pour tuners HDHomeRun.
 Fonctionne sous X11 et Wayland (l'image de libVLC est rendue en mémoire puis affichée par GTK).
 Les fonctions et les textes reprennent la version Windows (`src/`) et la version Android (branche `android`).
 
 ## Fonctions
 
+- **Animation de lancement** : au démarrage, l'icône s'anime 2 s (antennes, écran qui s'allume, nom et version), puis
+  disparaît en fondu ; la lecture démarre dessous et un clic la ferme (`src/splash.c` ; `HR_NO_SPLASH=1` la désactive).
 - **Lecture** : playlist `http://<ip>/lineup.m3u` (⚙ Paramètres, défaut `http://192.168.1.90/lineup.m3u` ;
   un fichier `.m3u` local est aussi accepté), liste des chaînes avec programme en cours, zapping
   (◀ ▶, ← →, Page ↑/↓, chiffres), volume (barre, ↑ ↓, molette, M = muet), plein écran (F11, double-clic),
@@ -211,6 +215,7 @@ mettre la constante à jour.
 | `src/xmltv.c` | guide XMLTV (`.xml`, `.gz`, `.zip`), lien avec les chaînes (sans GTK) | `xmltv.h` / — |
 | `src/timeshift.c` | pause en différé : serveur local, segments temporaires | `timeshift.h` / — |
 | `src/sched.c` | enregistrements programmés depuis le guide | `sched.h` / — |
+| `src/splash.c` | animation de lancement | `splash.h` / `SplashView.kt` |
 
 ## Reste à faire / non vérifié
 

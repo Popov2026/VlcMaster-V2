@@ -2,6 +2,8 @@
 
 <img src="res/app.ico" width="64" align="right" alt="">
 
+🇫🇷 Français · 🇬🇧 [English version](README.en.md)
+
 Page du projet : https://popov2026.github.io/VlcMaster-V2/
 
 Lecteur TV natif pour **HDHomeRun** (ou toute playlist M3U), écrit en **C / Win32**, avec guide TV et enregistrement.
@@ -217,6 +219,7 @@ Résultat : `build\HomeRunPlayer.exe` (exécutable autonome, lié statiquement).
 - `src/lang.h` / `src/lang_table.h` : traduction de l'interface (6 langues).
 - `src/mpc.h` : moteurs MPC-HC / MPC-BE (API /slave, incrustation, volume par le mélangeur Windows).
 - `src/record.h` : enregistrement (threads de copie du flux) et fenêtre Enregistrements.
+- `src/splash.h` : animation de lancement.
 - `res/` : icône, manifeste (thèmes, DPI) et informations de version.
 - `legacy/VlcMaster.pyw` : ancienne télécommande Python/tkinter (pilotage HTTP de VLC).
 

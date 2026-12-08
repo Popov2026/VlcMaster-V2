@@ -1,10 +1,14 @@
 # HomeRun Player — Android
 
+🇫🇷 Français · 🇬🇧 [English version](README.en.md)
+
 Version Android native (Kotlin + libVLC `org.videolan.android:libvlc-all` 3.x) du lecteur TV
 pour tuners HDHomeRun. Téléphones, tablettes et Android TV (télécommande / D-pad), Android 5.0+.
 
 ## Fonctions
 
+- **Animation de lancement** : au démarrage, l'icône s'anime 2 s (antennes, écran qui s'allume, nom et version), puis
+  disparaît en fondu ; la lecture démarre dessous et un appui la ferme (`SplashView.kt` ; pas de nouveau à la rotation).
 - **Lecture** : playlist `http://<ip>/lineup.m3u` (⚙ Paramètres, défaut `http://192.168.1.90/lineup.m3u`),
   liste des chaînes avec programme en cours, zapping (◀ ▶, glisser horizontal, D-pad haut/bas,
   CH+/CH−, chiffres), volume (barre, glisser vertical à droite, M = muet), plein écran,
@@ -15,11 +19,11 @@ pour tuners HDHomeRun. Téléphones, tablettes et Android TV (télécommande / D
   le choix est mémorisé et réappliqué sur les autres chaînes.
 - **Enregistrement** (R) : copie du flux en `.ts` « AAAA-MM-JJ HHhMM - Chaîne - Émission.ts », jusqu'à la fin
   de l'émission + marge, 30 min…3 h ou sans limite ; service au premier plan (continue appli fermée).
+  Liste (E) : arrêter, lire avec reprise de position, supprimer. Dossier :
+  `Android/data/fr.popov.homerun/files/Movies` (effacé si l'appli est désinstallée).
 - **Un seul tuner pour regarder et enregistrer** : la chaîne regardée en cours d'enregistrement est lue depuis le
   fichier de l'enregistrement (≈ 0,5 s derrière le direct), la pause garde le différé même sans l'option ; à la fin
   de l'enregistrement, le tuner prend le relais sans trou (pas sur le relais AC-4).
-  Liste (E) : arrêter, lire avec reprise de position, supprimer. Dossier :
-  `Android/data/fr.popov.homerun/files/Movies` (effacé si l'appli est désinstallée).
 - **PIP** (P) : seconde chaîne en encart (2ᵉ tuner) ; toucher une image lui donne le son ; inverser, déplacer.
   Bouton Accueil → PIP système Android.
 - **Tuner** (⚙ › Tuner HDHomeRun) : modèle, firmware, mise à jour disponible, scan des chaînes
@@ -96,8 +100,7 @@ adb install -r app\build\outputs\apk\release\app-release.apk
 
 - Scan réel non lancé (volontairement) ; scan simulé vérifié jusqu'au bout sur le faux tuner
   (progression, fin, rechargement de la liste).
-- Non testé sur Android TV ni sur un vrai appareil (décodage matériel).
+- Non testé sur Android TV ni sur un vrai appareil (décodage matériel, animation de lancement).
 - Barre de commandes : passe en icônes quand elle ne tient pas en largeur (téléphone) ;
   non vérifié sur un très petit écran en portrait.
-- Pas de programmation d'enregistrements futurs ; pas de renommage/masquage de chaînes.
 - APK universel (~100 Mo, toutes architectures) ; des APK par ABI réduiraient la taille.

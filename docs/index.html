@@ -6,6 +6,8 @@
 <title>HomeRun Player – TV player for HDHomeRun</title>
 <meta name="description" content="HomeRun Player: a light native Windows TV player for HDHomeRun tuners, with a TV guide, recording, HUD, thin-border mode and a choice of VLC, MPC-HC or MPC-BE as the playback engine.">
 <link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="alternate" hreflang="en" href="https://popov2026.github.io/VlcMaster-V2/">
+<link rel="alternate" hreflang="fr" href="https://popov2026.github.io/VlcMaster-V2/fr.html">
 <style>
   :root {
     --bg: #f6f7f9; --panel: #ffffff; --text: #1d232a; --muted: #5b6672; --line: #dfe3e8;
@@ -52,12 +54,14 @@
   th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { color: var(--muted); font-weight: 600; }
   .rec { color: var(--rec); }
+  .lang { margin: 0 0 8px; font-size: 14px; color: var(--muted); text-align: right; }
   footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); margin-top: 40px; padding-top: 16px; }
 </style>
 </head>
 <body>
 <main>
 <header>
+  <p class="lang">🇫🇷 <a href="fr.html" hreflang="fr">Français</a> · 🇬🇧 English</p>
   <div class="title">
     <img src="img/icon.png" alt="">
     <h1>HomeRun Player</h1>
@@ -128,6 +132,8 @@
 
 <h2>Features</h2>
 <ul>
+  <li><strong>Launch animation</strong>: at startup the icon animates for 2 seconds (antennas, screen switching on, name and version),
+    then fades out; playback starts underneath and a click closes it.</li>
   <li><strong>Live TV in the window</strong>: the picture is drawn inside the application, with hardware decoding. Channels are read
     automatically from your tuner's <code>lineup.m3u</code> (names and numbers); zapping is instant with <kbd>←</kbd> <kbd>→</kbd>,
     the mouse wheel or by typing the channel number.</li>
@@ -396,7 +402,7 @@
 <p>Windows with MinGW-w64 64-bit (gcc and windres). No VLC SDK is needed: libVLC is loaded when the program starts.</p>
 <pre>build.bat</pre>
 <p>The result is <code>build\HomeRunPlayer.exe</code>, a single statically linked program.</p>
-<p>The other versions are in their own folders, each with a README explaining how to build it: <code>linux/</code> (C, GTK 4, Meson),
+<p>The other versions are in their own folders, each with a README (in English and French) explaining how to build it: <code>linux/</code> (C, GTK 4, Meson),
   <code>macos/</code> (Swift, Xcode) and <code>android/</code> (Kotlin, Gradle). GitHub Actions builds all three and attaches them to every release.</p>
 
 <h2 id="thanks">Thanks</h2>
@@ -430,40 +436,7 @@
 <p>Recordings and settings stay on your computer.</p>
 
 <h2>En français</h2>
-<p><strong>HomeRun Player</strong> est un lecteur TV pour <strong>HDHomeRun</strong>, léger et natif sous Windows, Linux, macOS et Android : la télé en direct dans sa fenêtre,
-  un guide TV, l'enregistrement en un clic (jusqu'à la fin de l'émission), l'affichage incrusté, une bordure fine, des tailles d'image
-  prédéfinies, et au choix VLC, MPC-HC ou MPC-BE pour l'image. L'interface est en français (ou en anglais, espagnol, allemand, italien,
-  portugais : ⚙ Paramètres › Interface).</p>
-<p>Il faut VLC 3.x 64 bits (ou MPC-HC / MPC-BE 64 bits) ; s'il manque, l'appli affiche un bouton <em>Télécharger VLC (gratuit)</em>
-  et le détecte toute seule une fois installé. Téléchargez le zip de la
-  <a href="https://github.com/Popov2026/VlcMaster-V2/releases/latest">dernière version</a>, dézippez-le et lancez
-  <code>HomeRunPlayer.exe</code>, puis cliquez sur <em>Détecter le HDHomeRun</em> dans ⚙ Paramètres › Source (ou indiquez l'adresse de votre <code>lineup.m3u</code>).
-  Chaque bouton ci-dessous télécharge la version pour votre système :</p>
-<ul>
-  <li><strong>Linux</strong> (Debian 13, Ubuntu 24.04, Mint 22 ou plus récent) : <code>sudo apt install ./HomeRunPlayer-*-linux-amd64.deb</code>
-    dans le dossier Téléchargements, puis lancez HomeRun Player depuis le menu des applications. Autres distributions : archive
-    <code>.tar.gz</code> de la page de la release, puis <code>./install.sh</code>.</li>
-  <li><strong>macOS</strong> (11 ou plus récent, puces Apple et Intel) : ouvrez le <code>.dmg</code> et glissez l'appli dans Applications.
-    Elle n'est pas signée par Apple : au premier lancement, <em>Réglages Système › Confidentialité et sécurité › Ouvrir quand même</em>
-    (macOS 15), ou clic droit sur l'appli › Ouvrir (macOS 14 et avant). Autorisez l'accès au réseau local.</li>
-  <li><strong>Android</strong> (5.0 ou plus récent, téléphone, tablette, Android TV) : ouvrez le fichier <code>.apk</code> sur l'appareil et
-    autorisez l'installation depuis cette source ; VLC est inclus. Sur Android TV, passez par l'appli <em>Downloader</em>, une clé USB ou
-    <code>adb install</code>.</li>
-</ul>
-<p>Sur chaque système, indiquez l'adresse <code>http://&lt;IP du tuner&gt;/lineup.m3u</code> dans ⚙ Paramètres au premier lancement.
-  Option <em>pause en différé</em> (⚙ Paramètres › Lecture) : la pause garde le direct en mémoire, jusqu'à 30 min ; un compteur indique le retard, D = retour au direct.
-  Une chaîne regardée pendant son enregistrement n'utilise qu'<em>un seul tuner</em> (lue depuis le fichier, pause possible).
-  Depuis la 3.13, les quatre versions ont les mêmes fonctions. ⚙ Paramètres mémorise <em>5 playlists</em> (menu au-dessus de la liste, Ctrl+1 … Ctrl+5 au clavier), chacune avec son
-  <em>guide XMLTV</em> au choix (adresse ou fichier .xml, .xml.gz, .zip, par exemple <code>https://xmltvfr.fr/xmltv/xmltv_tnt.zip</code>).
-  Chaînes <em>ATSC 3.0</em> des États-Unis (son AC-4, muet avec VLC) : ⚙ Paramètres › <em>Télécharger ffmpeg AC-4 et activer</em>
-  (onglet Moteur sous Windows, Lecture sous Linux ; sous Android, ffmpeg est inclus, il suffit d'activer l'option) ; ffmpeg convertit alors le son en AC-3.
-  Pourquoi un ffmpeg séparé ? Le décodage du Dolby AC-4 est soumis à une licence Dolby payante : si HomeRun Player intégrait ce décodeur,
-  il ne pourrait pas rester gratuit ; c'est donc l'outil ffmpeg, séparé, qui décode l'AC-4.
-  Format de l'heure 12 h / 24 h (celui du système par défaut). Raccourcis : ← → zapper, R enregistrer, E enregistrements, G guide, F plein écran, B bordure fine, T taille, X image dans l'image (clic sur une image pour l'entendre), V langue audio (VO…), U sous-titres, P paramètres.</p>
-<p><strong>Remerciements</strong> à <strong>SiliconDust</strong>, le fabricant des tuners <a href="https://www.silicondust.com/">HDHomeRun</a>,
-  ouverts à tous les programmes du réseau (flux, liste des chaînes, guide TV), et à <strong>VideoLAN</strong> et aux bénévoles de
-  <a href="https://www.videolan.org/">VLC</a> pour la bibliothèque libVLC, qui affiche chaque image de HomeRun Player sur les quatre
-  systèmes. Merci aussi aux projets MPC-HC et MPC-BE. HomeRun Player est un projet indépendant, sans lien avec SiliconDust ni VideoLAN.</p>
+<p>Toute cette page existe en français : <a href="fr.html" hreflang="fr">HomeRun Player en français</a>.</p>
 
 <div class="buttons">
   <a class="btn dl" data-os="windows" href="https://github.com/Popov2026/VlcMaster-V2/releases/latest">Windows</a>
