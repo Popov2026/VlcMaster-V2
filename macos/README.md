@@ -1,10 +1,14 @@
 # HomeRun Player — macOS
 
+🇫🇷 Français · 🇬🇧 [English version](README.en.md)
+
 Version macOS native (Swift + AppKit + VLCKit 3.7) du lecteur TV pour tuners HDHomeRun.
 macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle arm64 + x86_64).
 
 ## Fonctions
 
+- **Animation de lancement** : au démarrage, l'icône s'anime 2 s (antennes, écran qui s'allume, nom et version), puis
+  disparaît en fondu ; la lecture démarre dessous et un clic la ferme (`Sources/App/SplashView.swift`).
 - **Détection du HDHomeRun** : bouton « Détecter le HDHomeRun » (⚙ Paramètres, sous l'adresse de la playlist).
   Protocole de SiliconDust : paquet UDP sur le port 65001 (type 0x0002, tous appareils, CRC32) envoyé deux fois à
   255.255.255.255 et à l'adresse de diffusion de chaque interface ; chaque réponse (type 0x0003, CRC vérifié) est
@@ -140,6 +144,7 @@ Raccourcis avec ⌘ dans le menu « Télévision » (⌘1 … ⌘5 playlists, �
 | `Sources/Core/Timeshift.swift` | pause en différé : serveur local, segments, compteur | `timeshift.h` |
 | `Sources/Core/Discover.swift` | détection des HDHomeRun (UDP 65001, CRC32, discover.json) | `discover.h` |
 | `Sources/Core/Ac4.swift`, `Sources/App/Ac4Support.swift` | son AC-4 : détection, installation du zip, relais local ffmpeg, option | `ac4.h` |
+| `Sources/App/SplashView.swift` | animation de lancement | `splash.h` |
 | `Sources/App/TunerWindow.swift`, `SettingsWindow.swift`, `TracksMenu.swift`, `TVPlayer.swift`, `AppDelegate.swift`, `L10n.swift` | tuner, paramètres, langues, lecteur VLCKit, menus, textes et réglages | |
 | `Resources/*.lproj/Localizable.strings` | textes (générés) | `lang_table.h` |
 | `project.yml` | projet Xcode (XcodeGen) | `build.bat` |
@@ -201,6 +206,8 @@ macOS demande aussi l'accès au **réseau local** (nécessaire pour joindre le t
 - Son AC-4 (`Ac4Tests`) : détection par codecs, installation d'un zip (SHA-256 bon et mauvais), relais local avec un
   faux ffmpeg (flux servi, ancienne génération refusée, ffmpeg arrêté au zapping et à l'arrêt) ; avec le vrai ffmpeg
   AC-4 dans `ffmpeg-ac4-macos.yml` (`FFMPEG_AC4`, `AC4_SRC`) : flux MPEG-TS relayé, son converti en AC-3.
+- Enregistrements AC-4 (`Ac4RecTests`) : faux ffmpeg dont la sortie est ajoutée au fichier, ffmpeg qui s'arrête, ffmpeg
+  qui ne peut pas démarrer.
 - Erreur et journaux AC-4 (`Ac4ErrorTests`) : extraction de l'erreur à afficher, architectures Mach-O, journal
   horodaté et rotation à 4 Mo, faux ffmpeg qui échoue (cause et code affichés, un en-tête par lancement), ffmpeg
   absent (503, « n'a pas pu démarrer ») ; dans `macos.yml`, le **vrai ffmpeg AC-4 de la release** (zip téléchargé,
@@ -214,7 +221,7 @@ macOS demande aussi l'accès au **réseau local** (nécessaire pour joindre le t
 Développé **sans Mac** : seule la CI compile et teste. Rien n'a été lancé sur un vrai Mac.
 
 - Non testés (aucun Mac) : l'interface elle-même, la lecture VLCKit (image, son, décodage matériel
-  VideoToolbox, désentrelacement), le plein écran, le clavier, le PIP, la fenêtre flottante, la lecture des
+  VideoToolbox, désentrelacement), le plein écran, le clavier, le PIP, la fenêtre flottante, l'animation de lancement, la lecture des
   enregistrements et la reprise, la mise en veille empêchée, la demande d'accès au réseau local,
   l'installation du `.dmg` non signé.
 - Testé en CI (après le premier push) : compilation universelle, logique du cœur, logique du scan et du guide
@@ -222,8 +229,7 @@ Développé **sans Mac** : seule la CI compile et teste. Rien n'a été lancé s
 - **PIP système** : VLCKit 3 ne permet pas le PIP natif de macOS (AVKit) ; remplacé par une fenêtre
   flottante toujours au-dessus. Le PIP natif demanderait VLCKit 4 (encore en alpha).
 - Son AC-4 : aucun vrai flux AC-4 testé (pas de tuner ATSC 3.0) ; la détection sur VLCKit et le relais dans
-  l'appli n'ont pas tourné sur un Mac. Un enregistrement d'une chaîne AC-4 garde le son AC-4 d'origine (muet à la
-  relecture). Si l'appli plante, ffmpeg s'arrête de lui-même à sa prochaine écriture (sortie fermée).
+  l'appli n'ont pas tourné sur un Mac. Si l'appli plante, ffmpeg s'arrête de lui-même à sa prochaine écriture (sortie fermée).
 - Enregistrements programmés : seulement si l'appli est ouverte (pas d'agent en arrière-plan).
 - La mise à jour du firmware du tuner se fait depuis sa page web (bouton « Page du tuner »), comme sous Android.
 - Appli non signée/notarisée par Apple : avertissement Gatekeeper au premier lancement.

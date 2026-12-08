@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HomeRun Player – lecteur TV pour HDHomeRun</title>
+<meta name="description" content="HomeRun Player : un lecteur TV léger et natif pour les tuners HDHomeRun, sous Windows, Linux, macOS et Android, avec guide TV, enregistrement, affichage incrusté, bordure fine et, au choix, VLC, MPC-HC ou MPC-BE pour l'image.">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="alternate" hreflang="en" href="https://popov2026.github.io/VlcMaster-V2/">
+<link rel="alternate" hreflang="fr" href="https://popov2026.github.io/VlcMaster-V2/fr.html">
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --text: #1d232a; --muted: #5b6672; --line: #dfe3e8;
+    --accent: #0a6fd8; --accent-text: #ffffff; --link: #1f5fbf; --code: #eef1f4; --rec: #e03c3c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #11151a; --panel: #181e25; --text: #e7ebef; --muted: #9aa5b1; --line: #29323c;
+      --accent: #2f8cf0; --accent-text: #ffffff; --link: #8cc0ff; --code: #222a33; --rec: #ff5a5a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  a { color: var(--link); }
+  main { max-width: 920px; margin: 0 auto; padding: 0 16px 48px; }
+  header { padding: 40px 0 16px; }
+  .title { display: flex; align-items: center; gap: 16px; }
+  .title img { width: 64px; height: 64px; flex: none; }
+  h1 { font-size: 34px; line-height: 1.15; margin: 0; }
+  h2 { font-size: 22px; margin: 36px 0 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 17px; margin: 22px 0 6px; }
+  .lead { font-size: 18px; color: var(--muted); margin: 14px 0 20px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 8px; }
+  .btn { display: inline-block; padding: 10px 18px; border-radius: 8px; text-decoration: none; font-weight: 600;
+         border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .btn.soon { opacity: .55; pointer-events: none; }
+  .btn small { font-weight: 400; opacity: .8; }
+  .note { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; padding: 12px 16px; margin: 16px 0; }
+  figure { margin: 0; }
+  .hero { margin: 18px 0 6px; }
+  .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin: 18px 0; }
+  .shots img, .hero img { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); display: block; }
+  .shots a, .hero a { display: block; }
+  figcaption { color: var(--muted); font-size: 14px; margin-top: 6px; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 4px 0; }
+  code, pre, kbd { background: var(--code); border-radius: 6px; font: 14px/1.5 ui-monospace, Consolas, monospace; }
+  code { padding: 1px 5px; }
+  kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px; white-space: nowrap; }
+  pre { padding: 12px 14px; overflow-x: auto; }
+  .tablewrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 15px; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .rec { color: var(--rec); }
+  .lang { margin: 0 0 8px; font-size: 14px; color: var(--muted); text-align: right; }
+  footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); margin-top: 40px; padding-top: 16px; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <p class="lang">🇫🇷 Français · 🇬🇧 <a href="index.html" hreflang="en">English</a></p>
+  <div class="title">
+    <img src="img/icon.png" alt="">
+    <h1>HomeRun Player</h1>
+  </div>
+  <p class="lead">Un lecteur TV léger pour les tuners <strong>HDHomeRun</strong>, sous Windows, Linux, macOS et Android : la télé en direct dans
+    sa propre fenêtre, un guide TV, l'enregistrement en un clic, un affichage incrusté, une bordure fine, et au choix
+    <strong>VLC</strong>, <strong>MPC-HC</strong> ou <strong>MPC-BE</strong> pour afficher l'image.</p>
+  <div class="buttons">
+    <a class="btn primary dl" data-os="windows" href="https://github.com/Popov2026/VlcMaster-V2/releases/latest">Windows</a>
+    <a class="btn primary dl" data-os="android" href="https://github.com/Popov2026/VlcMaster-V2/releases/latest">Android</a>
+    <a class="btn primary dl" data-os="linux" href="https://github.com/Popov2026/VlcMaster-V2/releases/latest">Linux</a>
+    <a class="btn primary dl" data-os="macos" href="https://github.com/Popov2026/VlcMaster-V2/releases/latest">macOS</a>
+    <a class="btn" href="https://github.com/Popov2026/VlcMaster-V2">Code source</a>
+    <a class="btn" href="https://github.com/Popov2026/VlcMaster-V2/issues">Signaler un problème</a>
+  </div>
+  <p class="note">Il faut un tuner HDHomeRun (ou n'importe quelle playlist M3U de flux TV). Sous Windows, il faut aussi
+    <strong>VLC 3.x 64 bits</strong>, ou MPC-HC / MPC-BE 64 bits si vous les préférez ; le programme est un seul fichier d'environ 500 Ko.
+    Le paquet Linux installe lui-même les bibliothèques de VLC, et les versions macOS et Android contiennent VLC.
+    <a href="#download">Comment installer chaque version</a>.</p>
+</header>
+
+<figure class="hero">
+  <a href="img/main.jpg"><img src="img/main.jpg" width="1400" height="728"
+       alt="Fenêtre principale de HomeRun Player : image TV avec l'affichage incrusté, la liste des chaînes avec l'émission en cours, et la barre de commandes"></a>
+  <figcaption>La fenêtre principale : l'image, l'affichage incrusté (chaîne, émission, heure, volume, <span class="rec">● REC</span>),
+    la liste des chaînes avec l'émission en cours, et la barre de commandes.</figcaption>
+</figure>
+
+<div class="shots">
+  <figure>
+    <a href="img/pip.jpg"><img src="img/pip.jpg" width="1384" height="720" loading="lazy"
+         alt="Image dans l'image : une seconde chaîne dans un encart à liseré orange en bas à gauche de l'image principale ; la liste marque la chaîne principale TV et celle de l'encart PIP avec une note de musique"></a>
+    <figcaption>Image dans l'image : une seconde chaîne dans l'encart. Le liseré orange et ♪ PIP montrent l'image que vous entendez ;
+      la liste marque la chaîne principale (TV) et l'encart (PIP).</figcaption>
+  </figure>
+  <figure>
+    <a href="img/guide.jpg"><img src="img/guide.jpg" width="1286" height="753" loading="lazy"
+         alt="Fenêtre du guide TV : une grille horaire des émissions de chaque chaîne, avec une ligne rouge pour maintenant et les détails de l'émission choisie"></a>
+    <figcaption>Guide TV : une grille horaire avec la ligne « maintenant » ; Entrée ou double-clic pour regarder.</figcaption>
+  </figure>
+  <figure>
+    <a href="img/recordings.jpg"><img src="img/recordings.jpg" width="986" height="513" loading="lazy"
+         alt="Fenêtre Enregistrements : liste des enregistrements avec émission, chaîne, date, durée, taille et état, et une barre de lecture"></a>
+    <figcaption>Enregistrements : un en cours, un autre en lecture avec sa barre de position.</figcaption>
+  </figure>
+  <figure>
+    <a href="img/playback.jpg"><img src="img/playback.jpg" width="1400" height="728" loading="lazy"
+         alt="Lecture d'un enregistrement : l'affichage incrusté montre le temps écoulé, la durée totale et une barre de position"></a>
+    <figcaption>Regarder un enregistrement, même pendant qu'il est encore en cours.</figcaption>
+  </figure>
+  <figure>
+    <a href="img/thin-border.jpg"><img src="img/thin-border.jpg" width="1098" height="474" loading="lazy"
+         alt="Bordure fine en 480p : pas de barre de titre, et une barre de commandes compacte qui apparaît quand la souris arrive en bas"></a>
+    <figcaption>Bordure fine en 480p : la barre de commandes apparaît en bas et passe en icônes quand la place manque.</figcaption>
+  </figure>
+  <figure>
+    <a href="img/settings-interface.jpg"><img src="img/settings-interface.jpg" width="766" height="593" loading="lazy"
+         alt="Fenêtre Paramètres, onglet Interface : langue, options de la fenêtre, tailles d'image et durée de l'affichage incrusté"></a>
+    <figcaption>Paramètres, onglet Interface : langue, options de la fenêtre, tailles prédéfinies.</figcaption>
+  </figure>
+  <figure>
+    <a href="img/settings-engine.jpg"><img src="img/settings-engine.jpg" width="766" height="593" loading="lazy"
+         alt="Fenêtre Paramètres, onglet Moteur : choix entre VLC, MPC-HC et MPC-BE"></a>
+    <figcaption>Paramètres, onglet Moteur : VLC, MPC-HC ou MPC-BE.</figcaption>
+  </figure>
+</div>
+<p><small>Les images TV sont floutées sur cette page ; dans le programme, elles sont bien sûr nettes. Les captures montrent l'interface en anglais.</small></p>
+
+<h2>Fonctions</h2>
+<ul>
+  <li><strong>Animation de lancement</strong> : au démarrage, l'icône s'anime pendant 2 secondes (antennes, écran qui s'allume, nom et
+    version), puis disparaît en fondu ; la lecture démarre dessous et un clic la ferme.</li>
+  <li><strong>La télé en direct dans la fenêtre</strong> : l'image est dessinée dans l'application, avec le décodage matériel. Les chaînes sont
+    lues automatiquement dans la <code>lineup.m3u</code> de votre tuner (noms et numéros) ; le zapping est instantané avec <kbd>←</kbd> <kbd>→</kbd>,
+    la molette ou en tapant le numéro de la chaîne.</li>
+  <li><strong>Playlists IPTV</strong> (http ou https) : quand une playlist range ses chaînes par groupes (<code>group-title</code>, par exemple
+    des pays), un menu au-dessus de la liste montre un groupe à la fois (celui de votre pays au premier chargement), et les liens vers des
+    pages YouTube, Dailymotion ou Twitch, que VLC ne sait généralement pas lire, sont masqués.</li>
+  <li><strong>Cinq playlists mémorisées</strong> : votre tuner, une ou plusieurs listes IPTV… chacune avec un nom, son propre guide TV et sa
+    dernière chaîne. On passe de l'une à l'autre par le menu au-dessus de la liste, par <kbd>Ctrl</kbd>+<kbd>1</kbd> … <kbd>Ctrl</kbd>+<kbd>5</kbd>,
+    ou dans <strong>⚙ Paramètres › Source</strong>.</li>
+  <li><strong>N'importe quel guide XMLTV</strong> : donnez à chaque playlist son propre guide, sous forme d'adresse ou de fichier <code>.xml</code>,
+    <code>.xml.gz</code> ou <code>.zip</code>, à la place du guide HDHomeRun. Il marche aussi avec les playlists IPTV, et une playlist qui
+    annonce son guide (<code>url-tvg</code>) l'utilise toute seule.</li>
+  <li><strong>Guide TV</strong> (automatique avec un HDHomeRun, environ une journée à l'avance) : une fenêtre en grille horaire, l'émission en
+    cours sous chaque chaîne avec une barre d'avancement, et l'émission en cours et la suivante dans l'affichage incrusté.</li>
+  <li><strong>Enregistrement</strong> : <span class="rec">●</span> Enregistrer garde la chaîne jusqu'à la fin de l'émission (d'après le guide, plus
+    une marge), ou pendant 30 min, 1, 2 ou 3 heures, ou sans limite. Le flux du tuner est gardé tel quel (<code>.ts</code>, sans perte de qualité).
+    On peut enregistrer une chaîne en en regardant une autre, ou plusieurs chaînes à la fois (un tuner chacune).</li>
+  <li><strong>Enregistrements programmés depuis le guide TV</strong> : clic droit sur une émission (ou touche <kbd>R</kbd>) pour la programmer ;
+    elle est encadrée en rouge dans le guide et listée dans la fenêtre Enregistrements. <strong>HomeRun Player doit rester ouvert</strong>
+    (il peut être réduit) et l'ordinateur allumé à l'heure de l'enregistrement.</li>
+  <li><strong>Pause en différé</strong> (option) : mettez le direct en pause et reprenez là où vous l'aviez laissé. Un compteur indique le
+    retard sur le direct ; touche <kbd>D</kbd> ou clic dessus pour revenir au direct. Jusqu'à 30 minutes.</li>
+  <li><strong>Son ATSC 3.0</strong> (États-Unis, option, tous les systèmes) : le son AC-4, que VLC ne sait pas décoder, est converti en AC-3
+    par ffmpeg — téléchargé en un clic sous Windows, Linux et macOS, inclus dans l'appli sous Android.</li>
+  <li><strong>Fenêtre Enregistrements</strong> : émission, chaîne, date, durée, taille et état ; lecture dans la fenêtre principale avec une
+    barre de position, pause, recul de 10 s et avance de 30 s, retour au direct ; suppression vers la Corbeille.</li>
+  <li><strong>Affichage incrusté (HUD)</strong> : chaîne, émission, heure, état et résolution, volume, <span class="rec">● REC</span> ;
+    affiché quand on zappe ou change le volume, ou avec <kbd>I</kbd>.</li>
+  <li><strong>Modes de fenêtre</strong> : plein écran, fenêtre à bordure fine sans barre de titre, tailles d'image prédéfinies (1080p, 720p,
+    480p, 240p ou les vôtres), toujours au premier plan ou non ; la barre de commandes s'adapte aux petites fenêtres.</li>
+  <li><strong>Outils du tuner</strong> : modèle, nombre de tuners et version du firmware de votre HDHomeRun, avec un avertissement quand une
+    mise à jour du firmware existe ; <strong>Rechercher les chaînes</strong> lance la recherche des chaînes du tuner avec une barre de
+    progression et recharge la liste.</li>
+  <li><strong>Avis de mise à jour</strong> : quand une nouvelle version de HomeRun Player est publiée, un bandeau en haut de la fenêtre propose
+    de la télécharger (désactivable).</li>
+  <li><strong>Langues et sous-titres</strong> : choisissez la piste audio de la chaîne (français, version originale, audiodescription,
+    autres langues) et les sous-titres (dont ceux pour sourds et malentendants) avec le bouton <strong>♫ Langue</strong> ; votre choix est
+    mémorisé et réappliqué sur chaque chaîne qui propose la même piste.</li>
+  <li><strong>Image dans l'image</strong> : une seconde chaîne du tuner dans un encart, dans le coin de votre choix. Cliquez sur une image
+    pour l'entendre (l'encart prend un liseré orange quand il a le son) ; le zapping, les numéros et la liste agissent sur l'image que vous
+    entendez ; double-cliquez sur l'encart pour échanger les deux chaînes. La liste marque la chaîne principale (TV) et celle de l'encart.
+    Utilise un second tuner ; marche avec le moteur VLC et, depuis la 3.14, avec MPC-HC / MPC-BE.</li>
+  <li><strong>Moteur de lecture au choix</strong> : VLC (intégré par libVLC, zapping le plus rapide), ou MPC-HC / MPC-BE, incrustés dans
+    la fenêtre avec leurs propres réglages vidéo.</li>
+  <li><strong>Six langues</strong> : français, anglais, espagnol, allemand, italien et portugais.</li>
+  <li><strong>Heure sur 12 ou 24 heures</strong> : suit le réglage du système (20:30 en France), ou imposez l'un ou l'autre dans
+    ⚙ Paramètres.</li>
+  <li><strong>Les mêmes fonctions sous Windows, Linux, macOS et Android</strong> depuis la 3.13 (seuls le moteur MPC et le bouton
+    « Télécharger VLC » sont propres à Windows).</li>
+  <li><strong>Paramètres</strong> dans une fenêtre compacte à onglets, appliqués immédiatement : playlist, cache, décodage matériel,
+    désentrelacement, format d'image, synchro audio ; renommer, masquer et réordonner les chaînes.</li>
+  <li>Reconnexion automatique si le flux coupe, haute résolution gérée par écran, un seul programme portable avec ses réglages dans un
+    fichier <code>.ini</code> à côté.</li>
+</ul>
+
+<h2 id="download">Télécharger et installer</h2>
+<div class="buttons">
+  <a class="btn dl" data-os="windows" href="https://github.com/Popov2026/VlcMaster-V2/releases/latest">Windows</a>
+  <a class="btn dl" data-os="android" href="https://github.com/Popov2026/VlcMaster-V2/releases/latest">Android</a>
+  <a class="btn dl" data-os="linux" href="https://github.com/Popov2026/VlcMaster-V2/releases/latest">Linux</a>
+  <a class="btn dl" data-os="macos" href="https://github.com/Popov2026/VlcMaster-V2/releases/latest">macOS</a>
+</div>
+<p>Chaque bouton télécharge le fichier de ce système depuis la <a href="https://github.com/Popov2026/VlcMaster-V2/releases/latest">dernière version</a>.
+  Les quatre versions utilisent le même HDHomeRun : au premier lancement, indiquez l'adresse de la playlist de votre tuner
+  (<code>http://&lt;IP du tuner&gt;/lineup.m3u</code>) dans <strong>⚙ Paramètres</strong>.</p>
+<p class="note">La version Windows est la version de référence, celle que décrit cette page. Les versions Linux, macOS et Android sont plus
+  récentes (3.8) : elles ont les mêmes fonctions — guide, enregistrement, langues, image dans l'image, outils du tuner, mises à jour — mais
+  leurs propres raccourcis clavier (<kbd>F1</kbd> ou <kbd>?</kbd> sous Linux, menu <em>Télévision</em> sous macOS).</p>
+<h3>Windows</h3>
+<ol>
+  <li>Installez <a href="https://www.videolan.org/vlc/">VLC 3.x 64 bits</a> si vous ne l'avez pas (ou MPC-HC / MPC-BE 64 bits).
+    Pas de VLC sur le PC ? HomeRun Player le signale et affiche un bouton <strong>Télécharger VLC (gratuit)</strong> qui ouvre la page de
+    téléchargement de VideoLAN ; une fois VLC installé, revenez simplement dans HomeRun Player : il est détecté tout seul, sans redémarrer.</li>
+  <li>Téléchargez <code>HomeRunPlayer-vX.Y-win64.zip</code> depuis la <a href="https://github.com/Popov2026/VlcMaster-V2/releases/latest">dernière version</a>
+    et dézippez-le où vous voulez, par exemple dans vos Documents.</li>
+  <li>Double-cliquez sur <code>HomeRunPlayer.exe</code>. VLC est trouvé tout seul ; avec un VLC portable, indiquez son dossier dans
+    <strong>⚙ Paramètres › Moteur</strong>.</li>
+</ol>
+<p>Chaque version indique l'empreinte SHA-256 de <code>HomeRunPlayer.exe</code>. Les réglages sont enregistrés dans <code>HomeRunPlayer.ini</code>
+  à côté du programme (ou dans <code>%APPDATA%\HomeRunPlayer</code> si ce dossier est en lecture seule).</p>
+
+<h3>Linux</h3>
+<p>Pour Debian 13, Ubuntu 24.04, Linux Mint 22 ou plus récent (GTK 4.14 ou plus), PC 64 bits.</p>
+<ol>
+  <li>Téléchargez <code>HomeRunPlayer-X.Y-linux-amd64.deb</code> avec le bouton <strong>Linux</strong>.</li>
+  <li>Installez-le depuis un terminal ouvert dans votre dossier Téléchargements — cela installe aussi les bibliothèques de VLC si besoin :
+    <pre>sudo apt install ./HomeRunPlayer-*-linux-amd64.deb</pre>
+    (ou double-cliquez sur le fichier pour l'ouvrir dans votre logithèque).</li>
+  <li>Lancez <strong>HomeRun Player</strong> depuis le menu des applications.</li>
+</ol>
+<p>Autres distributions : prenez <code>HomeRunPlayer-X.Y-linux-x86_64.tar.gz</code> sur la page de la version, installez GTK 4, libVLC et
+  libcurl (Fedora : <code>gtk4 vlc-libs libcurl</code> avec RPM Fusion ; Arch : <code>gtk4 vlc curl</code>), puis :</p>
+<pre>tar xzf HomeRunPlayer-*-linux-x86_64.tar.gz
+./HomeRunPlayer-*-linux-x86_64/install.sh</pre>
+<p>Il s'installe dans <code>~/.local</code> (pas besoin des droits d'administrateur). Les réglages sont dans <code>~/.config/homerun-player/</code>,
+  les enregistrements dans <code>~/Vidéos/HomeRun</code>. Pour le désinstaller : <code>sudo apt remove homerun-player</code>.</p>
+
+<h3>macOS</h3>
+<p>macOS 11 Big Sur ou plus récent, Mac à puce Apple et Intel (une seule appli universelle). VLC est inclus.</p>
+<ol>
+  <li>Téléchargez <code>HomeRunPlayer-X.Y-macos.dmg</code> avec le bouton <strong>macOS</strong> et ouvrez-le.</li>
+  <li>Glissez <strong>HomeRun Player</strong> sur le dossier <strong>Applications</strong>.</li>
+  <li>L'appli n'est pas signée par Apple, donc macOS la bloque la première fois :
+    <ul>
+      <li>macOS 15 Sequoia et plus récent : essayez de l'ouvrir une fois, puis allez dans <strong>Réglages Système › Confidentialité et
+        sécurité</strong> et cliquez sur <strong>Ouvrir quand même</strong> ;</li>
+      <li>macOS 14 et avant : clic droit (ou Contrôle-clic) sur l'appli dans Applications › <strong>Ouvrir</strong> › <strong>Ouvrir</strong>.</li>
+    </ul>
+    Ou, dans Terminal : <code>xattr -dr com.apple.quarantine "/Applications/HomeRun Player.app"</code></li>
+  <li>Autorisez l'accès au <strong>réseau local</strong> quand macOS le demande : il faut pour joindre le tuner.</li>
+</ol>
+<p>Les enregistrements vont dans <code>~/Movies/HomeRun Player</code>. Les enregistrements programmés ne démarrent que si l'appli est ouverte,
+  comme sous Windows.</p>
+
+<h3>Android (téléphone, tablette, Android TV)</h3>
+<p>Android 5.0 ou plus récent. VLC est inclus ; les flèches et le bouton OK de la télécommande marchent sur Android TV.</p>
+<ol>
+  <li>Sur l'appareil, téléchargez <code>HomeRunPlayer-X.Y-android.apk</code> avec le bouton <strong>Android</strong>.</li>
+  <li>Ouvrez le fichier (depuis la notification ou l'appli <em>Téléchargements</em>). Android demande d'autoriser l'installation d'applis
+    depuis cette source (votre navigateur ou gestionnaire de fichiers) : autorisez-la, revenez et touchez <strong>Installer</strong>.</li>
+  <li>Ouvrez <strong>HomeRun Player</strong>, puis ⚙ Paramètres pour indiquer l'adresse de la playlist du tuner.</li>
+</ol>
+<p><strong>Android TV</strong> n'a pas de navigateur pour télécharger : installez une appli comme <em>Downloader</em> depuis le Play Store et
+  donnez-lui l'adresse du <code>.apk</code> (sur un ordinateur, clic droit sur le bouton Android › copier le lien), ou copiez le fichier avec une
+  clé USB et un gestionnaire de fichiers. Depuis un ordinateur avec les outils Android : <code>adb install HomeRunPlayer-*-android.apk</code>.</p>
+<p>Les mises à jour s'installent par-dessus la version précédente et gardent vos réglages. Les enregistrements sont rangés dans le dossier
+  propre à l'appli (<code>Android/data/fr.popov.homerun/files/Movies</code>) et sont effacés si vous la désinstallez.</p>
+
+<h2>Utilisation</h2>
+<h3>Premier lancement</h3>
+<ol>
+  <li>Ouvrez <strong>⚙ Paramètres</strong> (<kbd>P</kbd>) › <strong>Source</strong> et cliquez sur <strong>Détecter le HDHomeRun</strong> : le programme
+    trouve le tuner sur votre réseau local et remplit l'adresse de sa playlist (un menu permet de choisir si vous en avez plusieurs). Vous
+    pouvez aussi la taper vous-même, par exemple <code>http://192.168.1.90/lineup.m3u</code> (l'adresse IP de votre HDHomeRun), puis
+    <strong>Recharger</strong>.</li>
+  <li>Les chaînes apparaissent dans la liste à droite : cliquez sur l'une pour la regarder. La dernière chaîne est reprise au lancement suivant.</li>
+  <li>Le guide TV se charge tout seul après quelques secondes.</li>
+</ol>
+
+<h3>Regarder la télé</h3>
+<p>Zappez avec <kbd>←</kbd> <kbd>→</kbd>, les boutons <strong>CH−</strong> / <strong>CH+</strong>, ou tapez un numéro de chaîne. La molette sur
+  l'image et <kbd>↑</kbd> <kbd>↓</kbd> règlent le volume. Double-cliquez sur l'image pour le plein écran ; clic droit dessus pour le format
+  d'image, le désentrelacement et les options de la fenêtre. Clic droit sur une chaîne de la liste pour la renommer, la masquer ou
+  l'enregistrer.</p>
+
+<h3>Guide TV</h3>
+<p>Touche <kbd>G</kbd> ou bouton <strong>☷ Guide</strong>. Déplacez-vous avec les flèches ou la souris ; <kbd>Maj</kbd> + molette fait défiler
+  les heures, <strong>◀ 3 h</strong> et <strong>3 h ▶</strong> sautent de trois heures, <kbd>Début</kbd> revient à maintenant. Le panneau de détails
+  montre l'épisode, l'horaire et le résumé. <kbd>Entrée</kbd> ou un double-clic regarde la chaîne, tout comme un clic sur le numéro ou le
+  nom d'une chaîne dans la colonne de gauche.</p>
+
+<h3>Enregistrer</h3>
+<p>Touche <kbd>R</kbd> ou <strong><span class="rec">●</span> Enregistrer</strong> : la chaîne en cours est enregistrée jusqu'à la fin de
+  l'émission. La flèche à côté du bouton propose d'autres durées et permet d'arrêter chaque enregistrement. <kbd>R</kbd> à nouveau pour
+  arrêter. Les enregistrements vont dans <code>Vidéos\HomeRun Player</code>, ou dans le dossier choisi dans
+  <strong>⚙ Paramètres › Source</strong>.</p>
+<p><kbd>E</kbd> ouvre la fenêtre Enregistrements : double-clic pour regarder, barre de position ou <kbd>←</kbd> <kbd>→</kbd> pour se
+  déplacer, et <strong>Retour au direct</strong> pour revenir à la télé.</p>
+<p class="note">Si l'<em>Accès contrôlé aux dossiers</em> de Windows (protection contre les rançongiciels) bloque le dossier Vidéos, HomeRun
+  Player le signale et enregistre à la place dans un dossier autorisé (<code>Enregistrements</code> à côté du programme). Vous pouvez autoriser
+  HomeRun Player dans Sécurité Windows ou choisir un autre dossier dans les Paramètres.</p>
+
+<h3>Programmer des enregistrements</h3>
+<p>Dans le guide TV, clic droit sur une émission › <strong>Programmer l'enregistrement</strong>, ou choisissez-la et appuyez sur <kbd>R</kbd>
+  (ou le bouton <strong>● Programmer</strong>). L'émission prend un cadre et un point rouges, et apparaît en tête de la fenêtre Enregistrements
+  avec l'état ⏰ Programmé ; choisissez-la et appuyez sur <strong>Supprimer</strong> pour annuler. L'enregistrement démarre en avance et
+  s'arrête en retard selon deux marges réglables à la seconde près dans <strong>⚙ Paramètres › Source</strong> (60 s avant et 120 s après par
+  défaut, 30 min au plus chacune), comme les marges du DVR HDHomeRun. Une émission déjà commencée est enregistrée tout de suite.</p>
+<p class="note"><strong>HomeRun Player doit rester ouvert</strong> (réduit, ça va) et l'ordinateur allumé à l'heure de l'enregistrement — rien
+  ne se fait appli fermée. Tant qu'un enregistrement est programmé, la mise en veille automatique de Windows est bloquée ; une émission
+  manquée parce que l'appli était fermée est signalée au lancement suivant, et quitter demande confirmation.</p>
+
+<h3>Chaînes ATSC 3.0 (son AC-4)</h3>
+<p>Aux États-Unis, les chaînes ATSC 3.0 (NextGen TV) diffusent leur son en Dolby <strong>AC-4</strong>, que VLC ne sait pas décoder : on a
+  l'image sans le son. Sous Windows, ouvrez l'onglet <strong>Moteur</strong> de <strong>⚙ Paramètres</strong> et cliquez sur
+  <strong>Télécharger ffmpeg AC-4 et activer</strong>. HomeRun Player lit alors ces chaînes par ffmpeg, qui garde l'image telle quelle et
+  convertit le son en AC-3 (toutes les langues). Une chaîne est reconnue toute seule quelques secondes après l'avoir choisie ; décochez la
+  case pour revenir à VLC seul.</p>
+<p class="note"><strong>Pourquoi un ffmpeg séparé ?</strong> Le décodage du Dolby AC-4 est soumis à une licence Dolby payante : si HomeRun
+  Player intégrait un décodeur AC-4, il ne pourrait pas rester gratuit. L'appli n'en contient donc aucun : c'est <strong>ffmpeg</strong>,
+  un outil séparé installé seulement quand vous le demandez, qui décode l'AC-4.</p>
+<ul>
+  <li><strong>Linux</strong> (x86_64) : même bouton, dans l'onglet <strong>Lecture</strong> de ⚙ Paramètres.</li>
+  <li><strong>macOS</strong> (puces Apple et Intel) : même bouton dans ⚙ Paramètres.</li>
+  <li><strong>Android</strong> : ffmpeg est inclus dans l'appli (appareils arm64, armv7 et x86_64) ; il suffit d'activer l'option dans les
+    Paramètres.</li>
+</ul>
+<p class="note">Ce ffmpeg est compilé à partir du code source de <a href="https://github.com/librempeg/librempeg">librempeg</a>, qui contient
+  un décodeur AC-4, par un workflow GitHub public de ce projet (licence AGPL v3 ; source et options de compilation dans <code>SOURCE.txt</code>).
+  Son empreinte SHA-256 est vérifiée avant l'installation. Ce n'est pas un décodeur Dolby officiel. Image principale seulement (pas l'image
+  dans l'image), et pas de pause en différé sur ces chaînes.</p>
+<p>Les <strong>enregistrements</strong> de ces chaînes passent aussi par ffmpeg : l'image est copiée telle quelle et le son est gardé
+  <strong>converti en AC-3</strong>, si bien que VLC relit l'enregistrement avec le son (la piste AC-4 d'origine n'est pas gardée). Regarder la
+  chaîne pendant son enregistrement lit ce fichier (un seul tuner et un seul ffmpeg) ; à la fin de l'enregistrement, le relais reprend. Les
+  quatre systèmes.</p>
+<h3>Pause en différé</h3>
+<p>Activez <strong>Pause en différé</strong> dans l'onglet <strong>Lecture</strong> de <strong>⚙ Paramètres</strong>. Dès lors, <kbd>Espace</kbd>
+  (ou <strong>Pause</strong>) garde l'émission en direct en mémoire : à la reprise, elle continue exactement là où vous l'aviez mise en pause, sans
+  perdre le fil. Un compteur en haut à droite de l'image indique le retard — <em>En pause · différé −05:12</em>, puis
+  <em>Différé −05:12 · Direct ▶</em> — et la barre d'état l'affiche aussi.</p>
+<p>Touche <kbd>D</kbd>, clic sur le compteur ou clic droit sur l'image › <strong>Retour au direct</strong> pour rattraper la diffusion ;
+  changer de chaîne revient aussi au direct. Le différé est limité à <strong>30 minutes</strong> : au-delà, la lecture reprend toute seule.</p>
+<p class="note">L'émission est gardée dans un fichier temporaire (<code>%TEMP%\HomeRunPlayer-timeshift</code>) qui ne contient que ce que vous
+  n'avez pas encore regardé — 1 à 4 Go au plus pour 30 minutes selon la chaîne — effacé au fur et à mesure et à la fermeture. Il utilise le
+  même tuner unique que la lecture normale. Moteur VLC seulement.</p>
+<h3>Regarder et enregistrer avec un seul tuner</h3>
+<p>Quand la chaîne que vous regardez est en cours d'enregistrement, l'image est lue depuis le fichier de l'enregistrement (environ une
+  demi-seconde derrière le direct) au lieu d'utiliser un second tuner. Lancer l'enregistrement de la chaîne regardée bascule l'image sur ce
+  fichier. La pause garde alors le différé, même sans l'option de pause en différé, et avec MPC-HC / MPC-BE aussi. À la fin de
+  l'enregistrement, le tuner prend le relais sans trou ni retour au direct. Windows, Linux, macOS et Android. Sur les chaînes AC-4,
+  l'enregistrement est gardé avec le son converti, donc cela marche aussi.</p>
+
+<h3>Plusieurs playlists et guides XMLTV</h3>
+<p>Dans <strong>⚙ Paramètres › Source</strong>, le menu <strong>Playlist</strong> contient jusqu'à cinq playlists. Choisissez-en une vide,
+  tapez son adresse (ou <strong>…</strong> pour un fichier), donnez-lui un <strong>Nom</strong> et cliquez sur <strong>Recharger</strong>. Dès que deux
+  playlists sont mémorisées, un menu au-dessus de la liste des chaînes permet de passer de l'une à l'autre ; <kbd>Ctrl</kbd>+<kbd>1</kbd> …
+  <kbd>Ctrl</kbd>+<kbd>5</kbd> font de même. Chaque playlist retient sa dernière chaîne.</p>
+<p>Sous l'adresse, <strong>Guide TV XMLTV de cette playlist</strong> prend l'adresse ou le fichier d'un guide au format XMLTV —
+  <code>.xml</code> simple, <code>.xml.gz</code> ou <code>.zip</code>, par exemple <code>https://xmltvfr.fr/xmltv/xmltv_tnt.zip</code> pour la
+  TNT française. Les chaînes sont reliées par leur <code>tvg-id</code>, sinon par leur nom (accents, espaces et « HD » ignorés) ; le nombre de
+  chaînes reliées s'affiche à côté de la case <strong>Guide TV</strong>. Laissez vide pour utiliser le guide HDHomeRun. Le guide garde de 6 heures
+  avant à 4 jours après maintenant et est retéléchargé toutes les 6 heures.</p>
+
+<h3>Tuner et mises à jour</h3>
+<p><strong>⚙ Paramètres › Source</strong> montre votre HDHomeRun (modèle, tuners, firmware) et vous prévient quand SiliconDust propose une mise
+  à jour du firmware ; <strong>Page du tuner…</strong> ouvre la page web du tuner, où on l'installe. <strong>Rechercher les chaînes</strong> demande
+  au tuner de rechercher à nouveau toutes les chaînes — cela prend quelques minutes et occupe tous les tuners, donc la lecture s'arrête —
+  puis recharge la liste des chaînes.</p>
+<p>Quand une nouvelle version de HomeRun Player est disponible, un bandeau apparaît en haut de la fenêtre : <strong>Télécharger</strong> récupère
+  le nouveau zip, <strong>Nouveautés</strong> ouvre les notes de version, ✕ masque le bandeau pour cette version. Désactivez la vérification ou
+  lancez-la à la main dans <strong>⚙ Paramètres › Interface</strong>.</p>
+
+<h3>Langues et sous-titres</h3>
+<p>Beaucoup de chaînes diffusent plusieurs pistes audio — version originale, audiodescription, parfois d'autres langues — et des sous-titres.
+  Cliquez sur <strong>♫ Langue</strong> (ou clic droit sur l'image) pour en choisir une, ou appuyez sur <kbd>V</kbd> pour la piste audio
+  suivante et <kbd>U</kbd> pour les sous-titres suivants. HomeRun Player retient votre choix : choisissez la VO une fois et vous l'aurez sur
+  chaque chaîne qui la propose ; choisissez à nouveau la première piste pour revenir au réglage par défaut.</p>
+
+<h3>Image dans l'image</h3>
+<p>Touche <kbd>X</kbd> ou bouton <strong>◲ PIP</strong> : une seconde chaîne apparaît dans un encart (la dernière utilisée, ou la chaîne
+  suivante). Cliquez sur l'encart pour l'entendre, sur l'image principale pour l'entendre à nouveau (<kbd>Tab</kbd> bascule aussi). Tout ce
+  qui change de chaîne — flèches, chiffres, liste ou guide — s'applique à l'image qui a le son. Double-cliquez sur l'encart ou appuyez sur
+  <kbd>W</kbd> pour échanger les deux chaînes. Clic droit sur l'encart pour le déplacer dans un autre coin, changer sa taille ou le fermer ;
+  clic droit sur une chaîne de la liste › <strong>Regarder en PIP</strong> pour l'envoyer dans l'encart.</p>
+
+<h3>Fenêtre et moteur de lecture</h3>
+<p><kbd>B</kbd> passe en fenêtre à bordure fine : glissez l'image pour la déplacer, tirez les bords pour la redimensionner ; la barre de
+  commandes apparaît quand la souris arrive en bas. <kbd>T</kbd> ou le bouton <strong>▣ Taille</strong> règle l'image sur une taille prédéfinie
+  (définissez vos tailles dans Paramètres › Interface). <kbd>A</kbd> garde la fenêtre au premier plan.</p>
+<p>Dans <strong>⚙ Paramètres › Moteur</strong>, choisissez VLC, MPC-HC ou MPC-BE ; le programme redémarre avec le nouveau moteur. Avec MPC, le
+  volume passe par le mélangeur de Windows (100 % au plus), le format d'image et le désentrelacement se règlent dans MPC, et changer de
+  chaîne est plus lent qu'avec VLC.</p>
+
+<h3>Raccourcis clavier</h3>
+<div class="tablewrap">
+<table>
+  <tr><th>Touche</th><th>Action</th></tr>
+  <tr><td><kbd>←</kbd> <kbd>→</kbd>, <kbd>Page préc.</kbd> <kbd>Page suiv.</kbd></td><td>Chaîne précédente / suivante (pendant un enregistrement : recul de 10 s / avance de 30 s)</td></tr>
+  <tr><td><kbd>0</kbd>–<kbd>9</kbd></td><td>Aller à la chaîne n° (validé tout seul ou avec <kbd>Entrée</kbd>)</td></tr>
+  <tr><td><kbd>↑</kbd> <kbd>↓</kbd>, molette</td><td>Volume</td></tr>
+  <tr><td><kbd>Espace</kbd></td><td>Pause / lecture (avec la pause en différé, reprend là où vous étiez)</td></tr>
+  <tr><td><kbd>D</kbd></td><td>Retour au direct (pause en différé)</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>1</kbd> … <kbd>Ctrl</kbd>+<kbd>5</kbd></td><td>Playlist mémorisée 1 à 5</td></tr>
+  <tr><td><kbd>S</kbd> · <kbd>M</kbd></td><td>Stop · Muet</td></tr>
+  <tr><td><kbd>R</kbd> · <kbd>E</kbd></td><td>Enregistrer / arrêter l'enregistrement · fenêtre Enregistrements</td></tr>
+  <tr><td><kbd>G</kbd></td><td>Guide TV</td></tr>
+  <tr><td><kbd>I</kbd></td><td>Afficher l'incrustation</td></tr>
+  <tr><td><kbd>V</kbd> · <kbd>U</kbd></td><td>Piste audio suivante (VO, audiodescription…) · sous-titres suivants</td></tr>
+  <tr><td><kbd>X</kbd> · <kbd>W</kbd> · <kbd>Tab</kbd></td><td>Image dans l'image oui / non · échanger PIP et image principale · donner le son à l'autre image</td></tr>
+  <tr><td><kbd>F</kbd>, <kbd>F11</kbd>, double-clic · <kbd>Échap</kbd></td><td>Plein écran · quitter le plein écran</td></tr>
+  <tr><td><kbd>B</kbd> · <kbd>T</kbd> · <kbd>A</kbd></td><td>Bordure fine · taille prédéfinie suivante · premier plan</td></tr>
+  <tr><td><kbd>L</kbd></td><td>Afficher / masquer la liste des chaînes</td></tr>
+  <tr><td><kbd>P</kbd>, <kbd>F2</kbd></td><td>Paramètres (<kbd>Ctrl</kbd>+<kbd>Tab</kbd> pour l'onglet suivant)</td></tr>
+</table>
+</div>
+
+<h2>Compiler depuis les sources</h2>
+<p>Windows avec MinGW-w64 64 bits (gcc et windres). Aucun SDK VLC n'est nécessaire : libVLC est chargée au lancement du programme.</p>
+<pre>build.bat</pre>
+<p>Le résultat est <code>build\HomeRunPlayer.exe</code>, un seul programme lié statiquement.</p>
+<p>Les autres versions sont dans leurs propres dossiers, chacun avec un README (en français et en anglais) qui explique comment la compiler :
+  <code>linux/</code> (C, GTK 4, Meson), <code>macos/</code> (Swift, Xcode) et <code>android/</code> (Kotlin, Gradle). GitHub Actions compile
+  les trois et les joint à chaque version.</p>
+
+<h2 id="thanks">Remerciements</h2>
+<ul>
+  <li><strong>SiliconDust</strong>, fabricant des tuners <a href="https://www.silicondust.com/">HDHomeRun</a>. HomeRun Player existe parce que
+    les tuners HDHomeRun sont très ouverts : ils envoient la télé directement à n'importe quel appareil du réseau de la maison, publient leur
+    liste de chaînes sous forme de simple playlist <code>lineup.m3u</code> et se décrivent en JSON — et le service guide de SiliconDust
+    fournit les programmes TV. Merci d'avoir conçu des tuners réseau avec lesquels n'importe quel programme peut dialoguer.</li>
+  <li><strong>VideoLAN et les développeurs de VLC</strong>, pour <a href="https://www.videolan.org/vlc/libvlc.html">libVLC</a>, la bibliothèque
+    derrière le <a href="https://www.videolan.org/vlc/">lecteur VLC</a>. Elle décode et affiche chaque image de HomeRun Player — sous Windows et
+    Linux par libVLC, sous macOS par VLCKit et sous Android par libVLC pour Android. libVLC est un logiciel libre (LGPL 2.1 ou plus récente) ;
+    rien de tout cela ne serait possible sans le travail des bénévoles de VideoLAN.
+    <a href="https://www.videolan.org/contribute.html">Soutenir VideoLAN</a>.</li>
+  <li>Les projets <strong>MPC-HC</strong> et <strong>MPC-BE</strong>, qui peuvent aussi afficher l'image sous Windows.</li>
+</ul>
+<p><small>HDHomeRun est une marque de SiliconDust USA Inc. ; VLC et VideoLAN sont des marques de VideoLAN. HomeRun Player est un projet
+  indépendant, sans lien avec SiliconDust ni VideoLAN, ni approuvé par eux.</small></p>
+
+<h2>Confidentialité</h2>
+<p>HomeRun Player n'a pas de compte et ne collecte aucune donnée personnelle. Il communique avec :</p>
+<ul>
+  <li>votre tuner sur votre réseau local, pour lire la liste des chaînes et les flux TV ;</li>
+  <li>pour le guide TV seulement, le service guide de SiliconDust (<code>api.hdhomerun.com</code>), avec l'identifiant de votre tuner, comme le
+    fait l'appli officielle HDHomeRun. Vous pouvez désactiver le guide dans <strong>⚙ Paramètres › Source</strong> ;</li>
+  <li>l'adresse de guide XMLTV que vous saisissez vous-même, le cas échéant ;</li>
+  <li>pour vérifier les nouvelles versions, l'API publique des versions de GitHub (<code>api.github.com</code>) au lancement et toutes les
+    12 heures, sans aucune donnée personnelle ; vous pouvez désactiver cela dans <strong>⚙ Paramètres › Interface</strong>.</li>
+</ul>
+<p>Les enregistrements et les réglages restent sur votre ordinateur.</p>
+
+<div class="buttons">
+  <a class="btn dl" data-os="windows" href="https://github.com/Popov2026/VlcMaster-V2/releases/latest">Windows</a>
+  <a class="btn dl" data-os="android" href="https://github.com/Popov2026/VlcMaster-V2/releases/latest">Android</a>
+  <a class="btn dl" data-os="linux" href="https://github.com/Popov2026/VlcMaster-V2/releases/latest">Linux</a>
+  <a class="btn dl" data-os="macos" href="https://github.com/Popov2026/VlcMaster-V2/releases/latest">macOS</a>
+</div>
+
+<footer>HomeRun Player (anciennement VLC Master) · © Popov 2026 ·
+  <a href="https://github.com/Popov2026/VlcMaster-V2">GitHub</a> ·
+  HDHomeRun est une marque de SiliconDust ; ce projet n'a aucun lien avec SiliconDust, VideoLAN ou les projets MPC.</footer>
+</main>
+<script>
+/* Boutons de téléchargement : fichier de chaque système dans la dernière release GitHub.
+   Sans fichier pour un système : « coming soon » ; sans réponse de GitHub : lien vers la release. */
+(function () {
+  var match = {
+    windows: function (n) { return /win(64|dows)?.*\.(zip|exe|msi)$/i.test(n); },
+    android: function (n) { return /\.apk$/i.test(n); },
+    linux:   function (n) { return /linux.*\.(appimage|deb|tar\.gz|tar\.xz)$/i.test(n) || /\.(appimage|deb)$/i.test(n); },
+    macos:   function (n) { return /\.(dmg|pkg)$/i.test(n) || /mac(os)?.*\.zip$/i.test(n); }
+  };
+  var soon = document.documentElement.lang === "fr" ? "bientôt" : "coming soon";
+  fetch("https://api.github.com/repos/Popov2026/VlcMaster-V2/releases/latest")
+    .then(function (r) { if (!r.ok) throw r.status; return r.json(); })
+    .then(function (rel) {
+      var assets = rel.assets || [];
+      document.querySelectorAll("a.dl").forEach(function (a) {
+        var os = a.getAttribute("data-os"), f = assets.filter(function (x) { return match[os](x.name); });
+        // Linux : AppImage, sinon .deb, sinon archive .tar.gz/.tar.xz.
+        var rank = function (n) { return /\.appimage$/i.test(n) ? 0 : /\.deb$/i.test(n) ? 1 : 2; };
+        if (os === "linux") f.sort(function (x, y) { return rank(x.name) - rank(y.name); });
+        var label = a.textContent.replace(/\s+\(.*$/, "");
+        if (f.length) {
+          a.href = f[0].browser_download_url;
+          a.title = f[0].name;
+          a.innerHTML = label + " <small>" + (rel.tag_name || "") + "</small>";
+        } else {
+          a.classList.add("soon");
+          a.removeAttribute("href");
+          a.innerHTML = label + " <small>(" + soon + ")</small>";
+        }
+      });
+    })
+    .catch(function () {});
+})();
+</script>
+</body>
+</html>
