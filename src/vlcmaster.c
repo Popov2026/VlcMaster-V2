@@ -2118,6 +2118,7 @@ static void OnVlcEvent(int type, int val)
 #include "tuner.h"
 #include "discover.h"
 #include "update.h"
+#include "splash.h"
 
 static void OpenSettings(int editCh);
 
@@ -3805,6 +3806,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmd, int show)
         SetWindowPlacement(h, &wp);
     } else ShowWindow(h, show);
     UpdateWindow(h);
+    SplashStart(hi, h);               /* animation de lancement (2 s, fondu) */
 
     g_engine = C.engine;
     EngStart();

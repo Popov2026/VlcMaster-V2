@@ -1802,7 +1802,10 @@ static void build_ui(void)
     g_object_unref(css);
 
     GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-    gtk_window_set_child(app.win, root);
+    GtkWidget *top = gtk_overlay_new();          /* au-dessus de tout : animation de lancement */
+    gtk_overlay_set_child(GTK_OVERLAY(top), root);
+    gtk_window_set_child(app.win, top);
+    splash_attach(GTK_OVERLAY(top));
 
     /* bandeau de mise à jour */
     ui.banner = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
