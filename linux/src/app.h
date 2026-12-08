@@ -216,6 +216,7 @@ gboolean rec_tap_alive(int id);                  /* cet enregistrement écrit-il
 gboolean rec_conv_tap(const char *url);          /* enregistrement en cours de cette adresse, son AC-4 converti */
 void app_rec_started(int idx, gboolean conv);    /* enregistrement de la chaîne regardée : l'image lit le fichier */
 void app_rec_conv_ended(const char *url);        /* fin d'un enregistrement converti : le relais AC-4 reprend */
+void splash_attach(GtkOverlay *ov);               /* animation de lancement (2 s, fondu) ; HR_NO_SPLASH=1 la désactive */
 int rec_active_count(void);
 void rec_stop_all(void);
 void recordings_window_show(void);

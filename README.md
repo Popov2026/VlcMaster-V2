@@ -25,6 +25,8 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
 
 ## ✨ Caractéristiques
 
+- **Animation de lancement** : au démarrage, l'icône s'anime 2 s (antennes, écran qui s'allume, nom et version), puis
+  disparaît en fondu ; la lecture démarre dessous et un clic la ferme. Les quatre versions.
 - **Vidéo intégrée** : libVLC dessine l'image dans la fenêtre (Direct3D 11, décodage matériel).
 - **Liste des chaînes automatique** : lue depuis `lineup.m3u` (noms et numéros du tuner), affichable / masquable.
 - **Playlists IPTV (http ou https)** : avec une playlist qui classe ses chaînes par groupe (`group-title`, par exemple
@@ -73,6 +75,9 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
   Chaînes AC-4 relues par ffmpeg : seulement si l'enregistrement est converti (voir ci-dessous). Les quatre versions.
 - **Son des chaînes ATSC 3.0** (États-Unis, option, ⚙ Paramètres › Moteur) : ces chaînes diffusent le son en Dolby **AC-4**,
   que VLC ne sait pas décoder (image sans son) :
+  - **pourquoi un ffmpeg séparé** : le décodage du Dolby AC-4 est soumis à une licence Dolby payante ; si HomeRun Player
+    intégrait ce décodeur, il ne pourrait pas rester gratuit. L'appli n'en contient donc aucun : c'est l'outil **ffmpeg**,
+    un programme séparé installé seulement à la demande, qui décode l'AC-4 ;
   - le bouton **Télécharger ffmpeg AC-4 et activer** installe `ffmpeg.exe` (compilé depuis [librempeg](https://github.com/librempeg/librempeg),
     qui contient un décodeur AC-4, par le workflow `ffmpeg-ac4.yml` ; licence AGPL v3, source dans `SOURCE.txt`) dans `ffmpeg-ac4\`
     à côté de `HomeRunPlayer.ini`, après vérification de son empreinte SHA-256 ;

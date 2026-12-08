@@ -64,6 +64,8 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
 - **Mises à jour** : bandeau si la dernière release GitHub (`Popov2026/VlcMaster-V2`) est plus récente et
   contient un paquet Linux (`.deb`, `.AppImage` ou `*linux*.tar.gz`) ; « ✕ » = ne plus signaler cette version.
 - **Son des chaînes ATSC 3.0 (AC-4, États-Unis)** : VLC 3 ne décode pas le Dolby AC-4 (image sans son).
+  Pourquoi un ffmpeg séparé ? Le décodage du Dolby AC-4 est soumis à une licence Dolby payante : si HomeRun Player intégrait ce décodeur, il ne pourrait pas rester gratuit. L'appli n'en contient donc aucun : c'est l'outil ffmpeg, programme séparé
+  installé seulement à la demande, qui décode l'AC-4.
   ⚙ Paramètres › Lecture › « Son des chaînes ATSC 3.0 » : le bouton télécharge `ffmpeg-ac4-linux-x86_64.tar.gz`
   (ffmpeg statique compilé depuis [librempeg](https://github.com/librempeg/librempeg), qui contient un décodeur AC-4,
   licence AGPL v3+) depuis la pré-release `ffmpeg-ac4-2`, vérifie son SHA-256 (constante de `src/ac4.c`) et
@@ -172,6 +174,7 @@ ou, depuis l'archive : `tar xzf HomeRunPlayer-3.7-linux-x86_64.tar.gz && ./HomeR
   l'image afficher « Son AC-4 : ffmpeg s'est arrêté — … Invalid data found when processing input (code N) ».
   Enfin détection : sans adresse saisie, la requête UDP doit atteindre le faux tuner (`--udp`), dont la
   lineup est adoptée et chargée.
+- `HR_NO_SPLASH=1` : sans l'animation de lancement (2 s, fondu ; `src/splash.c`).
 - `HR_DEBUG=1 ./build/homerun-player` : messages de diagnostic (événements libVLC, taille de l'image, relais AC-4).
   `HR_AC4_DIR=<dossier>` : autre dossier pour le ffmpeg AC-4 (essais).
 

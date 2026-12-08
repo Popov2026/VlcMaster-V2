@@ -117,6 +117,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         immersive()
+        if (savedInstanceState == null) SplashView.show(findViewById(R.id.root))   // animation de lancement (2 s, fondu)
 
         video = findViewById(R.id.video)
         pipVideo = findViewById(R.id.pipVideo)

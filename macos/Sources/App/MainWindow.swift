@@ -179,6 +179,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         w.setFrameAutosaveName("MainWindow")
         applyTopmost()
         applyThin()
+        if let cv = w.contentView { SplashView.show(in: cv) }   // animation de lancement (2 s, fondu)
     }
 
     required init?(coder: NSCoder) { fatalError() }
