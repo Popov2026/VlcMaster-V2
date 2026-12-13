@@ -237,9 +237,9 @@ if command -v xdotool >/dev/null && command -v openbox >/dev/null && sudo -n tes
     sleep 8
     xdotool key p; sleep 2
     eval "$(xdotool getactivewindow getwindowgeometry --shell)"
-    xdotool mousemove $((X + 208)) $((Y + 20)) click 1; sleep 1        # onglet Manette / télécommande
+    xdotool mousemove --window $WINDOW 208 19 click 1; sleep 1        # onglet Manette / télécommande
     xdotool key m; sleep 3                                   # vers 14 s : bouton X
-    xdotool mousemove $((X + WIDTH / 3)) $((Y + HEIGHT / 2)) click --repeat 2 --delay 80 1
+    xdotool mousemove --window $WINDOW $((WIDTH / 3)) $((HEIGHT / 2)) click --repeat 2 --delay 80 1
     sleep 4                                                  # vers 19 s : L3, affecté
     ffmpeg -loglevel error -y -f x11grab -video_size 1280x800 -i "$DISPLAY" -frames:v 1 "$2" || true
     xdotool key --clearmodifiers alt+F4; sleep 5             # vers 26 s : L3 dans la fenêtre principale
