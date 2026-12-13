@@ -813,6 +813,11 @@ static gboolean pip_size_cb(gpointer p)
         int cw, ch;
         gtk_widget_get_size_request(ui.pip_box, &cw, &ch);
         if (cw != pw || ch != ph) gtk_widget_set_size_request(ui.pip_box, pw, ph);
+        else if (hr_debug && app.pip_idx >= 0) {
+            static int lw;
+            int bw = gtk_widget_get_width(ui.pip_box);
+            if (bw > 0 && bw != lw) { lw = bw; g_message("encart : %d px sur %d (%d %% demandés)", bw, w, cfg.pip_size); }
+        }
     }
     return G_SOURCE_CONTINUE;
 }
@@ -1758,6 +1763,8 @@ static void bar_compact(void)
     gboolean c = w < ui.bar_full + 40;                     /* + un peu de place pour le nom de la chaîne */
     if (c == ui.compact) return;
     ui.compact = c;
+    if (c) gtk_widget_add_css_class(ui.bar, "compact");
+    else gtk_widget_remove_css_class(ui.bar, "compact");
     for (size_t i = 0; i < G_N_ELEMENTS(B); i++) gtk_button_set_label(GTK_BUTTON(ui.cbtn[B[i].id]), c ? B[i].ico : T(B[i].full));
     if (hr_debug) g_message("barre de commandes : %s (%d px, il en faut %d)", c ? "icônes" : "libellés", w, ui.bar_full);
 }
@@ -2406,6 +2413,7 @@ static const char *CSS =
     ".pip .piplbl { color: white; background: rgba(0,0,0,0.6); padding: 2px 6px; font-size: 9pt; }\n"
     ".chname { font-weight: bold; }\n"
     ".chprog { font-size: 9pt; opacity: 0.7; }\n"
+    ".compact button { min-width: 0; padding-left: 8px; padding-right: 8px; }\n"
     ".chbar { min-height: 3px; }\n"
     ".chbar trough, .chbar progress { min-height: 3px; }\n"
     ".chbadge { color: white; font-size: 8pt; font-weight: bold; border-radius: 6px; padding: 1px 6px; }\n"
@@ -2577,7 +2585,9 @@ static void build_ui(void)
     ui.pip_frame = gtk_aspect_frame_new(0.5f, 0.5f, 16.0f / 9, FALSE);
     ui.pip_pic = gtk_picture_new();
     gtk_aspect_frame_set_child(GTK_ASPECT_FRAME(ui.pip_frame), ui.pip_pic);
-    gtk_overlay_set_child(GTK_OVERLAY(ui.pip_box), ui.pip_frame);
+    /* l'image ne compte pas dans la taille de l'encart : sinon, dans une petite fenêtre, la taille de la vidéo l'emporte */
+    gtk_overlay_set_child(GTK_OVERLAY(ui.pip_box), gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0));
+    gtk_overlay_add_overlay(GTK_OVERLAY(ui.pip_box), ui.pip_frame);
     ui.pip_lbl = gtk_label_new("");
     gtk_widget_add_css_class(ui.pip_lbl, "piplbl");
     gtk_widget_set_halign(ui.pip_lbl, GTK_ALIGN_START);

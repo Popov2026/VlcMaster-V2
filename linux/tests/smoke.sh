@@ -313,6 +313,11 @@ EOF
   grep -q "repère « PIP » : France 3" "$OUT/par.log" || { echo "ÉCHEC liste : repère PIP"; exit 1; }
   grep -q "barre de commandes affichée au survol" "$OUT/par.log" || { echo "ÉCHEC bordure fine : barre au survol"; exit 1; }
   grep -q "barre de commandes : icônes" "$OUT/par.log" || { echo "ÉCHEC barre : pas en icônes"; exit 1; }
+  python3 - "$OUT/par.log" <<'EOF' || { echo "ÉCHEC encart : taille demandée non respectée"; exit 1; }
+import re, sys
+v = [tuple(map(int, m)) for m in re.findall(r"encart : (\d+) px sur (\d+) \((\d+) % demandés", open(sys.argv[1], encoding="utf-8", errors="replace").read())]
+sys.exit(not v or any(abs(a - max(160, b * p // 100)) > 4 for a, b, p in v))
+EOF
   grep -q "fenêtre tirée par un bord (4)" "$OUT/par.log" || { echo "ÉCHEC bordure fine : bord droit"; exit 1; }
   grep -q "bordure fine : déplacement" "$OUT/par.log" || { echo "ÉCHEC bordure fine : déplacement"; exit 1; }
   python3 - "$OUT/par_geo.txt" <<'EOF' || { echo "ÉCHEC bordure fine : la fenêtre n'a pas suivi la souris"; exit 1; }
