@@ -55,6 +55,10 @@ for HDHomeRun tuners. Phones, tablets and Android TV (remote / D-pad), Android 5
 Keyboard/remote shortcuts: S = Settings, F = show/hide the interface, OK = interface,
 D-pad left = list, D-pad right = main sound/inset.
 
+Gamepad (Xbox, PlayStation…): the D-pad works as usual; A = pause (OK while the list is shown), B = back, X = record,
+Y = guide, LB / RB = channels, LT = PiP, RT = audio track, Start = list, Back = on-screen display, stick clicks = mute /
+interface. Next / previous track keys = channel. Compiled, not tried with a real gamepad.
+
 ## Building
 
 Requirements: JDK 17 or 21, Android SDK (platform 36). From `android/`:

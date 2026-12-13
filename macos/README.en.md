@@ -28,6 +28,8 @@ macOS 11 Big Sur or newer, Apple Silicon and Intel Macs (universal app arm64 + x
   picture; **▣ Size** (button or Z = next size, ⌥-click or right-click the picture = list): the picture takes exactly
   a preset size, in screen pixels (`1080p, 720p, 480p, 240p` by default, or `1280x720`…, ⚙ › Interface), within
   the screen's limit (message "limited by the screen").
+  Dragging a **corner of the picture** (or a window edge) sets its size while keeping the proportions of the picture shown;
+  a window adjusted this way stays so when the picture format, the list or the border change.
 - **TV guide** (G): `discover.json` → `DeviceAuth` → `api.hdhomerun.com/api/guide.php`, pages chained
   with `&Start=` up to ~24 h, over **IPv4** (Network framework: over IPv6, which macOS prefers, the service does not
   recognise the tuner; if IPv4 is unreachable, ordinary request); an answer that is not a guide is shown
@@ -127,6 +129,25 @@ macOS 11 Big Sur or newer, Apple Silicon and Intel Macs (universal app arm64 + x
 
 Shortcuts with ⌘ in the "Television" menu (⌘1 … ⌘5 playlists, ⌘G guide, ⌘E recordings, ⌘R record, ⌘L language,
 ⌃⌘F full screen, ⌥⌘P floating window, ⇧⌘T tuner, ⇧⌘R reload the playlist, ⌘, settings).
+
+## USB remote and gamepad
+
+Enter (the OK key of a USB remote) opens the channel list, even in full screen: ↑ ↓ choose, Enter watches, Esc cancels. Media keys
+(play / pause, next / previous track = channel) go through the macOS media controls (MediaPlayer). Gamepads (Xbox, PlayStation, Switch
+Pro…) through GameController (`Sources/App/Remote.swift`), while the app is in the foreground:
+
+| Button | Action |
+|---|---|
+| D-pad or left stick | ← → : previous / next channel · ↑ ↓ : volume |
+| A (✕ on PlayStation) | Pause / play; OK in a list or in the guide |
+| B (○) | Back: closes the list or window, leaves full screen |
+| X (□) | Record / stop; in the guide: schedule the programme |
+| Y (△) | Open / close the TV guide |
+| LB · RB | Previous / next channel; 8 rows at a time in a list |
+| LT · RT | Picture-in-picture · next audio track |
+| Start (Menu) | Open the channel list |
+| Back (View) | On-screen display: channel, programme |
+| Left · right stick (click) | Mute · full screen |
 
 ## Files
 
@@ -230,3 +251,5 @@ Developed **without a Mac**: only CI builds and tests. Nothing has been run on a
 - Scheduled recordings: only if the app is open (no background agent).
 - The tuner's firmware update is done from its web page ("Tuner page" button), as on Android.
 - App not signed/notarized by Apple: Gatekeeper warning on first launch.
+- Resizing from the corners of the picture: compiled, never tried on a real Mac.
+- Gamepad and media keys: compiled, never tried on a real Mac with a real device.

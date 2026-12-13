@@ -135,6 +135,8 @@ enum Prefs {
     }
     static var volume: Int { get { i("volume", 100) } set { d.set(newValue, forKey: "volume") } }
     static var muted: Bool { get { b("muted", false) } set { d.set(newValue, forKey: "muted") } }
+    /** Fenêtre ajustée aux proportions de l'image (redimensionnée à la souris). */
+    static var fitWindow: Bool { get { b("fit_window", false) } set { d.set(newValue, forKey: "fit_window") } }
     static var showList: Bool { get { b("show_list", true) } set { d.set(newValue, forKey: "show_list") } }
     /** Chaînes renommées, masquées, réordonnées (toutes playlists : clés = hash de l'adresse du flux). */
     static var channelPrefs: ChannelPrefs {

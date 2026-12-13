@@ -37,6 +37,8 @@ static struct {
     int *grp_cnt, ngrp;       /* ngrp = 0 : pas de filtre */
     GtkWidget *grp_dd, *pl_dd;
     gboolean grp_lock, pl_lock;
+    gboolean nav;             /* choix d'une chaîne aux flèches (OK de la télécommande) */
+    guint nav_id;
     int pl_map[NPL];          /* ligne du menu des playlists → playlist */
     char *guide_key;          /* source du guide affiché : « X:adresse XMLTV », « H:tuner » ou "" */
     /* chaîne IPTV muette : média ouvert (Opening) et chaîne jamais lue depuis qu'on l'a choisie */
@@ -368,9 +370,14 @@ static void build_list(void);
 static void ts_badge_update(void);
 static void fill_pl_dd(void);
 
+static void select_pos(int pos);
 static void select_row(int idx)
 {
-    int pos = idx >= 0 ? vis_pos(idx) : -1;
+    if (!ui.nav) select_pos(idx >= 0 ? vis_pos(idx) : -1);   /* choix aux flèches en cours : on n'y touche pas */
+}
+
+static void select_pos(int pos)
+{
     GtkListBoxRow *r = pos >= 0 ? gtk_list_box_get_row_at_index(GTK_LIST_BOX(ui.list), pos) : NULL;
     ui.selecting = TRUE;
     if (r) {
@@ -662,11 +669,14 @@ static void schedule_tracks(void)
     ui.tracks_id = g_timeout_add(600, tracks_cb, NULL);
 }
 
+static void fit_refresh(void);             /* fenêtre aux proportions de l'image, plus bas */
+
 static gboolean aspect_cb(gpointer p)
 {
     (void)p;
     ui.aspect_id = 0;
     video_update_aspect(ui.vo);
+    fit_refresh();
     if (app.pip_idx >= 0) video_update_aspect(ui.pvo);
     return G_SOURCE_REMOVE;
 }
@@ -714,6 +724,7 @@ static gboolean on_vlc_event(gpointer p)
         case libvlc_MediaPlayerVout:
             hide_status();
             video_update_aspect(ui.vo);
+            fit_refresh();
             if (!ui.aspect_id) ui.aspect_id = g_timeout_add(2000, aspect_cb, NULL);
             break;
         case libvlc_MediaPlayerESAdded:
@@ -1379,8 +1390,169 @@ static GtkWidget *bar_sw;          /* zone défilante de la barre de commandes *
 static void apply_visibility(void)
 {
     gboolean fs = gtk_window_is_fullscreen(app.win);
-    gtk_widget_set_visible(ui.side, cfg.panel && !fs && !ui.ui_hidden);
+    gtk_widget_set_visible(ui.side, (cfg.panel && !fs && !ui.ui_hidden) || ui.nav);
     gtk_widget_set_visible(bar_sw, (!fs && !ui.ui_hidden) || ui.peek);
+}
+
+/* ---- fenêtre aux proportions de l'image --------------------------------- */
+/* Tirer le coin bas droit de l'image redimensionne la fenêtre en direct, proportions gardées.  Les autres coins et
+   les bords de la fenêtre passent par le gestionnaire de fenêtres (GTK 4 ne permet ni de déplacer la fenêtre, ni de
+   lui imposer des proportions) : elle prend celles de l'image dès que la souris s'arrête. */
+static struct { int v, seen_w, seen_h, ov_w, ov_h; guint id, later; double dx, dy, x0, y0; gboolean drag; } fit;
+
+static gboolean fit_free_window(void)                      /* ni plein écran, ni agrandie, ni ancrée à un bord */
+{
+    if (gtk_window_is_fullscreen(app.win) || gtk_window_is_maximized(app.win)) return FALSE;
+    GdkSurface *sf = gtk_native_get_surface(GTK_NATIVE(app.win));
+    return sf && !(gdk_toplevel_get_state(GDK_TOPLEVEL(sf)) &
+                   (GDK_TOPLEVEL_STATE_TILED | GDK_TOPLEVEL_STATE_TOP_TILED | GDK_TOPLEVEL_STATE_BOTTOM_TILED |
+                    GDK_TOPLEVEL_STATE_LEFT_TILED | GDK_TOPLEVEL_STATE_RIGHT_TILED));
+}
+
+static void fit_seen(int w, int h)
+{
+    fit.seen_w = w;
+    fit.seen_h = h;
+    fit.ov_w = gtk_widget_get_width(ui.overlay);
+    fit.ov_h = gtk_widget_get_height(ui.overlay);
+}
+
+/* Fenêtre dimensionnée pour une image large de v, dans la limite de l'écran. */
+static void fit_window(int v)
+{
+    double r = gtk_aspect_frame_get_ratio(GTK_ASPECT_FRAME(ui.frame));
+    int ww = gtk_widget_get_width(GTK_WIDGET(app.win)), wh = gtk_widget_get_height(GTK_WIDGET(app.win));
+    int ex = MAX(0, ww - gtk_widget_get_width(ui.overlay)), ey = MAX(0, wh - gtk_widget_get_height(ui.overlay));
+    if (ui.peek && (ui.ui_hidden || gtk_window_is_fullscreen(app.win))) ey = MAX(0, ey - gtk_widget_get_height(bar_sw));   /* barre passagère */
+    GdkSurface *sf = gtk_native_get_surface(GTK_NATIVE(app.win));
+    GdkMonitor *mon = sf ? gdk_display_get_monitor_at_surface(gtk_widget_get_display(GTK_WIDGET(app.win)), sf) : NULL;
+    if (r <= 0 || ww <= 0) return;
+    if (mon) {
+        GdkRectangle g;
+        gdk_monitor_get_geometry(mon, &g);
+        v = MIN(v, g.width - ex);
+        v = MIN(v, (int)((g.height - ey) * r));
+    }
+    v = MAX(v, 240);
+    int w = v + ex, h = (int)(v / r + 0.5) + ey;
+    gtk_window_set_default_size(app.win, w, h);
+    fit_seen(w, h);
+    if (hr_debug && !fit.drag) g_message("fenêtre ajustée : image %d×%d (%.3f), fenêtre %d×%d", v, h - ey, r, w, h);
+}
+
+static gboolean fit_later_cb(gpointer p)
+{
+    (void)p;
+    fit.later = 0;
+    if (!cfg.fit || !fit_free_window()) return G_SOURCE_REMOVE;
+    if (!fit.v) fit.v = gtk_widget_get_width(ui.overlay);
+    fit_window(fit.v);
+    return G_SOURCE_REMOVE;
+}
+
+/* Format de l'image, liste ou cadre changés : la fenêtre ajustée le reste, l'image gardant sa largeur. */
+static void fit_refresh(void)
+{
+    if (!cfg.fit || fit.drag) return;
+    if (fit.later) g_source_remove(fit.later);
+    fit.later = g_timeout_add(200, fit_later_cb, NULL);    /* une fois la nouvelle mise en page faite */
+}
+
+/* Fenêtre redimensionnée par ses bords : proportions de l'image quand la souris s'arrête. */
+static gboolean fit_resized(gpointer p)
+{
+    (void)p;
+    fit.id = 0;
+    int w = gtk_widget_get_width(GTK_WIDGET(app.win)), h = gtk_widget_get_height(GTK_WIDGET(app.win));
+    if (fit.drag || fit.later || (w == fit.seen_w && h == fit.seen_h)) return G_SOURCE_REMOVE;
+    if (!fit_free_window()) {
+        if (!gtk_window_is_fullscreen(app.win) && !gtk_window_is_maximized(app.win)) cfg.fit = FALSE;   /* ancrée */
+        return G_SOURCE_REMOVE;
+    }
+    double r = gtk_aspect_frame_get_ratio(GTK_ASPECT_FRAME(ui.frame));
+    int vw = gtk_widget_get_width(ui.overlay), vh = gtk_widget_get_height(ui.overlay), byh = (int)(vh * r + 0.5);
+    gboolean dw = w != fit.seen_w, dh = h != fit.seen_h;
+    fit.v = dw && !dh ? vw : dh && !dw ? byh : MAX(vw, byh);
+    cfg.fit = TRUE;
+    cfg.size_idx = -1;
+    fit_window(fit.v);
+    return G_SOURCE_REMOVE;
+}
+
+static void on_win_size(GObject *o, GParamSpec *ps, gpointer ud)
+{
+    (void)o; (void)ps; (void)ud;
+    if (fit.drag) return;
+    if (!fit.seen_w) return;                               /* pas encore affichée */
+    if (fit.id) g_source_remove(fit.id);
+    fit.id = g_timeout_add(350, fit_resized, NULL);
+}
+
+static gboolean fit_start(gpointer p)                      /* taille de départ, une fois la fenêtre affichée */
+{
+    (void)p;
+    fit_seen(gtk_widget_get_width(GTK_WIDGET(app.win)), gtk_widget_get_height(GTK_WIDGET(app.win)));
+    fit_refresh();
+    return G_SOURCE_REMOVE;
+}
+
+/* Coin de l'image (ou de la zone vidéo) sous le point : bit 0 droite, bit 1 bas ; -1 ailleurs. */
+static int fit_corner(double x, double y)
+{
+    if (!fit_free_window()) return -1;
+    double W = gtk_widget_get_width(ui.overlay), H = gtk_widget_get_height(ui.overlay);
+    double r = gtk_aspect_frame_get_ratio(GTK_ASPECT_FRAME(ui.frame)), bx = 0, by = 0, g = 18;
+    if (W > H * r) bx = (W - H * r) / 2; else by = (H - W / r) / 2;
+    for (int k = 0; k < 2; k++, bx = by = 0) {
+        gboolean l = ABS(x - bx) <= g, rr = ABS(x - (W - bx)) <= g, t = ABS(y - by) <= g, b = ABS(y - (H - by)) <= g;
+        if ((l || rr) && (t || b)) return (rr ? 1 : 0) | (b ? 2 : 0);
+    }
+    return -1;
+}
+
+static void on_fit_begin(GtkGestureDrag *d, double x, double y, gpointer ud)
+{
+    (void)ud;
+    int c = fit_corner(x, y);
+    if (c < 0) { gtk_gesture_set_state(GTK_GESTURE(d), GTK_EVENT_SEQUENCE_DENIED); return; }
+    gtk_gesture_set_state(GTK_GESTURE(d), GTK_EVENT_SEQUENCE_CLAIMED);
+    if (c == 3) {                                          /* bas droit : nous-mêmes, en direct */
+        fit.drag = TRUE;
+        fit.x0 = x;
+        fit.y0 = y;
+        fit.dx = gtk_widget_get_width(ui.overlay) - x;
+        fit.dy = gtk_widget_get_height(ui.overlay) - y;
+        return;
+    }
+    static const GdkSurfaceEdge edge[3] = { GDK_SURFACE_EDGE_NORTH_WEST, GDK_SURFACE_EDGE_NORTH_EAST, GDK_SURFACE_EDGE_SOUTH_WEST };
+    GdkSurface *sf = gtk_native_get_surface(GTK_NATIVE(app.win));
+    graphene_point_t in = GRAPHENE_POINT_INIT((float)x, (float)y), out;
+    double tx = 0, ty = 0;
+    if (!sf || !gtk_widget_compute_point(ui.overlay, GTK_WIDGET(app.win), &in, &out)) return;
+    gtk_native_get_surface_transform(GTK_NATIVE(app.win), &tx, &ty);
+    gdk_toplevel_begin_resize(GDK_TOPLEVEL(sf), edge[c], gtk_gesture_get_device(GTK_GESTURE(d)), GDK_BUTTON_PRIMARY,
+                              out.x + tx, out.y + ty, gtk_event_controller_get_current_event_time(GTK_EVENT_CONTROLLER(d)));
+    gtk_event_controller_reset(GTK_EVENT_CONTROLLER(d));
+}
+
+static void on_fit_update(GtkGestureDrag *d, double ox, double oy, gpointer ud)
+{
+    (void)d; (void)ud;
+    if (!fit.drag || (ABS(ox) < 3 && ABS(oy) < 3)) return;
+    double r = gtk_aspect_frame_get_ratio(GTK_ASPECT_FRAME(ui.frame));
+    double vw = fit.x0 + ox + fit.dx, vh = fit.y0 + oy + fit.dy;
+    fit.v = (int)MAX(vw, vh * r);
+    cfg.fit = TRUE;
+    cfg.size_idx = -1;
+    fit_window(fit.v);
+}
+
+static void on_fit_end(GtkGestureDrag *d, double ox, double oy, gpointer ud)
+{
+    (void)d; (void)ox; (void)oy; (void)ud;
+    if (!fit.drag) return;
+    fit.drag = FALSE;
+    if (cfg.fit) { fit_refresh(); cfg_save(); }
 }
 
 static void toggle_fullscreen(void)
@@ -1396,6 +1568,7 @@ static void on_fullscreen_changed(GObject *o, GParamSpec *ps, gpointer ud)
     if (fs) gtk_widget_add_css_class(ui.overlay, "fullscreen");
     else gtk_widget_remove_css_class(ui.overlay, "fullscreen");
     apply_visibility();
+    if (!fs) fit_refresh();
 }
 
 static gboolean peek_off(gpointer p)
@@ -1414,7 +1587,9 @@ static void on_motion(GtkEventControllerMotion *c, double x, double y, gpointer 
     static double lx = -1, ly = -1;
     if (ABS(x - lx) < 2 && ABS(y - ly) < 2) return;
     lx = x; ly = y;
-    gtk_widget_set_cursor(ui.overlay, NULL);
+    int corner = fit_corner(x, y);
+    if (corner >= 0) gtk_widget_set_cursor_from_name(ui.overlay, corner == 0 || corner == 3 ? "nwse-resize" : "nesw-resize");
+    else gtk_widget_set_cursor(ui.overlay, NULL);
     if (!gtk_window_is_fullscreen(app.win) && !ui.ui_hidden) return;
     ui.peek = TRUE;
     apply_visibility();
@@ -1427,6 +1602,7 @@ static void toggle_panel(void)
     if (gtk_window_is_fullscreen(app.win) || ui.ui_hidden) { ui.ui_hidden = FALSE; cfg.panel = TRUE; }
     else cfg.panel = !cfg.panel;
     apply_visibility();
+    fit_refresh();
     cfg_save();
 }
 
@@ -1461,6 +1637,7 @@ static void set_thin(gboolean on)
     if (on == cfg.thin) return;
     cfg.thin = on;
     gtk_window_set_decorated(app.win, !on);
+    fit_refresh();
     cfg_save();
     app_flash(T(on ? S_thin_on : S_thin_off));
 }
@@ -1505,6 +1682,8 @@ static void apply_size(int idx)
         if (h > g.height) { h = g.height; clipped = TRUE; }
     }
     gtk_window_set_default_size(app.win, w, h);
+    fit_seen(w, h);
+    cfg.fit = FALSE;
     cfg.size_idx = idx;
     cfg_save();
     if (hr_debug) g_message("taille : image %d×%d, fenêtre %d×%d (avant %d×%d, image %d×%d)", ps[idx].w, ps[idx].h, w, h, ww, wh, vw, vh);
@@ -1515,16 +1694,97 @@ static void apply_size(int idx)
 
 static void act_size(gpointer p) { apply_size(GPOINTER_TO_INT(p) - 1); }
 
+/* Touches de télécommande sans nom dans GDK (codes evdev du noyau, XF86…) */
+#define GDK_KEY_OK_          0x10081160
+#define GDK_KEY_Info_        0x10081166
+#define GDK_KEY_Guide_       0x1008116a
+#define GDK_KEY_ChannelUp_   0x10081192
+#define GDK_KEY_ChannelDown_ 0x10081193
+
 static void act_guide(gpointer p) { (void)p; guide_window_show(); }
 static void act_lang(gpointer p) { (void)p; tracks_menu(ui.btn_lang, app_sound_player()); }
 static void act_rec(gpointer p) { (void)p; if (app.cur >= 0) rec_menu(ui.btn_rec, app.cur); }
 static void act_pip(gpointer p) { (void)p; pip_menu(ui.btn_pip); }
 static void act_full(gpointer p) { (void)p; toggle_fullscreen(); }
 
+/* ---- télécommande : choix d'une chaîne dans la liste, aux flèches ------- */
+/* OK ouvre le choix : ↑/↓ déplacent la sélection sans changer de chaîne, OK regarde, Retour annule.  En plein
+   écran (ou liste masquée) la liste s'affiche le temps du choix. */
+static void nav_close(void)
+{
+    if (!ui.nav) return;
+    ui.nav = FALSE;
+    if (ui.nav_id) { g_source_remove(ui.nav_id); ui.nav_id = 0; }
+    select_row(app.cur);
+    apply_visibility();
+}
+
+static gboolean nav_timeout(gpointer p) { (void)p; ui.nav_id = 0; nav_close(); return G_SOURCE_REMOVE; }
+
+static void nav_rearm(void)
+{
+    if (ui.nav_id) g_source_remove(ui.nav_id);
+    ui.nav_id = g_timeout_add_seconds(12, nav_timeout, NULL);
+}
+
+static void nav_open(void)
+{
+    if (!ui.nvis) return;
+    int p = vis_pos(app.cur);
+    ui.nav = TRUE;
+    apply_visibility();
+    select_pos(MAX(p, 0));
+    nav_rearm();
+    if (hr_debug) g_message("choix de chaîne : ouvert");
+}
+
+static gboolean nav_key(guint k)
+{
+    GtkListBoxRow *r = gtk_list_box_get_selected_row(GTK_LIST_BOX(ui.list));
+    int s = r ? gtk_list_box_row_get_index(r) : 0, d = 0;
+    switch (k) {
+    case GDK_KEY_Up: d = -1; break;
+    case GDK_KEY_Down: d = 1; break;
+    case GDK_KEY_Left: case GDK_KEY_Page_Up: d = -8; break;
+    case GDK_KEY_Right: case GDK_KEY_Page_Down: d = 8; break;
+    case GDK_KEY_Return: case GDK_KEY_KP_Enter: case GDK_KEY_OK_: {
+        int i = r && s < ui.nvis ? ui.vis[s] : -1;
+        nav_close();
+        if (hr_debug) g_message("choix de chaîne : %d", s + 1);
+        if (i >= 0 && (i != app.cur || !ui.playing)) app_play(i);
+        return TRUE;
+    }
+    case GDK_KEY_Escape: case GDK_KEY_BackSpace: case GDK_KEY_Back: nav_close(); return TRUE;
+    default: return FALSE;
+    }
+    if (d == 1 && s >= ui.nvis - 1) s = 0;                /* la liste boucle, une chaîne à la fois */
+    else if (d == -1 && s <= 0) s = ui.nvis - 1;
+    else s = CLAMP(s + d, 0, ui.nvis - 1);
+    select_pos(s);
+    nav_rearm();
+    return TRUE;
+}
+
+static void toggle_guide(void)
+{
+    GtkWindow *g = guide_window_get();
+    nav_close();
+    if (g && gtk_window_is_active(g)) gtk_window_close(g); else guide_window_show();
+}
+
+static void cycle_audio(void)
+{
+    char *s = tracks_cycle_audio(app_sound_player());
+    app_flash(s ? s : T(S_trk_none));
+    g_free(s);
+}
+
 static gboolean on_key(GtkEventControllerKey *c, guint kv, guint code, GdkModifierType st, gpointer ud)
 {
     (void)c; (void)code; (void)ud;
     if (menu_any_open()) return FALSE;
+    GtkWidget *foc = gtk_window_get_focus(app.win);
+    if (foc && gtk_widget_get_ancestor(foc, GTK_TYPE_POPOVER)) return FALSE;   /* menu déroulant (groupe, playlist) */
     if ((st & GDK_CONTROL_MASK) && !(st & (GDK_ALT_MASK | GDK_SUPER_MASK)) &&
         ((kv >= GDK_KEY_1 && kv <= GDK_KEY_5) || (kv >= GDK_KEY_KP_1 && kv <= GDK_KEY_KP_5) || (code >= 10 && code <= 14))) {
         /* rangée des chiffres par sa position (clavier AZERTY : Ctrl+& …), ou pavé numérique */
@@ -1544,41 +1804,41 @@ static gboolean on_key(GtkEventControllerKey *c, guint kv, guint code, GdkModifi
         ui.digits_id = g_timeout_add(1500, digits_cb, NULL);
         return TRUE;
     }
+    if (ui.nav && !ui.digits_id && nav_key(k)) return TRUE;
     switch (k) {
     case GDK_KEY_Left: case GDK_KEY_Page_Down: case GDK_KEY_KP_Subtract: zap(-1); return TRUE;
     case GDK_KEY_Right: case GDK_KEY_Page_Up: case GDK_KEY_KP_Add: zap(1); return TRUE;
     case GDK_KEY_Up: change_volume(5); return TRUE;
     case GDK_KEY_Down: change_volume(-5); return TRUE;
-    case GDK_KEY_Return: case GDK_KEY_KP_Enter:
-        if (ui.digits_id) { g_source_remove(ui.digits_id); ui.digits_id = 0; on_play_digits(); return TRUE; }
-        return FALSE;
+    case GDK_KEY_Return: case GDK_KEY_KP_Enter: case GDK_KEY_OK_:
+        if (ui.digits_id) { g_source_remove(ui.digits_id); ui.digits_id = 0; nav_close(); on_play_digits(); }
+        else nav_open();
+        return TRUE;
     case GDK_KEY_BackSpace: if (app.last >= 0) app_play(app.last); return TRUE;
     case GDK_KEY_F11: case GDK_KEY_f: toggle_fullscreen(); return TRUE;
-    case GDK_KEY_Escape:
+    case GDK_KEY_Escape: case GDK_KEY_Back:
         if (gtk_window_is_fullscreen(app.win)) { gtk_window_unfullscreen(app.win); return TRUE; }
         if (ui.ui_hidden) { ui.ui_hidden = FALSE; apply_visibility(); return TRUE; }
         return FALSE;
     case GDK_KEY_h: ui.ui_hidden = !ui.ui_hidden; ui.peek = FALSE; apply_visibility(); return TRUE;
-    case GDK_KEY_i: show_hud_for(cfg.hud_secs > 0 ? cfg.hud_secs : 3); return TRUE;
+    case GDK_KEY_i: case GDK_KEY_Info_: show_hud_for(cfg.hud_secs > 0 ? cfg.hud_secs : 3); return TRUE;
     case GDK_KEY_space: case GDK_KEY_AudioPlay: case GDK_KEY_AudioPause: toggle_pause(); return TRUE;
     case GDK_KEY_d: ts_live(); return TRUE;
     case GDK_KEY_g: guide_window_show(); return TRUE;
+    case GDK_KEY_Guide_: case GDK_KEY_Blue: toggle_guide(); return TRUE;
     case GDK_KEY_e: recordings_window_show(); return TRUE;
-    case GDK_KEY_r: act_rec(NULL); return TRUE;
+    case GDK_KEY_r: case GDK_KEY_AudioRecord: case GDK_KEY_Red: act_rec(NULL); return TRUE;
     case GDK_KEY_l: toggle_panel(); return TRUE;
-    case GDK_KEY_v: {
-        char *s = tracks_cycle_audio(app_sound_player());
-        app_flash(s ? s : T(S_trk_none));
-        g_free(s);
-        return TRUE;
-    }
-    case GDK_KEY_u: {
+    case GDK_KEY_AudioNext: case GDK_KEY_ChannelUp_: zap(1); return TRUE;
+    case GDK_KEY_AudioPrev: case GDK_KEY_ChannelDown_: zap(-1); return TRUE;
+    case GDK_KEY_v: case GDK_KEY_Yellow: case GDK_KEY_AudioCycleTrack: cycle_audio(); return TRUE;
+    case GDK_KEY_u: case GDK_KEY_Subtitle: {
         char *s = tracks_cycle_spu(app_sound_player());
         app_flash(s ? s : T(S_trk_none));
         g_free(s);
         return TRUE;
     }
-    case GDK_KEY_x: act_pip(NULL); return TRUE;
+    case GDK_KEY_x: case GDK_KEY_Green: act_pip(NULL); return TRUE;
     case GDK_KEY_w: pip_swap(NULL); return TRUE;
     case GDK_KEY_Tab: if (app.pip_idx >= 0) set_sound(!app.sound_on_pip); return TRUE;
     case GDK_KEY_m: toggle_mute(); return TRUE;
@@ -1588,6 +1848,100 @@ static gboolean on_key(GtkEventControllerKey *c, guint kv, guint code, GdkModifi
     case GDK_KEY_t: apply_size(cfg.size_idx + 1); return TRUE;
     case GDK_KEY_question: case GDK_KEY_F1: app_show_keys(); return TRUE;
     default: return FALSE;
+    }
+}
+
+/* ---- manette (pad.c) ----------------------------------------------------- */
+static void win_key_free(gpointer p) { g_free(p); }
+void app_win_key(GtkWidget *win, WinKeyFn fn, gpointer ud)
+{
+    WinKey *k = g_new(WinKey, 1);
+    k->fn = fn;
+    k->ud = ud;
+    g_object_set_data_full(G_OBJECT(win), "hr-key", k, win_key_free);
+}
+
+/* Fenêtre active de l'appli, NULL si une autre appli est devant (la manette ne fait alors rien ici). */
+static GtkWindow *active_window(void)
+{
+    GListModel *m = gtk_window_get_toplevels();
+    GtkWindow *a = NULL;
+    for (guint i = 0; i < g_list_model_get_n_items(m) && !a; i++) {
+        GtkWindow *w = g_list_model_get_item(m, i);
+        if (gtk_window_is_active(w)) a = w;
+        g_object_unref(w);
+    }
+    if (!a && g_getenv("HR_PAD_BG")) a = guide_window_get() ? guide_window_get() : app.win;   /* essais */
+    return a;
+}
+
+static guint pad_key(int b)
+{
+    switch (b) {
+    case PAD_UP: return GDK_KEY_Up;
+    case PAD_DOWN: return GDK_KEY_Down;
+    case PAD_LEFT: return GDK_KEY_Left;
+    case PAD_RIGHT: return GDK_KEY_Right;
+    case PAD_LB: return GDK_KEY_Page_Up;
+    case PAD_RB: return GDK_KEY_Page_Down;
+    case PAD_A: return GDK_KEY_Return;
+    case PAD_B: return GDK_KEY_Escape;
+    default: return 0;
+    }
+}
+
+/* Menu ou fenêtre ordinaire : la croix déplace le focus, A valide, B ferme. */
+static void pad_focus(GtkWindow *w, GtkWidget *pop, int b)
+{
+    GtkWidget *in = pop ? pop : GTK_WIDGET(w), *f = gtk_window_get_focus(w);
+    switch (b) {
+    case PAD_UP: if (!gtk_widget_child_focus(in, GTK_DIR_UP)) gtk_widget_child_focus(in, GTK_DIR_TAB_BACKWARD); break;
+    case PAD_DOWN: if (!gtk_widget_child_focus(in, GTK_DIR_DOWN)) gtk_widget_child_focus(in, GTK_DIR_TAB_FORWARD); break;
+    case PAD_LEFT: gtk_widget_child_focus(in, GTK_DIR_LEFT); break;
+    case PAD_RIGHT: gtk_widget_child_focus(in, GTK_DIR_RIGHT); break;
+    case PAD_LB: gtk_widget_child_focus(in, GTK_DIR_TAB_BACKWARD); break;
+    case PAD_RB: gtk_widget_child_focus(in, GTK_DIR_TAB_FORWARD); break;
+    case PAD_A: if (f) gtk_widget_activate(f); break;
+    case PAD_B: if (pop) gtk_popover_popdown(GTK_POPOVER(pop)); else gtk_window_close(w); break;
+    }
+}
+
+void app_pad(int b, gboolean rep)
+{
+    GtkWindow *w = active_window();
+    if (!w) return;
+    if (hr_debug && !rep) g_message("manette : bouton %#x", b);
+    GtkWidget *f = gtk_window_get_focus(w), *pop = f ? gtk_widget_get_ancestor(f, GTK_TYPE_POPOVER) : NULL;
+    if (pop && gtk_widget_get_mapped(pop)) { pad_focus(w, pop, b); return; }
+    if (w != app.win) {
+        WinKey *k = g_object_get_data(G_OBJECT(w), "hr-key");
+        gboolean guide = w == guide_window_get();
+        if (guide && (b == PAD_Y || b == PAD_B)) { gtk_window_close(w); return; }
+        guint kv = guide && b == PAD_X ? GDK_KEY_r : !guide && b == PAD_A ? GDK_KEY_space : pad_key(b);
+        if (!k) pad_focus(w, NULL, b);
+        else if (kv) k->fn(NULL, kv, 0, 0, k->ud);
+        return;
+    }
+    if (ui.nav) {
+        guint kv = b == PAD_START ? GDK_KEY_Escape : pad_key(b);
+        if (kv) { nav_key(kv); return; }
+    }
+    if (rep && !(b & (PAD_UP | PAD_DOWN))) return;        /* bouton maintenu : le volume, pas le zapping */
+    switch (b) {
+    case PAD_UP: change_volume(5); break;
+    case PAD_DOWN: change_volume(-5); break;
+    case PAD_LEFT: case PAD_LB: zap(-1); break;
+    case PAD_RIGHT: case PAD_RB: zap(1); break;
+    case PAD_A: toggle_pause(); break;
+    case PAD_B: if (gtk_window_is_fullscreen(app.win)) gtk_window_unfullscreen(app.win); break;
+    case PAD_X: act_rec(NULL); break;
+    case PAD_Y: toggle_guide(); break;
+    case PAD_LT: act_pip(NULL); break;
+    case PAD_RT: cycle_audio(); break;
+    case PAD_START: nav_open(); break;
+    case PAD_BACK: show_hud_for(cfg.hud_secs > 0 ? cfg.hud_secs : 3); break;
+    case PAD_L3: toggle_mute(); break;
+    case PAD_R3: toggle_fullscreen(); break;
     }
 }
 
@@ -1958,6 +2312,12 @@ static void build_ui(void)
     GtkEventController *sc = gtk_event_controller_scroll_new(GTK_EVENT_CONTROLLER_SCROLL_VERTICAL);
     g_signal_connect(sc, "scroll", G_CALLBACK(on_scroll), NULL);
     gtk_widget_add_controller(ui.overlay, sc);
+    GtkGesture *fg = gtk_gesture_drag_new();               /* coins de l'image : redimensionner la fenêtre */
+    gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(fg), GTK_PHASE_CAPTURE);
+    g_signal_connect(fg, "drag-begin", G_CALLBACK(on_fit_begin), NULL);
+    g_signal_connect(fg, "drag-update", G_CALLBACK(on_fit_update), NULL);
+    g_signal_connect(fg, "drag-end", G_CALLBACK(on_fit_end), NULL);
+    gtk_widget_add_controller(ui.overlay, GTK_EVENT_CONTROLLER(fg));
     GtkEventController *mo = gtk_event_controller_motion_new();
     g_signal_connect(mo, "motion", G_CALLBACK(on_motion), NULL);
     gtk_widget_add_controller(ui.overlay, mo);
@@ -2011,6 +2371,7 @@ static void build_ui(void)
     ui.pvo = video_new(GTK_PICTURE(ui.pip_pic), GTK_ASPECT_FRAME(ui.pip_frame), 360);
     apply_visibility();
     g_timeout_add(300, pip_size_cb, NULL);
+    pad_init();
 }
 
 /* ======================================================================= */
@@ -2088,7 +2449,10 @@ static void on_activate(GtkApplication *ga, gpointer ud)
     build_ui();
     create_players();
     apply_volume();
+    g_signal_connect(app.win, "notify::default-width", G_CALLBACK(on_win_size), NULL);
+    g_signal_connect(app.win, "notify::default-height", G_CALLBACK(on_win_size), NULL);
     gtk_window_present(app.win);
+    g_timeout_add(800, fit_start, NULL);
     gtk_widget_grab_focus(ui.overlay);
     if (app.vlc) app_reload_playlist();
     sched_init();

@@ -37,7 +37,10 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
 - **Fenêtre** : L = afficher / masquer la liste des chaînes, H = masquer toute l'interface, B = bordure fine
   (fenêtre sans barre de titre), T = taille prédéfinie suivante de l'image (« 1080p, 720p, 480p, 240p » par
   défaut, ⚙ › Interface ; aussi au clic droit sur l'image) : la fenêtre est redimensionnée pour que l'image ait
-  exactement cette taille, sans dépasser l'écran.  HUD (I) affiché 3 s à chaque chaîne, durée réglable (0 = jamais).
+  exactement cette taille, sans dépasser l'écran.  Tirer le coin bas droit de l'image à la souris
+  redimensionne la fenêtre aux proportions de l'image affichée ; par les autres coins ou les bords, la fenêtre prend ces
+  proportions dès que la souris s'arrête (GTK 4 ne permet pas de les imposer pendant le geste).  Une fenêtre ainsi
+  ajustée le reste quand le format de l'image, la liste ou le cadre changent.  HUD (I) affiché 3 s à chaque chaîne, durée réglable (0 = jamais).
 - **Détection du HDHomeRun** : ⚙ Paramètres › « Détecter le HDHomeRun » diffuse la requête de découverte de
   SiliconDust (UDP, port 65001) vers 255.255.255.255 et l'adresse de diffusion de chaque carte réseau, deux fois,
   puis confirme chaque réponse par `http://IP/discover.json`.  Un tuner : sa `lineup.m3u` devient la playlist
@@ -131,6 +134,30 @@ Les mêmes que sous Windows (`?` ou F1 les affiche) :
 Différences avec Windows : pas de touche A (premier plan) — GTK 4 ne permet pas de garder une fenêtre au-dessus
 des autres (sous GNOME : Alt+Espace › « Toujours au premier plan ») ; pas de moteur MPC-HC / MPC-BE ni de
 bouton « Télécharger VLC » (libVLC vient des paquets de la distribution).
+
+## Télécommande USB et manette
+
+Une télécommande USB pour PC se présente comme un clavier. **OK** (Entrée) ouvre la liste des chaînes, même en plein écran : ↑ ↓
+choisissent, OK regarde, Échap ou Retour annule. Touches multimédias prises en compte : lecture / pause, stop, piste ou chaîne
+suivante / précédente, enregistrer, guide, info, retour, couleurs (rouge = enregistrer, vert = PIP, jaune = langue, bleu = guide). Sous
+X11, celles dont le code dépasse 255 (CH±, OK, guide, info) n'arrivent pas aux applis : il faut Wayland.
+
+Les manettes (Xbox, PlayStation, Nintendo…) sont lues directement dans `/dev/input/event*` (`src/pad.c`), sans bibliothèque ; le système
+en donne l'accès à l'utilisateur de la session. Seule la fenêtre active réagit. Dans un menu ou un dialogue, la croix déplace le choix, A
+valide, B ferme.
+
+| Bouton | Action |
+|---|---|
+| Croix ou manche gauche | ← → : chaîne précédente / suivante · ↑ ↓ : volume |
+| A (✕ sur PlayStation) | Pause / lecture ; OK dans une liste ou le guide |
+| B (○) | Retour : ferme la liste ou la fenêtre, quitte le plein écran |
+| X (□) | Enregistrer / arrêter ; dans le guide : programmer l'émission |
+| Y (△) | Ouvrir / fermer le guide TV |
+| LB · RB | Chaîne précédente / suivante ; 8 lignes d'un coup dans une liste |
+| LT · RT | Image dans l'image · piste audio suivante |
+| Start (Menu) | Ouvrir la liste des chaînes |
+| Back (View) | Incrustation : chaîne, émission |
+| Manche gauche · droit (clic) | Muet · plein écran |
 
 ## Compiler
 
@@ -227,8 +254,9 @@ mettre la constante à jour.
 - Décodage matériel : avec le rendu en mémoire, VA-API n'est utilisé que si libVLC sait recopier l'image ;
   sinon décodage logiciel. Désactiver « Décodage matériel » si l'image est verte ou saccadée.
 - Enregistrements (programmés ou non) : ils s'arrêtent si l'appli est fermée (confirmation demandée).
-- Pas de télécommande infrarouge / LIRC ; touches multimédia : lecture / pause et stop seulement.
-- Bordure fine et tailles prédéfinies : dépendent du gestionnaire de fenêtres (sous Wayland, la position n'est
+- Pas de télécommande infrarouge / LIRC. Manette et télécommande USB : essayées avec une manette virtuelle (uinput), pas avec un
+  vrai appareil.
+- Bordure fine, tailles prédéfinies et fenêtre aux proportions de l'image : dépendent du gestionnaire de fenêtres (sous Wayland, la position n'est
   pas choisie par l'appli) ; non essayées sur un vrai bureau.
 - Son AC-4 : relais essayé en intégration continue seulement (chaîne sans son lisible simulée) ; aucune vraie
   chaîne ATSC 3.0 n'a pu être essayée.  ffmpeg AC-4 fourni pour x86_64 uniquement.

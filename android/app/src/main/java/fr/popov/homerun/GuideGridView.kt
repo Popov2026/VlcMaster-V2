@@ -203,6 +203,7 @@ class GuideGridView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
     override fun onKeyDown(k: Int, e: KeyEvent): Boolean {
         val progs = progsOf(selRow)
         val p = selected()
+        if (k == KeyEvent.KEYCODE_BUTTON_Y) { (context as? android.app.Activity)?.finish(); return true }   // manette : Y ferme
         if (onChCol) {
             // colonne des chaînes : OK regarde la chaîne, droite revient dans la grille
             when (k) {
@@ -227,8 +228,8 @@ class GuideGridView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
                 selTime = max(t0, pr?.start ?: (selTime - 1800))
             }
             KeyEvent.KEYCODE_MOVE_HOME -> selTime = nowEpoch()          // Début = maintenant
-            KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> selRow = max(0, selRow - 8)
-            KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> selRow = min(channels.size - 1, selRow + 8)
+            KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_BUTTON_L1 -> selRow = max(0, selRow - 8)
+            KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_BUTTON_R1 -> selRow = min(channels.size - 1, selRow + 8)
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
                 channels.getOrNull(selRow)?.let { onPick(it, p) }; return true
             }

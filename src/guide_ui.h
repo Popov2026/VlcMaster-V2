@@ -395,6 +395,7 @@ static void GuideFonts(void)
 static LRESULT CALLBACK GuideWinProc(HWND h, UINT msg, WPARAM w, LPARAM l)
 {
     switch (msg) {
+    case WM_APPCOMMAND: if (RemoteAppCommand(l)) return TRUE; break;   /* télécommande */
     case WM_CREATE: {
         g_gw = h;
         static const wchar_t *lbl[5] = { L"◀  3 h", L"Maintenant", L"3 h  ▶", L"▶  Regarder", L"Actualiser" };

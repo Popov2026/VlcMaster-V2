@@ -53,7 +53,11 @@ pour tuners HDHomeRun. Téléphones, tablettes et Android TV (télécommande / D
   Les textes sont générés par `tools/gen_strings.py` (repris de `src/lang_table.h`).
 
 Raccourcis clavier/télécommande : S = Paramètres, F = afficher/masquer l'interface, OK = interface,
-D-pad gauche = liste, D-pad droite = son principal/encart.
+D-pad gauche = liste, D-pad droite = son principal/encart, piste suivante / précédente = chaîne.
+
+Manette (Xbox, PlayStation…) : la croix agit comme le D-pad ; A = pause (OK quand la liste est affichée), B = retour,
+X = enregistrer, Y = guide, LB / RB = chaînes, LT = PIP, RT = piste audio, Start = liste, Back = incrustation,
+clic des manches = muet / interface. Compilé, non essayé avec une vraie manette.
 
 ## Compiler
 

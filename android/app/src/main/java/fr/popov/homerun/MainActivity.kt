@@ -14,6 +14,7 @@ import android.os.Looper
 import android.util.Rational
 import android.view.GestureDetector
 import android.view.Gravity
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -1100,6 +1101,21 @@ class MainActivity : AppCompatActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    /** Gâchettes des manettes qui n'envoient qu'un axe (pas de bouton L2 / R2). */
+    private var trigDown = 0
+    override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
+        if (ev.isFromSource(InputDevice.SOURCE_JOYSTICK) && ev.action == MotionEvent.ACTION_MOVE &&
+            ev.device?.hasKeys(KeyEvent.KEYCODE_BUTTON_L2)?.get(0) == false) {
+            val now = (if (maxOf(ev.getAxisValue(MotionEvent.AXIS_LTRIGGER), ev.getAxisValue(MotionEvent.AXIS_BRAKE)) > 0.4f) 1 else 0) or
+                (if (maxOf(ev.getAxisValue(MotionEvent.AXIS_RTRIGGER), ev.getAxisValue(MotionEvent.AXIS_GAS)) > 0.4f) 2 else 0)
+            val press = now and trigDown.inv()
+            trigDown = now
+            for ((bit, k) in listOf(1 to KeyEvent.KEYCODE_BUTTON_L2, 2 to KeyEvent.KEYCODE_BUTTON_R2))
+                if (press and bit != 0) dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, k))
+        }
+        return super.dispatchGenericMotionEvent(ev)
+    }
+
     private val ownKeys = setOf(
         KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN,
         KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_CAPTIONS, KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK, KeyEvent.KEYCODE_MEDIA_RECORD,
@@ -1108,11 +1124,20 @@ class MainActivity : AppCompatActivity() {
         KeyEvent.KEYCODE_R, KeyEvent.KEYCODE_P, KeyEvent.KEYCODE_M, KeyEvent.KEYCODE_F, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
         KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_SETTINGS, KeyEvent.KEYCODE_E,
         KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_D, KeyEvent.KEYCODE_I, KeyEvent.KEYCODE_INFO,
+        KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_PREVIOUS,
+    ) + padKeys
+
+    /** Boutons d'une manette. A et B n'y sont pas : liste affichée, Android en fait OK et Retour. */
+    private val padKeys get() = setOf(
+        KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1,
+        KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_SELECT,
+        KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR,
     )
 
     private fun isHandledKey(k: Int) = k in ownKeys || isDigit(k) ||
         (!uiVisible && k in setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
-            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MENU))
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MENU,
+            KeyEvent.KEYCODE_BUTTON_A))
 
     private fun isDigit(k: Int) = k in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 || k in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9
 
@@ -1129,10 +1154,19 @@ class MainActivity : AppCompatActivity() {
             h.postDelayed(digitsRun, if (digits.length >= 3) 200 else 1500)
             return true
         }
+        if (k in padKeys && e.repeatCount > 0) return true          // bouton maintenu : une seule action
         val prev = curCh
         when (k) {
-            KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> zap(1)
-            KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> zap(-1)
+            KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_BUTTON_R1 -> zap(1)
+            KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_BUTTON_L1 -> zap(-1)
+            KeyEvent.KEYCODE_BUTTON_Y -> openGuide()
+            KeyEvent.KEYCODE_BUTTON_X -> recMenu()
+            KeyEvent.KEYCODE_BUTTON_L2 -> pipMenu()
+            KeyEvent.KEYCODE_BUTTON_R2 -> flash(Tracks.cycleAudio(this, if (soundOnPip) pip else mp) ?: getString(R.string.trk_none))
+            KeyEvent.KEYCODE_BUTTON_START -> if (uiVisible) hideUi() else showUi(true)
+            KeyEvent.KEYCODE_BUTTON_SELECT -> showHud(true)
+            KeyEvent.KEYCODE_BUTTON_THUMBL -> btnMute.performClick()
+            KeyEvent.KEYCODE_BUTTON_THUMBR -> toggleUi()
             KeyEvent.KEYCODE_LAST_CHANNEL -> lastCh?.let { playCh(it) }
             KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_G, KeyEvent.KEYCODE_PROG_BLUE -> openGuide()
             KeyEvent.KEYCODE_CAPTIONS, KeyEvent.KEYCODE_U -> flash(Tracks.cycleSpu(this, if (soundOnPip) pip else mp) ?: getString(R.string.trk_none))
@@ -1157,6 +1191,7 @@ class MainActivity : AppCompatActivity() {
                 when (k) {
                     KeyEvent.KEYCODE_DPAD_UP -> zap(1)
                     KeyEvent.KEYCODE_DPAD_DOWN -> zap(-1)
+                    KeyEvent.KEYCODE_BUTTON_A -> if (e.repeatCount == 0) togglePause()
                     KeyEvent.KEYCODE_DPAD_LEFT -> showUi(true)
                     KeyEvent.KEYCODE_DPAD_RIGHT -> if (pip != null) setSound(!soundOnPip) else showHud()
                     KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MENU -> showUi(false)

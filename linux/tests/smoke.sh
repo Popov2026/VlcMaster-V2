@@ -176,3 +176,51 @@ grep -q "différé : premières données du tuner" "$OUT/ts.log" || { echo "ÉCH
 grep -q "/stream/2.ts pour HomeRunPlayer-Linux" "$OUT/fake_tuner.log.ts" || { echo "ÉCHEC différé : flux non demandé par le serveur local"; exit 1; }
 grep -q "images affichées" "$OUT/ts.log" || { echo "ÉCHEC différé : aucune image affichée"; exit 1; }
 echo "Essai de la pause en différé réussi."
+
+# ---- manette (pad.c) : manette Xbox virtuelle (uinput) → liste des chaînes au bouton Start, croix, A ; guide
+sudo -n modprobe uinput 2>/dev/null || true
+if sudo -n test -w /dev/uinput 2>/dev/null; then
+  sed -i -e '/^timeshift=/d' "$XDG_CONFIG_HOME/homerun-player/settings.ini"
+  : > "$OUT/fake_tuner.log.pad"
+  tail -f -n 0 "$OUT/fake_tuner.log" > "$OUT/fake_tuner.log.pad" &
+  TAIL=$!
+  sudo -n python3 "$HERE/virtual_pad.py" 8 start down down down a right y y back > "$OUT/pad_dev.log" 2>&1 &
+  HR_PAD_BG=1 run "$OUT/pad.log" "$OUT/pad.png" 24
+  kill $TAIL 2>/dev/null || true
+  cat "$OUT/pad_dev.log" "$OUT/pad.log" "$OUT/fake_tuner.log.pad"
+  grep -q "manette : /dev/input/event.* (045e:028e)" "$OUT/pad.log" || { echo "ÉCHEC manette : non détectée"; exit 1; }
+  grep -q "choix de chaîne : ouvert" "$OUT/pad.log" || { echo "ÉCHEC manette : liste non ouverte"; exit 1; }
+  grep -q "choix de chaîne : 4$" "$OUT/pad.log" || { echo "ÉCHEC manette : sélection aux flèches"; exit 1; }
+  test "$(grep -o '/stream/[0-9]*.ts' "$OUT/fake_tuner.log.pad" | uniq | wc -l)" -ge 3 || { echo "ÉCHEC manette : chaînes non lues"; exit 1; }
+  echo "Essai de la manette réussi."
+else
+  echo "Essai de la manette sauté : /dev/uinput indisponible."
+fi
+
+# ---- fenêtre aux proportions de l'image : on tire le coin bas droit de l'image à la souris (xdotool)
+if command -v xdotool >/dev/null; then
+  xvfb-run -a -s "-screen 0 1600x1000x24" sh -c '
+    "$0" > "$1" 2>&1 &
+    pid=$!
+    sleep 12
+    w=$(xdotool search --name "HomeRun" | tail -1)
+    eval "$(xdotool getwindowgeometry --shell "$w")"
+    echo "fenêtre avant : $X,$Y ${WIDTH}x${HEIGHT}"
+    # coin bas droit de la zone vidéo : bord droit de la fenêtre, au-dessus de la barre de commandes
+    for dy in 40 46 52 58 64 70 76 82 88; do
+      x=$((X + WIDTH - 12)); y=$((Y + HEIGHT - dy))
+      xdotool mousemove $x $y; sleep 0.2
+      xdotool mousedown 1; sleep 0.1
+      for k in 1 2 3 4 5 6; do xdotool mousemove $((x + 15 * k)) $((y + 4 * k)); sleep 0.1; done
+      xdotool mouseup 1; sleep 0.8
+      grep -q "fenêtre ajustée" "$1" && break
+    done
+    xdotool getwindowgeometry "$w"
+    sleep 1
+    ffmpeg -loglevel error -y -f x11grab -video_size 1600x1000 -i "$DISPLAY" -frames:v 1 "$2" || true
+    kill $pid; wait $pid || true
+  ' "$BIN" "$OUT/fit.log" "$OUT/fit.png"
+  cat "$OUT/fit.log"
+  grep -q "fenêtre ajustée : image .*(1.778)" "$OUT/fit.log" || { echo "ÉCHEC fenêtre : pas aux proportions de l'image"; exit 1; }
+  echo "Essai du redimensionnement par le coin de l'image réussi."
+fi

@@ -36,7 +36,10 @@ Features and texts follow the Windows version (`src/`) and the Android version (
 - **Window**: L = show / hide the channel list, H = hide the whole interface, B = thin border
   (window without a title bar), T = next preset picture size ("1080p, 720p, 480p, 240p" by default,
   ⚙ › Interface; also by right-clicking the picture): the window is resized so the picture has exactly that
-  size, without going past the screen.  HUD (I) shown for 3 s on each channel, adjustable duration (0 = never).
+  size, without going past the screen.  Dragging the bottom-right corner of the picture resizes
+  the window in the proportions of the picture shown; with the other corners or the edges, the window takes those
+  proportions as soon as the mouse stops (GTK 4 cannot enforce them during the drag).  A window adjusted this way stays so
+  when the picture format, the list or the border change.  HUD (I) shown for 3 s on each channel, adjustable duration (0 = never).
 - **HDHomeRun discovery**: ⚙ Settings › "Find HDHomeRun" broadcasts SiliconDust's discovery request (UDP,
   port 65001) to 255.255.255.255 and to each network card's broadcast address, twice, then confirms each answer
   with `http://IP/discover.json`.  One tuner: its `lineup.m3u` becomes the playlist (reloaded); several: pick one in
@@ -128,6 +131,29 @@ The same as on Windows (`?` or F1 shows them):
 Differences from Windows: no A key (on top) — GTK 4 cannot keep a window above the others (on GNOME:
 Alt+Space › "Always on Top"); no MPC-HC / MPC-BE engine and no "Download VLC" button (libVLC comes from the
 distribution's packages).
+
+## USB remote and gamepad
+
+A USB remote for PCs acts as a keyboard. **OK** (Enter) opens the channel list, even in full screen: ↑ ↓ choose, OK watches, Esc or
+Backspace cancels. Media keys handled: play / pause, stop, next / previous track or channel, record, guide, info, back, colours (red =
+record, green = PiP, yellow = language, blue = guide). On X11, keys whose code is above 255 (CH±, OK, guide, info) never reach
+applications: Wayland is needed.
+
+Gamepads (Xbox, PlayStation, Nintendo…) are read straight from `/dev/input/event*` (`src/pad.c`), with no library; the system gives the
+logged-in user access to them. Only the active window reacts. In a menu or dialog, the D-pad moves the selection, A confirms, B closes.
+
+| Button | Action |
+|---|---|
+| D-pad or left stick | ← → : previous / next channel · ↑ ↓ : volume |
+| A (✕ on PlayStation) | Pause / play; OK in a list or in the guide |
+| B (○) | Back: closes the list or window, leaves full screen |
+| X (□) | Record / stop; in the guide: schedule the programme |
+| Y (△) | Open / close the TV guide |
+| LB · RB | Previous / next channel; 8 rows at a time in a list |
+| LT · RT | Picture-in-picture · next audio track |
+| Start (Menu) | Open the channel list |
+| Back (View) | On-screen display: channel, programme |
+| Left · right stick (click) | Mute · full screen |
 
 ## Building
 
@@ -222,8 +248,8 @@ to the `ffmpeg-ac4-2` pre-release.  The published archive must be the one whose 
 - Hardware decoding: with in-memory rendering, VA-API is only used if libVLC can copy the picture back;
   otherwise software decoding. Turn off "Hardware decoding" if the picture is green or jerky.
 - Recordings (scheduled or not) stop if the app is closed (confirmation asked).
-- No infrared remote / LIRC; media keys: play / pause and stop only.
-- Thin border and preset sizes depend on the window manager (on Wayland, the app does not choose the position);
+- No infrared remote / LIRC. Gamepad and USB remote: tried with a virtual gamepad (uinput), not with a real device.
+- Thin border, preset sizes and the window matching the picture depend on the window manager (on Wayland, the app does not choose the position);
   not tried on a real desktop.
 - AC-4 sound: relay tried in continuous integration only (simulated channel with no playable sound); no real
   ATSC 3.0 channel could be tried.  AC-4 ffmpeg provided for x86_64 only.

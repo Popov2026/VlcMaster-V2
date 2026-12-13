@@ -162,7 +162,7 @@
     bar, pause, back 10 s and forward 30 s, back to live; delete to the Recycle Bin.</li>
   <li><strong>On-screen display (HUD)</strong>: channel, programme, time, state and resolution, volume, <span class="rec">● REC</span>;
     shown when you zap or change the volume, or with <kbd>I</kbd>.</li>
-  <li><strong>Window modes</strong>: full screen, a thin-border window without title bar, preset picture sizes (1080p, 720p, 480p,
+  <li><strong>Window modes</strong>: window matching the picture's shape, sized by dragging a corner, full screen, a thin-border window without title bar, preset picture sizes (1080p, 720p, 480p,
     240p or your own), always on top or normal; the control bar adapts to small windows.</li>
   <li><strong>Tuner tools</strong>: model, number of tuners and firmware version of your HDHomeRun, with a warning when a firmware
     update is available; <strong>Scan for channels</strong> runs the tuner's channel scan with a progress bar and reloads the list.</li>
@@ -369,6 +369,8 @@
   choose <strong>Watch in PiP</strong> to send it to the inset.</p>
 
 <h3>Window and playback engine</h3>
+<p>Grab a <strong>corner of the picture</strong> with the mouse to set the window size: it always keeps the proportions of the picture shown,
+  with no black bars, even when the next channel has another format. The window edges do the same.</p>
 <p><kbd>B</kbd> switches to the thin-border window: drag the picture to move it, drag the edges to resize it; the control bar appears when the
   mouse reaches the bottom. <kbd>T</kbd> or the <strong>▣ Size</strong> button sets the picture to a preset size (define your own sizes in Settings ›
   Interface). <kbd>A</kbd> keeps the window on top.</p>
@@ -395,6 +397,29 @@
   <tr><td><kbd>B</kbd> · <kbd>T</kbd> · <kbd>A</kbd></td><td>Thin border · next preset size · always on top</td></tr>
   <tr><td><kbd>L</kbd></td><td>Show / hide the channel list</td></tr>
   <tr><td><kbd>P</kbd>, <kbd>F2</kbd></td><td>Settings (<kbd>Ctrl</kbd>+<kbd>Tab</kbd> for the next tab)</td></tr>
+</table>
+</div>
+
+<h3 id="remote">USB remote and gamepad</h3>
+<p>A <strong>USB remote for PCs</strong> (2.4 GHz dongle or "Media Center") acts as a keyboard: plug it in and it works. <strong>OK</strong>
+  (<kbd>Enter</kbd>) opens the channel list, even in full screen: choose with <kbd>↑</kbd> <kbd>↓</kbd>, OK watches, Back cancels. Digits,
+  CH+ / CH−, play, pause, stop and back work, and so do record, guide, info and the colour keys if the remote sends them (red: record,
+  green: PiP, yellow: language, blue: guide).</p>
+<p>An Xbox, PlayStation or other <strong>gamepad</strong> also works as a remote, on Windows, Linux, macOS and Android. It only acts while
+  HomeRun Player is in the foreground. On Android the D-pad keeps its usual role (<kbd>↑</kbd> <kbd>↓</kbd>: channels, <kbd>←</kbd>: list).</p>
+<div class="tablewrap">
+<table>
+  <tr><th>Button</th><th>Action</th></tr>
+  <tr><td>D-pad or left stick</td><td>← → : previous / next channel · ↑ ↓ : volume</td></tr>
+  <tr><td>A (✕ on PlayStation)</td><td>Pause / play; OK in a list or in the guide</td></tr>
+  <tr><td>B (○)</td><td>Back: closes the list or window, leaves full screen</td></tr>
+  <tr><td>X (□)</td><td>Record / stop; in the guide: schedule the programme</td></tr>
+  <tr><td>Y (△)</td><td>Open / close the TV guide</td></tr>
+  <tr><td>LB · RB</td><td>Previous / next channel; 8 rows at a time in a list</td></tr>
+  <tr><td>LT · RT</td><td>Picture-in-picture · next audio track</td></tr>
+  <tr><td>Start (Menu)</td><td>Open the channel list</td></tr>
+  <tr><td>Back (View)</td><td>On-screen display: channel, programme</td></tr>
+  <tr><td>Left · right stick (click)</td><td>Mute · full screen</td></tr>
 </table>
 </div>
 

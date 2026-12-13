@@ -3,6 +3,8 @@ import VLCKit
 
 /** Vue noire qui reçoit l'image de VLC (drawable) ; transmet les clics à son lecteur. */
 final class VideoView: NSView {
+    /** Clic : vrai si pris par un coin de l'image (redimensionnement de la fenêtre). */
+    var onCorner: ((NSEvent) -> Bool)?
     var onClick: ((NSEvent) -> Void)?
     var onDoubleClick: (() -> Void)?
     var onRightClick: ((NSEvent) -> Void)?
@@ -19,6 +21,7 @@ final class VideoView: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     override func mouseDown(with event: NSEvent) {
+        if onCorner?(event) == true { return }
         if event.clickCount == 2 { onDoubleClick?() } else { onClick?(event) }
     }
 
@@ -161,6 +164,25 @@ final class TVPlayer: NSObject {
     var resolution: String {
         let s = mp.videoSize
         return s.width > 0 ? "\(Int(s.width))×\(Int(s.height))" : ""
+    }
+
+    /** Proportions de l'image : format choisi, sinon piste vidéo (pixels non carrés compris) ; nil si inconnues. */
+    var imageRatio: CGFloat? {
+        let a = Prefs.aspect.split(separator: ":").compactMap { Double($0) }
+        if a.count == 2, a[0] > 0, a[1] > 0 { return CGFloat(a[0] / a[1]) }
+        let s = mp.videoSize
+        guard s.width > 0, s.height > 0 else { return nil }
+        var sar = 1.0, known = false
+        let info: [Any] = mp.media?.tracksInformation ?? []
+        for case let t as [String: Any] in info where (t[VLCMediaTracksInformationType] as? String) == VLCMediaTracksInformationTypeVideo {
+            let n = (t[VLCMediaTracksInformationSourceAspectRatio] as? NSNumber)?.doubleValue ?? 0
+            let d = (t[VLCMediaTracksInformationSourceAspectRatioDenominator] as? NSNumber)?.doubleValue ?? 0
+            if n > 0, d > 0 { sar = n / d; known = n != d }
+            break
+        }
+        if !known, s.height == 576, s.width == 720 || s.width == 704 { return 16.0 / 9 }   // TNT SD sans format annoncé
+        let r = s.width / s.height * CGFloat(sar)
+        return r > 0.3 && r < 5 ? r : nil
     }
 
     func togglePause() {

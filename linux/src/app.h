@@ -61,6 +61,7 @@ typedef struct {
     int audio_delay;                             /* synchro audio en ms (−10000…10000) */
     int pip_size;                                /* largeur du PIP en % de l'image (15…50) */
     char *sizes;                                 /* tailles prédéfinies de l'image (« 1080p, 720p, 1280x720 ») */
+    gboolean fit;                                /* fenêtre ajustée aux proportions de l'image */
     int size_idx;                                /* dernière taille choisie (T), -1 = aucune */
     /* playlists mémorisées : playlist_url, last_channel et group sont ceux de la playlist pl_cur */
     int pl_cur;
@@ -177,6 +178,16 @@ const char *day_name(gint64 t, gboolean abbr);  /* jour de la semaine dans la la
 gboolean time_12h(void);                         /* heures sur 12 h ? (réglage, sinon GNOME, sinon locale) */
 void app_time_format_changed(void);
 void app_show_keys(void);
+
+/* ---- pad.c : manette de jeu -------------------------------------------- */
+enum { PAD_UP = 1, PAD_DOWN = 2, PAD_LEFT = 4, PAD_RIGHT = 8, PAD_START = 0x10, PAD_BACK = 0x20, PAD_L3 = 0x40, PAD_R3 = 0x80,
+       PAD_LB = 0x100, PAD_RB = 0x200, PAD_LT = 0x400, PAD_RT = 0x800, PAD_A = 0x1000, PAD_B = 0x2000, PAD_X = 0x4000, PAD_Y = 0x8000 };
+void pad_init(void);
+void app_pad(int b, gboolean rep);             /* bouton enfoncé (rep : maintenu) ; main.c */
+/* Fenêtre qui traite elle-même les touches (guide, lecteur d'enregistrements) : la manette les lui envoie. */
+typedef gboolean (*WinKeyFn)(GtkEventControllerKey *c, guint kv, guint code, GdkModifierType st, gpointer ud);
+typedef struct { WinKeyFn fn; gpointer ud; } WinKey;
+void app_win_key(GtkWidget *win, WinKeyFn fn, gpointer ud);
 
 /* ---- ui.c -------------------------------------------------------------- */
 typedef void (*MenuFn)(gpointer data);

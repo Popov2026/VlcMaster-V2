@@ -140,6 +140,7 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
   - deletion to the Recycle Bin, open the folder;
   - folder: `Videos\HomeRun Player` by default, can be changed in Settings. If Windows protects it (*Controlled folder access*), the app switches by itself to an allowed folder (`Enregistrements\` next to the exe) and says so.
 - **HUD** over the picture: channel number and name, status and resolution, time, volume bar (mute, >100 %). It shows when zapping, changing volume, on every action, or with the I key; its duration is set in Settings (0 = off).
+- **Window matching the picture's shape**: grab a corner of the picture with the mouse (the pointer turns into a diagonal arrow) to set the window size; it always keeps the proportions of the picture shown, with no black bars. Dragging the window edges does the same. When a channel with another format comes up (4:3 after 16:9…), or when the list is shown or hidden, the window adjusts itself. On Windows, Linux and macOS; a preset size (▣ Size button) goes back to a fixed size.
 - **Thin border**: window without a title bar, 2 px edge; move it by dragging the picture and resize it from the edges. The control bar can hide and come back on hover.
 - **Adaptive control bar**: when the window is narrow (small size, thin border), buttons turn into icons instead of disappearing; Size, Record, Settings and zapping always stay reachable.
 - **▣ Size button**: sets the picture to a preset size (by default 1080p, 720p, 480p, 240p, or `1280x720`…, defined in Settings). A click moves to the next one, the arrow opens the list.
@@ -159,6 +160,7 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
 | R | Record the channel / stop recording |
 | E | Recordings window |
 | 0-9 | Go to channel no. (auto confirm or Enter) |
+| Enter | Open the channel list and choose with the arrows |
 | ↑ / ↓, wheel on the picture | Volume |
 | Space | Pause / play (with time-shift pause: the programme resumes where it stopped) |
 | D | Back to live (time-shift pause) |
@@ -178,6 +180,33 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
 | A | On top / behind |
 | Right-click the picture | Menu (aspect ratio, deinterlacing…) |
 | Right-click a channel | Watch / rename / hide |
+
+## 🎮 USB remote and gamepad
+
+**USB remote**: the ones sold for PCs (2.4 GHz USB dongle, or "Media Center") act as a keyboard, with nothing to install or set up.
+
+- **OK** (Enter) opens the **channel list**, even in full screen: ↑ ↓ choose (← → : 8 channels at a time), OK watches, Back cancels;
+  the list closes by itself after 12 s.
+- Arrows, digits, CH+ / CH−, play, pause, stop, next / previous track and back work; so do record, guide, info and the colour keys
+  if the remote sends them: red = record, green = PiP, yellow = language, blue = guide.
+- The volume and mute keys set the Windows volume; ↑ ↓ set the app's own.
+- The power key often puts the PC to sleep, which stops a recording: turn it off in the Windows power options.
+
+**Gamepad**: Xbox and compatible (XInput), PlayStation and others. It is recognised as soon as it is plugged in, and only acts while
+HomeRun Player is in the foreground.
+
+| Button | Action |
+|---|---|
+| D-pad or left stick | ← → : previous / next channel · ↑ ↓ : volume |
+| A (✕ on PlayStation) | Pause / play; OK in a list or in the guide |
+| B (○) | Back: closes the list or window, leaves full screen |
+| X (□) | Record / stop; in the guide: schedule the programme |
+| Y (△) | Open / close the TV guide |
+| LB · RB | Previous / next channel; 8 rows at a time in a list |
+| LT · RT | Picture-in-picture · next audio track |
+| Start (Menu) | Open the channel list |
+| Back (View) | On-screen display: channel, programme |
+| Left · right stick (click) | Mute · full screen |
 
 ## 🚀 Installation
 

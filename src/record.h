@@ -784,6 +784,7 @@ static void RecFonts(void)
 static LRESULT CALLBACK RecWinProc(HWND h, UINT msg, WPARAM w, LPARAM l)
 {
     switch (msg) {
+    case WM_APPCOMMAND: if (RemoteAppCommand(l)) return TRUE; break;   /* télécommande */
     case WM_CREATE: {
         g_rw = h;
         static const wchar_t *lb[5] = { L"▶  Lire", L"■  Arrêter l'enregistrement", L"Supprimer", L"Ouvrir le dossier", L"Actualiser" };

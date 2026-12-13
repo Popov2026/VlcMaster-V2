@@ -68,6 +68,7 @@
 #include <uxtheme.h>
 #include <shellapi.h>
 #include <shlobj.h>
+#include <mmsystem.h>
 #include <mmdeviceapi.h>
 #include <audiopolicy.h>
 #include <bcrypt.h>
@@ -91,7 +92,7 @@
 /* Identifiants                                                        */
 /* ------------------------------------------------------------------ */
 enum { WM_APP_VLCREADY = WM_APP + 1, WM_APP_VLCEVENT, WM_APP_PLAYLIST, WM_APP_WORKERDONE, WM_APP_GUIDE, WM_APP_REC, WM_APP_PIPEVENT, WM_APP_TUNER, WM_APP_SCAN, WM_APP_UPD, WM_APP_DISC, WM_APP_AC4DL };
-enum { TMR_FS = 1, TMR_DIGITS, TMR_RETRY, TMR_REPLAY, TMR_FORCEQUIT, TMR_FLASH, TMR_SIZE, TMR_HUD, TMR_GUIDE, TMR_MINUTE, TMR_REC, TMR_MPC, TMR_PIPRETRY, TMR_TRACKS, TMR_UPDCHECK, TMR_SCHED, TMR_TS, TMR_AC4 };
+enum { TMR_FS = 1, TMR_DIGITS, TMR_RETRY, TMR_REPLAY, TMR_FORCEQUIT, TMR_FLASH, TMR_SIZE, TMR_HUD, TMR_GUIDE, TMR_MINUTE, TMR_REC, TMR_MPC, TMR_PIPRETRY, TMR_TRACKS, TMR_UPDCHECK, TMR_SCHED, TMR_TS, TMR_AC4, TMR_NAV, TMR_PAD };
 
 enum {
     IDC_HOST = 100, IDC_LIST, IDC_PREV, IDC_NEXT, IDC_PAUSE, IDC_STOP, IDC_VOL,
@@ -185,7 +186,7 @@ static struct {
     int ac4;                                 /* son AC-4 des chaînes ATSC 3.0 par ffmpeg (ac4.h) */
     wchar_t group[64]; int showWeb;          /* filtre de la liste : groupe choisi (vide = tous), liens web */
     int topmost, resume, autoplay, showlist;
-    int thin, thinHideBar, sizeIdx, hudSecs;
+    int thin, thinHideBar, sizeIdx, hudSecs, fitWin;   /* fitWin : fenêtre ajustée à l'image (fitwin.h) */
     int guide; RECT guiderc;
     wchar_t recdir[MAX_PATH]; int recPre, recPost; RECT recrc;   /* marges avant / après l'émission (s) */
     int engine; wchar_t mpcPath[MAX_PATH];
@@ -211,6 +212,7 @@ static UINT  g_dpi = 96;
 
 static Channel *g_ch;  static int g_nch;
 static int     *g_vis; static int g_nvis;
+static int      g_nav;                         /* choix d'une chaîne aux flèches (remote.h) */
 static int      g_cur = -1;
 static LONG     g_plGen;
 
@@ -477,6 +479,7 @@ static void LoadConfig(void)
     C.showlist = IniInt(L"Interface", L"ListeChaines", 1) != 0;
     C.thin     = IniInt(L"Interface", L"BordureFine", 0) != 0;
     C.thinHideBar = IniInt(L"Interface", L"BarreAutoMasquee", 1) != 0;
+    C.fitWin   = IniInt(L"Interface", L"FenetreAjustee", 0) != 0;
     C.sizeIdx  = IniInt(L"Fenetres", L"TailleIdx", -1);
     C.hudSecs  = Clamp(IniInt(L"Interface", L"HudSecondes", 3), 0, 60);
     C.guide    = IniInt(L"Interface", L"GuideTV", 1) != 0;
@@ -561,6 +564,7 @@ static void SaveConfig(void)
     IniPutInt(L"Interface", L"ListeChaines", C.showlist);
     IniPutInt(L"Interface", L"BordureFine", C.thin);
     IniPutInt(L"Interface", L"BarreAutoMasquee", C.thinHideBar);
+    IniPutInt(L"Interface", L"FenetreAjustee", C.fitWin);
     IniPutInt(L"Fenetres", L"TailleIdx", C.sizeIdx);
     IniPutInt(L"Interface", L"HudSecondes", C.hudSecs);
     IniPutInt(L"Interface", L"GuideTV", C.guide);
@@ -1056,6 +1060,8 @@ static void RecRowsUpdate(void);
 static void FmtDur(long long s, wchar_t *o, int cap);
 static HWND g_rw;                               /* fenêtre Enregistrements (record.h) */
 static void PlayActive(int ch);
+static void FitApply(void);                      /* fenêtre aux proportions de l'image (fitwin.h) */
+static int  RemoteAppCommand(LPARAM l);        /* télécommande (remote.h) */
 static void PipResume(void);
 static void PipOff(void);
 static void TunerRefresh(void);
@@ -1682,6 +1688,7 @@ static void SetFullscreen(int on)
     UpdateAutoBar();
     BarTexts();
     LayoutMain();
+    FitApply();
     SetFocus(g_main);
 }
 
@@ -1703,6 +1710,7 @@ static void SetThin(int on)
     ApplyCorners();
     UpdateAutoBar();
     LayoutMain();
+    FitApply();
     SettingsSync();
     Flash(on ? TR(L"Bordure fine  (B pour revenir)") : TR(L"Fenêtre normale"));
 }
@@ -1804,7 +1812,7 @@ static void ApplySizePreset(int idx)
     if (y + h > wa.bottom) y = wa.bottom - h;
     SetWindowPos(g_main, NULL, x, y, w, h, SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE);
 
-    C.sizeIdx = idx;
+    C.sizeIdx = idx; C.fitWin = 0;
     UpdateSizeButton();
     wchar_t t[96];
     swprintf(t, 96, clipped ? TR(L"Image %d\u00D7%d : limitée par l'écran") : TR(L"Image %d\u00D7%d"), ps[idx].w, ps[idx].h);
@@ -1874,7 +1882,7 @@ static void LayoutMain(void)
     int W = rc.right - 2 * b, H = rc.bottom - 2 * b;
     int showBar = !AutoBar() || g_fsBar;
     int barH = showBar ? S(46) : 0;
-    int listW = (C.showlist && !g_full) ? S(240) : 0;
+    int listW = ((C.showlist && !g_full) || g_nav) ? S(240) : 0;
     if (listW > W / 2) listW = W / 2;
 
     int banH = (g_bannerOn && !g_full) ? S(38) : 0;     /* bandeau de mise à jour */
@@ -2388,6 +2396,8 @@ static LRESULT CALLBACK ListSubProc(HWND h, UINT msg, WPARAM w, LPARAM l, UINT_P
     return DefSubclassProc(h, msg, w, l);
 }
 
+#include "fitwin.h"
+
 /* Zone vidéo : message d'attente, clic (son de l'image principale, déplacement en bordure fine), double-
    clic, menu, molette. */
 static LRESULT CALLBACK HostProc(HWND h, UINT msg, WPARAM w, LPARAM l)
@@ -2413,11 +2423,20 @@ static LRESULT CALLBACK HostProc(HWND h, UINT msg, WPARAM w, LPARAM l)
     case WM_NCHITTEST:
         if (NearMainEdge(l)) return HTTRANSPARENT;   /* redimensionnement par la fenêtre principale */
         break;
-    case WM_LBUTTONDOWN:
+    case WM_SETCURSOR:
+        if (LOWORD(l) == HTCLIENT && (HWND)w == h && FitCursor()) return TRUE;
+        break;
+    case WM_LBUTTONDOWN: {
         SetFocus(g_main);
+        int c = FitCorner(GET_X_LPARAM(l), GET_Y_LPARAM(l));
+        if (c) {                                   /* coin de l'image : redimensionner la fenêtre */
+            POINT p = { GET_X_LPARAM(l), GET_Y_LPARAM(l) }; ClientToScreen(h, &p);
+            SendMessageW(g_main, WM_NCLBUTTONDOWN, (WPARAM)c, MAKELPARAM(p.x, p.y));
+            return 0;
+        }
         if (g_pipOn) PipSetActive(0);              /* clic sur l'image principale : son principal */
         if (ThinFrame()) { g_dragPt.x = GET_X_LPARAM(l); g_dragPt.y = GET_Y_LPARAM(l); g_dragArm = 1; SetCapture(h); }
-        return 0;
+        return 0; }
     case WM_MOUSEMOVE:
         if (g_dragArm && (w & MK_LBUTTON)) {
             int dx = GET_X_LPARAM(l) - g_dragPt.x, dy = GET_Y_LPARAM(l) - g_dragPt.y;
@@ -2430,7 +2449,7 @@ static LRESULT CALLBACK HostProc(HWND h, UINT msg, WPARAM w, LPARAM l)
     case WM_LBUTTONUP:
         if (g_dragArm) { g_dragArm = 0; ReleaseCapture(); }
         return 0;
-    case WM_LBUTTONDBLCLK: SetFullscreen(!g_full); return 0;
+    case WM_LBUTTONDBLCLK: if (!FitCorner(GET_X_LPARAM(l), GET_Y_LPARAM(l))) SetFullscreen(!g_full); return 0;
     case WM_RBUTTONUP: { POINT p = { GET_X_LPARAM(l), GET_Y_LPARAM(l) }; ClientToScreen(h, &p); ShowVideoMenu(p.x, p.y); return 0; }
     case WM_MOUSEWHEEL: SetVolume(C.volume + (GET_WHEEL_DELTA_WPARAM(w) > 0 ? 5 : -5)); return 0;
     case WM_SIZE: InvalidateRect(h, NULL, FALSE); if (g_mpcWnd) MpcFit(); if (g_pipOn) PipPlace(); HostButtonsLayout(); return 0;
@@ -2441,6 +2460,10 @@ static LRESULT CALLBACK HostProc(HWND h, UINT msg, WPARAM w, LPARAM l)
     }
     return DefWindowProcW(h, msg, w, l);
 }
+
+static int  NavKey(WPARAM vk);
+static void NavOpen(void);
+static void NavClose(void);
 
 /* Valide le numéro de chaîne saisi au clavier. */
 static void CommitDigits(void)
@@ -2462,6 +2485,8 @@ static int HandleKey(WPARAM vk)
         return 1;
     }
     if (GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_MENU) < 0) return 0;
+    if (SendMessageW(g_plCombo, CB_GETDROPPEDSTATE, 0, 0) || SendMessageW(g_grpCombo, CB_GETDROPPEDSTATE, 0, 0)) return 0;   /* menu déroulé : ses touches */
+    if (g_nav && !g_digits[0] && NavKey(vk)) return 1;
     if ((vk >= '0' && vk <= '9') || (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9)) {
         size_t n = wcslen(g_digits);
         if (n < 5) { g_digits[n] = (wchar_t)(L'0' + (vk >= VK_NUMPAD0 ? vk - VK_NUMPAD0 : vk - '0')); g_digits[n+1] = 0; }
@@ -2484,12 +2509,12 @@ static int HandleKey(WPARAM vk)
     case VK_UP:    SetVolume(C.volume + 5); return 1;
     case VK_DOWN:  SetVolume(C.volume - 5); return 1;
     case VK_SPACE: TogglePause(); return 1;
-    case VK_RETURN: if (g_digits[0]) { CommitDigits(); return 1; } return 0;
+    case VK_RETURN: if (g_digits[0]) { NavClose(); CommitDigits(); } else NavOpen(); return 1;
     case 'F': case VK_F11: SetFullscreen(!g_full); return 1;
-    case VK_ESCAPE: if (g_full) { SetFullscreen(0); return 1; } return 0;
+    case VK_BACK: case VK_ESCAPE: if (g_full) { SetFullscreen(0); return 1; } return 0;
     case 'M': ToggleMute(); return 1;
     case 'S': StopPlayback(); return 1;
-    case 'L': C.showlist = !C.showlist; LayoutMain(); SettingsSync(); return 1;
+    case 'L': C.showlist = !C.showlist; LayoutMain(); FitApply(); SettingsSync(); return 1;
     case 'P': case VK_F2: OpenSettings(-1); return 1;
     case 'B': SetThin(!C.thin); return 1;
     case 'A': SetTopmost(!C.topmost); return 1;
@@ -2500,6 +2525,8 @@ static int HandleKey(WPARAM vk)
     }
     return 0;
 }
+
+#include "remote.h"
 
 /* Procédure de la fenêtre principale : création, mise en page, commandes, minuteurs et messages des
    threads. */
@@ -2608,12 +2635,14 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         if (ThinFrame() && w == HTCAPTION) { SetFullscreen(1); return 0; }
         break;
 
-    case WM_ENTERSIZEMOVE: GetWindowRect(h, &g_sizeMoveRc); return 0;
+    case WM_ENTERSIZEMOVE: { double a = ImageRatio(); if (a > 0) g_ar = a; GetWindowRect(h, &g_sizeMoveRc); return 0; }
+    case WM_SIZING: FitSizing(w, (RECT *)l); return TRUE;        /* proportions de l'image gardées */
     case WM_EXITSIZEMOVE: {
         RECT r; GetWindowRect(h, &r);
         if (r.right - r.left != g_sizeMoveRc.right - g_sizeMoveRc.left
             || r.bottom - r.top != g_sizeMoveRc.bottom - g_sizeMoveRc.top) {
             C.sizeIdx = -1; UpdateSizeButton();       /* taille libre */
+            FitSized();
         }
         return 0; }
 
@@ -2649,7 +2678,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
             return 0;
         }
         if (id >= IDM_ASPECT0 && id < IDM_ASPECT0 + COUNT(ASPECT_OPTS)) {
-            C.aspect = id - IDM_ASPECT0; ApplyVideoOpts(); SettingsSync(); Flash(TR(ASPECT_OPTS[C.aspect].label)); return 0;
+            C.aspect = id - IDM_ASPECT0; ApplyVideoOpts(); FitImageChanged(); SettingsSync(); Flash(TR(ASPECT_OPTS[C.aspect].label)); return 0;
         }
         if (id >= IDM_SIZE0 && id < IDM_SIZE0 + 16) { ApplySizePreset(id - IDM_SIZE0); return 0; }
         if (RecCommand(id)) return 0;
@@ -2665,7 +2694,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         case IDC_STOP: StopPlayback(); break;
         case IDC_MUTE: ToggleMute(); break;
         case IDC_FULL: SetFullscreen(!g_full); break;
-        case IDC_CHANS: C.showlist = !C.showlist; LayoutMain(); SettingsSync(); break;
+        case IDC_CHANS: C.showlist = !C.showlist; LayoutMain(); FitApply(); SettingsSync(); break;
         case IDC_SETTINGS: OpenSettings(-1); break;
         case IDC_SIZEBTN: { SizePreset ps[16]; int n = ParseSizes(ps, 16);
                          if (n) ApplySizePreset((C.sizeIdx + 1) % n); else OpenSettings(-2); break; }
@@ -2711,6 +2740,8 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         if (w == IDC_LIST) { DrawChannelItem((DRAWITEMSTRUCT *)l); return TRUE; }
         break;
 
+    case WM_APPCOMMAND: if (RemoteAppCommand(l)) return TRUE; break;
+    case WM_INPUT: RemoteRawInput(l); break;             /* DefWindowProc libère l'entrée */
     case WM_CONTEXTMENU:
         if ((HWND)w == g_list) {
             POINT p = { GET_X_LPARAM(l), GET_Y_LPARAM(l) }, c = p;
@@ -2745,6 +2776,8 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         switch (w) {
         case TMR_FS: FsTick(); break;
         case TMR_DIGITS: CommitDigits(); break;
+        case TMR_NAV: NavClose(); break;
+        case TMR_PAD: PadTick(); break;
         case TMR_RETRY: KillTimer(h, TMR_RETRY); g_retries++; g_mediaUp = 0;
             g_tsWhy = "nouvelle tentative automatique après une coupure du flux (libVLC : fin ou erreur)"; RequestPlayCur(); break;
         case TMR_FLASH: KillTimer(h, TMR_FLASH); UpdateStatus(); break;
@@ -2771,7 +2804,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
             static int tries;
             unsigned vw = 0, vh = 0;
             if (g_vlcState == 1 && g_playing && EngVideoSize(&vw, &vh) == 0 && vw) {
-                swprintf(g_size, 48, L"%u×%u", vw, vh); UpdateStatus();
+                swprintf(g_size, 48, L"%u×%u", vw, vh); UpdateStatus(); FitImageChanged();
                 KillTimer(h, TMR_SIZE); tries = 0;
             } else if (!g_playing || ++tries > 15) { KillTimer(h, TMR_SIZE); tries = 0; }
             break; }
@@ -3409,7 +3442,7 @@ static void SettingsCommand(HWND h, int id, int code)
         if (code == CBN_SELCHANGE) { C.deint = (int)SendMessageW(U.deint, CB_GETCURSEL, 0, 0); ApplyVideoOpts(); }
         break;
     case IDS_ASPECT:
-        if (code == CBN_SELCHANGE) { C.aspect = (int)SendMessageW(U.aspect, CB_GETCURSEL, 0, 0); ApplyVideoOpts(); }
+        if (code == CBN_SELCHANGE) { C.aspect = (int)SendMessageW(U.aspect, CB_GETCURSEL, 0, 0); ApplyVideoOpts(); FitImageChanged(); }
         break;
 
     case IDS_TOPMOST:  C.topmost  = Button_GetCheck(U.topmost) == BST_CHECKED; ApplyTopmost(); break;
@@ -3435,7 +3468,7 @@ static void SettingsCommand(HWND h, int id, int code)
         /* Chaîne en cours : on la rouvre tout de suite par le bon chemin (direct ou différé). */
         if (!g_fileMode && !g_engine && g_cur >= 0 && (g_playing || g_paused) && C.timeshift != g_tsOn) { g_tsWhy = "option « Pause en différé » modifiée"; RequestPlayCur(); }
         break;
-    case IDS_SHOWLIST: C.showlist = Button_GetCheck(U.showlist) == BST_CHECKED; LayoutMain(); break;
+    case IDS_SHOWLIST: C.showlist = Button_GetCheck(U.showlist) == BST_CHECKED; LayoutMain(); FitApply(); break;
     case IDS_GUIDE:
         C.guide = Button_GetCheck(U.guideChk) == BST_CHECKED;
         if (C.guide) GuideLoad();
@@ -3806,6 +3839,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmd, int show)
         SetWindowPlacement(h, &wp);
     } else ShowWindow(h, show);
     UpdateWindow(h);
+    RemoteRawInit(h); PadInit();      /* télécommande, manette */
     SplashStart(hi, h);               /* animation de lancement (2 s, fondu) */
 
     g_engine = C.engine;

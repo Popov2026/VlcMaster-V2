@@ -554,14 +554,15 @@ static gboolean on_rp_key(GtkEventControllerKey *c, guint kv, guint code, GdkMod
     (void)c; (void)code; (void)st;
     RP *rp = ud;
     switch (kv) {
-    case GDK_KEY_space: case GDK_KEY_k: rp_toggle(rp); return TRUE;
-    case GDK_KEY_Left: rp_seek(rp, -10000); return TRUE;
-    case GDK_KEY_Right: rp_seek(rp, 10000); return TRUE;
+    case GDK_KEY_space: case GDK_KEY_k: case GDK_KEY_AudioPlay: case GDK_KEY_AudioPause: rp_toggle(rp); return TRUE;
+    case GDK_KEY_Left: case GDK_KEY_AudioRewind: case GDK_KEY_AudioPrev: rp_seek(rp, -10000); return TRUE;
+    case GDK_KEY_Right: case GDK_KEY_AudioForward: case GDK_KEY_AudioNext: rp_seek(rp, 10000); return TRUE;
     case GDK_KEY_Page_Down: case GDK_KEY_Down: rp_seek(rp, -60000); return TRUE;
     case GDK_KEY_Page_Up: case GDK_KEY_Up: rp_seek(rp, 60000); return TRUE;
     case GDK_KEY_f: case GDK_KEY_F11: on_rp_btn(GTK_BUTTON(rp->btn_play), GINT_TO_POINTER(3)); return TRUE;
     case GDK_KEY_l: tracks_menu(rp->btn_play, rp->mp); return TRUE;
-    case GDK_KEY_Escape:
+    case GDK_KEY_AudioStop: gtk_window_close(GTK_WINDOW(rp->win)); return TRUE;
+    case GDK_KEY_Escape: case GDK_KEY_Back:
         if (gtk_window_is_fullscreen(GTK_WINDOW(rp->win))) { gtk_window_unfullscreen(GTK_WINDOW(rp->win)); return TRUE; }
         gtk_window_close(GTK_WINDOW(rp->win));
         return TRUE;
@@ -660,6 +661,7 @@ static void rec_play(const char *path, gboolean from_start)
     GtkEventController *k = gtk_event_controller_key_new();
     gtk_event_controller_set_propagation_phase(k, GTK_PHASE_CAPTURE);
     g_signal_connect(k, "key-pressed", G_CALLBACK(on_rp_key), rp);
+    app_win_key(GTK_WIDGET(rp->win), on_rp_key, rp);
     gtk_widget_add_controller(rp->win, k);
 
     rp->vo = video_new(GTK_PICTURE(rp->pic), GTK_ASPECT_FRAME(rp->frame), 1080);
