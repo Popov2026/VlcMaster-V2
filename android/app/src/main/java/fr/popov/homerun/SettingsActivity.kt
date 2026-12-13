@@ -75,6 +75,9 @@ class SettingsActivity : AppCompatActivity() {
                 setOnPreferenceClickListener { showNotice("SOURCE.txt", true); true }
             }
             findPreference<Preference>("ac4_logs")?.setOnPreferenceClickListener { showAc4Logs(); true }
+            findPreference<Preference>("remote")?.setOnPreferenceClickListener {
+                startActivity(Intent(ctx, RemoteActivity::class.java)); true
+            }
             findPreference<Preference>("tuner")?.setOnPreferenceClickListener {
                 startActivity(Intent(ctx, TunerActivity::class.java)); true
             }

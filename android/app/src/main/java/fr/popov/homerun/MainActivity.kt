@@ -14,7 +14,6 @@ import android.os.Looper
 import android.util.Rational
 import android.view.GestureDetector
 import android.view.Gravity
-import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -1097,23 +1096,53 @@ class MainActivity : AppCompatActivity() {
         if (event.action == KeyEvent.ACTION_DOWN) {
             bumpUi()
             if (handleKey(event.keyCode, event)) return true
-        } else if (event.action == KeyEvent.ACTION_UP && isHandledKey(event.keyCode)) return true
+        } else if (event.action == KeyEvent.ACTION_UP && (isHandledKey(event.keyCode) || userAction(event) != null)) return true
         return super.dispatchKeyEvent(event)
     }
 
     /** Gâchettes des manettes qui n'envoient qu'un axe (pas de bouton L2 / R2). */
-    private var trigDown = 0
+    private val triggers = TriggerKeys { dispatchKeyEvent(it) }
     override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
-        if (ev.isFromSource(InputDevice.SOURCE_JOYSTICK) && ev.action == MotionEvent.ACTION_MOVE &&
-            ev.device?.hasKeys(KeyEvent.KEYCODE_BUTTON_L2)?.get(0) == false) {
-            val now = (if (maxOf(ev.getAxisValue(MotionEvent.AXIS_LTRIGGER), ev.getAxisValue(MotionEvent.AXIS_BRAKE)) > 0.4f) 1 else 0) or
-                (if (maxOf(ev.getAxisValue(MotionEvent.AXIS_RTRIGGER), ev.getAxisValue(MotionEvent.AXIS_GAS)) > 0.4f) 2 else 0)
-            val press = now and trigDown.inv()
-            trigDown = now
-            for ((bit, k) in listOf(1 to KeyEvent.KEYCODE_BUTTON_L2, 2 to KeyEvent.KEYCODE_BUTTON_R2))
-                if (press and bit != 0) dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, k))
-        }
+        triggers.onMotion(ev)
         return super.dispatchGenericMotionEvent(ev)
+    }
+
+    /** Liste ou commandes affichées : ces touches y gardent leur rôle, même affectées ailleurs. */
+    private val navKeys = setOf(
+        KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+        KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE,
+        KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B,
+    )
+
+    /** Rôle choisi dans Paramètres › Manette / télécommande, null si la touche garde celui d'origine. */
+    private fun userAction(e: KeyEvent): KeyAction? =
+        if (isDigit(e.keyCode) || (uiVisible && e.keyCode in navKeys)) null else KeyMap.user(this, KeyMap.id(e))
+
+    private fun runAction(a: KeyAction) {
+        when (a) {
+            KeyAction.NONE -> {}
+            KeyAction.OK -> if (uiVisible) hideUi() else showUi(true)
+            KeyAction.CHUP -> zap(1)
+            KeyAction.CHDOWN -> zap(-1)
+            KeyAction.LAST -> lastCh?.let { playCh(it) }
+            KeyAction.VOLUP, KeyAction.VOLDOWN -> (getSystemService(AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(
+                android.media.AudioManager.STREAM_MUSIC,
+                if (a == KeyAction.VOLUP) android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER,
+                android.media.AudioManager.FLAG_SHOW_UI)
+            KeyAction.MUTE -> btnMute.performClick()
+            KeyAction.PAUSE -> togglePause()
+            KeyAction.LIVE -> tsLive()
+            KeyAction.GUIDE -> openGuide()
+            KeyAction.RECS -> startActivity(Intent(this, RecordingsActivity::class.java))
+            KeyAction.RECORD -> recMenu()
+            KeyAction.INFO -> showHud(true)
+            KeyAction.PIP -> pipMenu()
+            KeyAction.SWAP -> if (pip != null) swapPip()
+            KeyAction.AUDIO -> flash(Tracks.cycleAudio(this, if (soundOnPip) pip else mp) ?: getString(R.string.trk_none))
+            KeyAction.SUBS -> flash(Tracks.cycleSpu(this, if (soundOnPip) pip else mp) ?: getString(R.string.trk_none))
+            KeyAction.LIST -> toggleUi()
+            KeyAction.SETTINGS -> startActivity(Intent(this, SettingsActivity::class.java))
+        }
     }
 
     private val ownKeys = setOf(
@@ -1152,6 +1181,13 @@ class MainActivity : AppCompatActivity() {
             h.postDelayed(hideHudRun, 4000)
             h.removeCallbacks(digitsRun)
             h.postDelayed(digitsRun, if (digits.length >= 3) 200 else 1500)
+            return true
+        }
+        userAction(e)?.let { a ->
+            if (e.repeatCount > 0 && !a.repeats) return true
+            val before = curCh
+            runAction(a)
+            if (curCh != before && before != null) lastCh = before
             return true
         }
         if (k in padKeys && e.repeatCount > 0) return true          // bouton maintenu : une seule action

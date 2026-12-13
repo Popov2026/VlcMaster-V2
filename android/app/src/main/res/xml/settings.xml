@@ -160,6 +160,11 @@
             app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false" />
         <Preference
+            app:key="remote"
+            app:title="@string/km_tab"
+            app:summary="@string/km_sum"
+            app:iconSpaceReserved="false" />
+        <Preference
             app:key="ch_showall"
             app:title="@string/ch_showall"
             app:iconSpaceReserved="false" />
