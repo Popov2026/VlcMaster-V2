@@ -20,6 +20,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var tunerWC: TunerWindowController?
     private var settingsWC: SettingsWindowController?
     private var recPlayers: [RecPlayerWindowController] = []
+    /** Onglet Manette / télécommande des Paramètres, une fois ouverts. */
+    var keyMapPage: KeyMapPage? { settingsWC?.keys }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         L10n.setup()
@@ -92,7 +94,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /** Manette dans une autre fenêtre : touches sans équivalent au clavier ; false = touche ordinaire. */
     func padInWindow(_ w: NSWindow, _ b: PadButton) -> Bool {
         if w === guideWC?.window {
-            if b == .y || b == .b { w.performClose(nil); return true }
+            let a = KeyMap.user[b.id]
+            if (b == .y && a == nil) || b == .b || (b.key == nil && (a == .guide || a == .back)) { w.performClose(nil); return true }
             return false
         }
         if w === recsWC?.window {

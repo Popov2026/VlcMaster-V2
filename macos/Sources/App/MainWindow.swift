@@ -1699,11 +1699,50 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         openPip(channels[(i + 1) % channels.count])
     }
 
+    /** Action choisie par l'utilisateur pour une touche ou un bouton. */
+    func run(_ a: KeyAction, repeated: Bool) {
+        if repeated && !a.repeats { return }
+        if nav {                                                 // choix d'une chaîne dans la liste
+            switch a {
+            case .ok: _ = navKey(36); return
+            case .chup, .volup: _ = navKey(126); return
+            case .chdown, .voldown: _ = navKey(125); return
+            case .back: navClose(); return
+            default: break
+            }
+        }
+        switch a {
+        case .none: break
+        case .ok: if digits.isEmpty { navOpen() } else { digitsTimeout() }
+        case .chup: zap(1)
+        case .chdown: zap(-1)
+        case .volup: changeVolume(5)
+        case .voldown: changeVolume(-5)
+        case .mute: toggleMute()
+        case .pause: togglePause()
+        case .live: backToLive()
+        case .guide: openGuide()
+        case .recs: openRecordings()
+        case .record: padRecord()
+        case .info: showInfo()
+        case .pip: padPip()
+        case .swap: if pip != nil { swapPip() }
+        case .audio: cycleAudio()
+        case .subs: cycleSpu()
+        case .full: toggleFullScreen()
+        case .back: if fullScreen { toggleFullScreen() }
+        case .list: toggleList()
+        case .settings: openSettings()
+        case .size: nextSize()
+        }
+    }
+
     func pad(_ b: PadButton, repeated: Bool) {
         if nav {
             if b == .menu { navClose(); return }
             if let k = b.key, navKey(k.code) { return }
         }
+        if let a = KeyMap.user[b.id] { run(a, repeated: repeated); return }   // rôle choisi dans les Paramètres
         if repeated && b != .up && b != .down { return }          // bouton maintenu : le volume, pas le zapping
         switch b {
         case .up: changeVolume(5)
@@ -1730,6 +1769,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         let mods = e.modifierFlags.intersection([.command, .control, .option])
         if !mods.isEmpty { return false }
         if nav, digits.isEmpty, navKey(e.keyCode) { return true }
+        let kid = KeyMap.id(e)
+        if let a = KeyMap.user[kid], !KeyMap.isDigit(kid), digits.isEmpty || e.keyCode != 36 { run(a, repeated: e.isARepeat); return true }
         switch e.keyCode {
         case 126, 116: zap(-1); return true          // ↑, Page préc.
         case 125, 121: zap(1); return true           // ↓, Page suiv.

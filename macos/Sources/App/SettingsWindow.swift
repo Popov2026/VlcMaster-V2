@@ -6,7 +6,9 @@ private final class FlippedView: NSView {
 }
 
 /** Paramètres (lecture, guide et enregistrement, interface, HDHomeRun et mises à jour). */
-final class SettingsWindowController: NSWindowController, NSWindowDelegate {
+final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTabViewDelegate {
+    let keys = KeyMapPage()
+    private let tabs = NSTabView()
     private let url = NSTextField(string: "")
     private let plSel = NSPopUpButton()
     private let plName = NSTextField(string: "")
@@ -51,9 +53,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private var chosenDir: URL?
 
     init() {
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 760),
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 672, height: 800),
                          styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
-        w.minSize = NSSize(width: 640, height: 400)
+        w.minSize = NSSize(width: 672, height: 420)
         w.title = L("settings")
         w.isReleasedWhenClosed = false
         super.init(window: w)
@@ -201,16 +203,18 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
                                           UI.button(L("set_apply"), self, #selector(apply))])
         buttons.edgeInsets = NSEdgeInsets(top: 8, left: 20, bottom: 12, right: 20)
         buttons.translatesAutoresizingMaskIntoConstraints = false
-        cv.addSubview(sv)
-        cv.addSubview(buttons)
+        // Deux onglets : les réglages (avec Annuler / Appliquer), la manette et la télécommande (appliqué tout de suite)
+        let gen = NSView()
+        gen.addSubview(sv)
+        gen.addSubview(buttons)
         NSLayoutConstraint.activate([
-            sv.leadingAnchor.constraint(equalTo: cv.leadingAnchor),
-            sv.trailingAnchor.constraint(equalTo: cv.trailingAnchor),
-            sv.topAnchor.constraint(equalTo: cv.topAnchor),
+            sv.leadingAnchor.constraint(equalTo: gen.leadingAnchor),
+            sv.trailingAnchor.constraint(equalTo: gen.trailingAnchor),
+            sv.topAnchor.constraint(equalTo: gen.topAnchor),
             sv.bottomAnchor.constraint(equalTo: buttons.topAnchor),
-            buttons.leadingAnchor.constraint(equalTo: cv.leadingAnchor),
-            buttons.trailingAnchor.constraint(equalTo: cv.trailingAnchor),
-            buttons.bottomAnchor.constraint(equalTo: cv.bottomAnchor),
+            buttons.leadingAnchor.constraint(equalTo: gen.leadingAnchor),
+            buttons.trailingAnchor.constraint(equalTo: gen.trailingAnchor),
+            buttons.bottomAnchor.constraint(equalTo: gen.bottomAnchor),
             doc.leadingAnchor.constraint(equalTo: sv.contentView.leadingAnchor),
             doc.topAnchor.constraint(equalTo: sv.contentView.topAnchor),
             doc.widthAnchor.constraint(equalTo: sv.contentView.widthAnchor),
@@ -219,6 +223,30 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             st.topAnchor.constraint(equalTo: doc.topAnchor),
             st.bottomAnchor.constraint(equalTo: doc.bottomAnchor),
         ])
+        for (t, v) in [(L("settings"), gen), (L("km_tab"), keys.view)] {
+            let it = NSTabViewItem(identifier: t)
+            it.label = t
+            it.view = v
+            tabs.addTabViewItem(it)
+        }
+        tabs.delegate = self
+        tabs.translatesAutoresizingMaskIntoConstraints = false
+        cv.addSubview(tabs)
+        NSLayoutConstraint.activate([
+            tabs.leadingAnchor.constraint(equalTo: cv.leadingAnchor, constant: 8),
+            tabs.trailingAnchor.constraint(equalTo: cv.trailingAnchor, constant: -8),
+            tabs.topAnchor.constraint(equalTo: cv.topAnchor, constant: 8),
+            tabs.bottomAnchor.constraint(equalTo: cv.bottomAnchor, constant: -8),
+        ])
+    }
+
+    func tabView(_ tabView: NSTabView, didSelect item: NSTabViewItem?) {
+        if item?.view === keys.view { keys.shown() } else { keys.hidden() }
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        keys.hidden()
+        tabs.selectTabViewItem(at: 0)
     }
 
     func showAndLoad() {

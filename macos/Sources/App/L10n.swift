@@ -14,6 +14,7 @@ import AppKit
  *   RecordingsWindow.swift  liste des enregistrements et lecteur avec reprise
  *   TunerWindow.swift       infos tuner, firmware, scan des chaînes             ↔ src/tuner.h
  *   SettingsWindow.swift    Paramètres
+ *   KeyMap.swift            rôle des touches et boutons, onglet d'affectation  ↔ src/keymap.h
  * Cœur sans interface : Sources/Core (testé par `swift test`).
  */
 
