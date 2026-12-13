@@ -363,9 +363,8 @@ class MainActivity : AppCompatActivity() {
         Ac4.stop()
         Timeshift.stop()
         tsReset()
-        hideStatus()
         hud.visibility = View.GONE
-        flash(getString(R.string.stopped))
+        showStatus(getString(R.string.stopped))          // gardé jusqu'à la prochaine lecture
     }
 
     /** Chaîne regardée juste avant celle-ci.   (↔ PlayLast) */
@@ -1016,13 +1015,27 @@ class MainActivity : AppCompatActivity() {
         controls.visibility = View.VISIBLE
         hud.visibility = View.GONE
         if (focusList) {
-            val pos = cur.coerceAtLeast(0)
-            (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(pos, list.height / 3)
-            list.post { list.findViewHolderForAdapterPosition(pos)?.itemView?.requestFocus() ?: list.requestFocus() }
+            focusChannel()
         } else {
             findViewById<View>(R.id.btnList).requestFocus()
         }
         bumpUi()
+    }
+
+    private fun focusChannel() {
+        val pos = cur.coerceAtLeast(0)
+        (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(pos, list.height / 3)
+        list.post { list.findViewHolderForAdapterPosition(pos)?.itemView?.requestFocus() ?: list.requestFocus() }
+    }
+
+    /** Interface affichée mais rien de choisi (première touche après le doigt, liste rechargée) : on rend la main à la liste. */
+    private fun regainFocus(k: Int): Boolean {
+        val f = currentFocus
+        if (!uiVisible || (f != null && f !== touch && f.isShown) || k !in setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER)) return false
+        if (panel.visibility == View.VISIBLE) focusChannel() else findViewById<View>(R.id.btnList).requestFocus()
+        bumpUi()
+        return true
     }
 
     private fun hideUi() {
@@ -1192,7 +1205,7 @@ class MainActivity : AppCompatActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) {
             bumpUi()
-            if (handleKey(event.keyCode, event)) return true
+            if (handleKey(event.keyCode, event) || regainFocus(event.keyCode)) return true
         } else if (event.action == KeyEvent.ACTION_UP && (isHandledKey(event.keyCode) || userAction(event) != null)) return true
         return super.dispatchKeyEvent(event)
     }
