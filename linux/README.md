@@ -37,7 +37,10 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
 - **Fenêtre** : L = afficher / masquer la liste des chaînes, H = masquer toute l'interface, B = bordure fine
   (fenêtre sans barre de titre), T = taille prédéfinie suivante de l'image (« 1080p, 720p, 480p, 240p » par
   défaut, ⚙ › Interface ; aussi au clic droit sur l'image) : la fenêtre est redimensionnée pour que l'image ait
-  exactement cette taille, sans dépasser l'écran.  HUD (I) affiché 3 s à chaque chaîne, durée réglable (0 = jamais).
+  exactement cette taille, sans dépasser l'écran.  Tirer le coin bas droit de l'image à la souris
+  redimensionne la fenêtre aux proportions de l'image affichée ; par les autres coins ou les bords, la fenêtre prend ces
+  proportions dès que la souris s'arrête (GTK 4 ne permet pas de les imposer pendant le geste).  Une fenêtre ainsi
+  ajustée le reste quand le format de l'image, la liste ou le cadre changent.  HUD (I) affiché 3 s à chaque chaîne, durée réglable (0 = jamais).
 - **Détection du HDHomeRun** : ⚙ Paramètres › « Détecter le HDHomeRun » diffuse la requête de découverte de
   SiliconDust (UDP, port 65001) vers 255.255.255.255 et l'adresse de diffusion de chaque carte réseau, deux fois,
   puis confirme chaque réponse par `http://IP/discover.json`.  Un tuner : sa `lineup.m3u` devient la playlist
@@ -253,7 +256,7 @@ mettre la constante à jour.
 - Enregistrements (programmés ou non) : ils s'arrêtent si l'appli est fermée (confirmation demandée).
 - Pas de télécommande infrarouge / LIRC. Manette et télécommande USB : essayées avec une manette virtuelle (uinput), pas avec un
   vrai appareil.
-- Bordure fine et tailles prédéfinies : dépendent du gestionnaire de fenêtres (sous Wayland, la position n'est
+- Bordure fine, tailles prédéfinies et fenêtre aux proportions de l'image : dépendent du gestionnaire de fenêtres (sous Wayland, la position n'est
   pas choisie par l'appli) ; non essayées sur un vrai bureau.
 - Son AC-4 : relais essayé en intégration continue seulement (chaîne sans son lisible simulée) ; aucune vraie
   chaîne ATSC 3.0 n'a pu être essayée.  ffmpeg AC-4 fourni pour x86_64 uniquement.

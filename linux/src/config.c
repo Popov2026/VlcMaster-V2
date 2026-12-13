@@ -79,6 +79,7 @@ void cfg_load(void)
     cfg.pip_size = CLAMP(get_i(k, "pip_size", 30), 15, 50);
     cfg.sizes = get_s(k, "sizes", "1080p, 720p, 480p, 240p");
     cfg.size_idx = get_i(k, "size_index", -1);
+    cfg.fit = get_i(k, "fit_window", 0) != 0;
     cfg.pl_cur = CLAMP(get_i(k, "pl_cur", 0), 0, NPL - 1);
     for (int i = 0; i < NPL; i++) {
         char key[24];
@@ -138,6 +139,7 @@ void cfg_save(void)
     g_key_file_set_integer(k, GROUP, "pip_size", cfg.pip_size);
     g_key_file_set_string(k, GROUP, "sizes", cfg.sizes);
     g_key_file_set_integer(k, GROUP, "size_index", cfg.size_idx);
+    g_key_file_set_integer(k, GROUP, "fit_window", cfg.fit);
     cfg_set(&cfg.pl_url[cfg.pl_cur], cfg.playlist_url);
     cfg_set(&cfg.pl_last[cfg.pl_cur], cfg.last_channel);
     cfg_set(&cfg.pl_group[cfg.pl_cur], cfg.group);

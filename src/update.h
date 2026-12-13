@@ -90,6 +90,7 @@ static void BannerShow(int on)
     if (on == g_bannerOn) { if (on) InvalidateRect(g_banner, NULL, TRUE); return; }
     g_bannerOn = on;
     LayoutMain();
+    FitApply();
     if (on) InvalidateRect(g_banner, NULL, TRUE);
 }
 

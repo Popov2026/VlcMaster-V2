@@ -674,6 +674,7 @@ static gboolean aspect_cb(gpointer p)
     (void)p;
     ui.aspect_id = 0;
     video_update_aspect(ui.vo);
+    fit_refresh();
     if (app.pip_idx >= 0) video_update_aspect(ui.pvo);
     return G_SOURCE_REMOVE;
 }
@@ -721,6 +722,7 @@ static gboolean on_vlc_event(gpointer p)
         case libvlc_MediaPlayerVout:
             hide_status();
             video_update_aspect(ui.vo);
+            fit_refresh();
             if (!ui.aspect_id) ui.aspect_id = g_timeout_add(2000, aspect_cb, NULL);
             break;
         case libvlc_MediaPlayerESAdded:
@@ -1390,6 +1392,167 @@ static void apply_visibility(void)
     gtk_widget_set_visible(bar_sw, (!fs && !ui.ui_hidden) || ui.peek);
 }
 
+/* ---- fenêtre aux proportions de l'image --------------------------------- */
+/* Tirer le coin bas droit de l'image redimensionne la fenêtre en direct, proportions gardées.  Les autres coins et
+   les bords de la fenêtre passent par le gestionnaire de fenêtres (GTK 4 ne permet ni de déplacer la fenêtre, ni de
+   lui imposer des proportions) : elle prend celles de l'image dès que la souris s'arrête. */
+static struct { int v, seen_w, seen_h, ov_w, ov_h; guint id, later; double dx, dy, x0, y0; gboolean drag; } fit;
+
+static gboolean fit_free_window(void)                      /* ni plein écran, ni agrandie, ni ancrée à un bord */
+{
+    if (gtk_window_is_fullscreen(app.win) || gtk_window_is_maximized(app.win)) return FALSE;
+    GdkSurface *sf = gtk_native_get_surface(GTK_NATIVE(app.win));
+    return sf && !(gdk_toplevel_get_state(GDK_TOPLEVEL(sf)) &
+                   (GDK_TOPLEVEL_STATE_TILED | GDK_TOPLEVEL_STATE_TOP_TILED | GDK_TOPLEVEL_STATE_BOTTOM_TILED |
+                    GDK_TOPLEVEL_STATE_LEFT_TILED | GDK_TOPLEVEL_STATE_RIGHT_TILED));
+}
+
+static void fit_seen(int w, int h)
+{
+    fit.seen_w = w;
+    fit.seen_h = h;
+    fit.ov_w = gtk_widget_get_width(ui.overlay);
+    fit.ov_h = gtk_widget_get_height(ui.overlay);
+}
+
+/* Fenêtre dimensionnée pour une image large de v, dans la limite de l'écran. */
+static void fit_window(int v)
+{
+    double r = gtk_aspect_frame_get_ratio(GTK_ASPECT_FRAME(ui.frame));
+    int ww = gtk_widget_get_width(GTK_WIDGET(app.win)), wh = gtk_widget_get_height(GTK_WIDGET(app.win));
+    int ex = MAX(0, ww - gtk_widget_get_width(ui.overlay)), ey = MAX(0, wh - gtk_widget_get_height(ui.overlay));
+    if (ui.peek && (ui.ui_hidden || gtk_window_is_fullscreen(app.win))) ey = MAX(0, ey - gtk_widget_get_height(bar_sw));   /* barre passagère */
+    GdkSurface *sf = gtk_native_get_surface(GTK_NATIVE(app.win));
+    GdkMonitor *mon = sf ? gdk_display_get_monitor_at_surface(gtk_widget_get_display(GTK_WIDGET(app.win)), sf) : NULL;
+    if (r <= 0 || ww <= 0) return;
+    if (mon) {
+        GdkRectangle g;
+        gdk_monitor_get_geometry(mon, &g);
+        v = MIN(v, g.width - ex);
+        v = MIN(v, (int)((g.height - ey) * r));
+    }
+    v = MAX(v, 240);
+    int w = v + ex, h = (int)(v / r + 0.5) + ey;
+    gtk_window_set_default_size(app.win, w, h);
+    fit_seen(w, h);
+    if (hr_debug && !fit.drag) g_message("fenêtre ajustée : image %d×%d (%.3f), fenêtre %d×%d", v, h - ey, r, w, h);
+}
+
+static gboolean fit_later_cb(gpointer p)
+{
+    (void)p;
+    fit.later = 0;
+    if (!cfg.fit || !fit_free_window()) return G_SOURCE_REMOVE;
+    if (!fit.v) fit.v = gtk_widget_get_width(ui.overlay);
+    fit_window(fit.v);
+    return G_SOURCE_REMOVE;
+}
+
+/* Format de l'image, liste ou cadre changés : la fenêtre ajustée le reste, l'image gardant sa largeur. */
+static void fit_refresh(void)
+{
+    if (!cfg.fit || fit.drag) return;
+    if (fit.later) g_source_remove(fit.later);
+    fit.later = g_timeout_add(200, fit_later_cb, NULL);    /* une fois la nouvelle mise en page faite */
+}
+
+/* Fenêtre redimensionnée par ses bords : proportions de l'image quand la souris s'arrête. */
+static gboolean fit_resized(gpointer p)
+{
+    (void)p;
+    fit.id = 0;
+    int w = gtk_widget_get_width(GTK_WIDGET(app.win)), h = gtk_widget_get_height(GTK_WIDGET(app.win));
+    if (fit.drag || fit.later || (w == fit.seen_w && h == fit.seen_h)) return G_SOURCE_REMOVE;
+    if (!fit_free_window()) {
+        if (!gtk_window_is_fullscreen(app.win) && !gtk_window_is_maximized(app.win)) cfg.fit = FALSE;   /* ancrée */
+        return G_SOURCE_REMOVE;
+    }
+    double r = gtk_aspect_frame_get_ratio(GTK_ASPECT_FRAME(ui.frame));
+    int vw = gtk_widget_get_width(ui.overlay), vh = gtk_widget_get_height(ui.overlay), byh = (int)(vh * r + 0.5);
+    gboolean dw = w != fit.seen_w, dh = h != fit.seen_h;
+    fit.v = dw && !dh ? vw : dh && !dw ? byh : MAX(vw, byh);
+    cfg.fit = TRUE;
+    cfg.size_idx = -1;
+    fit_window(fit.v);
+    return G_SOURCE_REMOVE;
+}
+
+static void on_win_size(GObject *o, GParamSpec *ps, gpointer ud)
+{
+    (void)o; (void)ps; (void)ud;
+    if (fit.drag) return;
+    if (!fit.seen_w) return;                               /* pas encore affichée */
+    if (fit.id) g_source_remove(fit.id);
+    fit.id = g_timeout_add(350, fit_resized, NULL);
+}
+
+static gboolean fit_start(gpointer p)                      /* taille de départ, une fois la fenêtre affichée */
+{
+    (void)p;
+    fit_seen(gtk_widget_get_width(GTK_WIDGET(app.win)), gtk_widget_get_height(GTK_WIDGET(app.win)));
+    fit_refresh();
+    return G_SOURCE_REMOVE;
+}
+
+/* Coin de l'image (ou de la zone vidéo) sous le point : bit 0 droite, bit 1 bas ; -1 ailleurs. */
+static int fit_corner(double x, double y)
+{
+    if (!fit_free_window()) return -1;
+    double W = gtk_widget_get_width(ui.overlay), H = gtk_widget_get_height(ui.overlay);
+    double r = gtk_aspect_frame_get_ratio(GTK_ASPECT_FRAME(ui.frame)), bx = 0, by = 0, g = 18;
+    if (W > H * r) bx = (W - H * r) / 2; else by = (H - W / r) / 2;
+    for (int k = 0; k < 2; k++, bx = by = 0) {
+        gboolean l = ABS(x - bx) <= g, rr = ABS(x - (W - bx)) <= g, t = ABS(y - by) <= g, b = ABS(y - (H - by)) <= g;
+        if ((l || rr) && (t || b)) return (rr ? 1 : 0) | (b ? 2 : 0);
+    }
+    return -1;
+}
+
+static void on_fit_begin(GtkGestureDrag *d, double x, double y, gpointer ud)
+{
+    (void)ud;
+    int c = fit_corner(x, y);
+    if (c < 0) { gtk_gesture_set_state(GTK_GESTURE(d), GTK_EVENT_SEQUENCE_DENIED); return; }
+    gtk_gesture_set_state(GTK_GESTURE(d), GTK_EVENT_SEQUENCE_CLAIMED);
+    if (c == 3) {                                          /* bas droit : nous-mêmes, en direct */
+        fit.drag = TRUE;
+        fit.x0 = x;
+        fit.y0 = y;
+        fit.dx = gtk_widget_get_width(ui.overlay) - x;
+        fit.dy = gtk_widget_get_height(ui.overlay) - y;
+        return;
+    }
+    static const GdkSurfaceEdge edge[3] = { GDK_SURFACE_EDGE_NORTH_WEST, GDK_SURFACE_EDGE_NORTH_EAST, GDK_SURFACE_EDGE_SOUTH_WEST };
+    GdkSurface *sf = gtk_native_get_surface(GTK_NATIVE(app.win));
+    graphene_point_t in = GRAPHENE_POINT_INIT((float)x, (float)y), out;
+    double tx = 0, ty = 0;
+    if (!sf || !gtk_widget_compute_point(ui.overlay, GTK_WIDGET(app.win), &in, &out)) return;
+    gtk_native_get_surface_transform(GTK_NATIVE(app.win), &tx, &ty);
+    gdk_toplevel_begin_resize(GDK_TOPLEVEL(sf), edge[c], gtk_gesture_get_device(GTK_GESTURE(d)), GDK_BUTTON_PRIMARY,
+                              out.x + tx, out.y + ty, gtk_event_controller_get_current_event_time(GTK_EVENT_CONTROLLER(d)));
+    gtk_event_controller_reset(GTK_EVENT_CONTROLLER(d));
+}
+
+static void on_fit_update(GtkGestureDrag *d, double ox, double oy, gpointer ud)
+{
+    (void)d; (void)ud;
+    if (!fit.drag || (ABS(ox) < 3 && ABS(oy) < 3)) return;
+    double r = gtk_aspect_frame_get_ratio(GTK_ASPECT_FRAME(ui.frame));
+    double vw = fit.x0 + ox + fit.dx, vh = fit.y0 + oy + fit.dy;
+    fit.v = (int)MAX(vw, vh * r);
+    cfg.fit = TRUE;
+    cfg.size_idx = -1;
+    fit_window(fit.v);
+}
+
+static void on_fit_end(GtkGestureDrag *d, double ox, double oy, gpointer ud)
+{
+    (void)d; (void)ox; (void)oy; (void)ud;
+    if (!fit.drag) return;
+    fit.drag = FALSE;
+    if (cfg.fit) { fit_refresh(); cfg_save(); }
+}
+
 static void toggle_fullscreen(void)
 {
     if (gtk_window_is_fullscreen(app.win)) gtk_window_unfullscreen(app.win);
@@ -1403,6 +1566,7 @@ static void on_fullscreen_changed(GObject *o, GParamSpec *ps, gpointer ud)
     if (fs) gtk_widget_add_css_class(ui.overlay, "fullscreen");
     else gtk_widget_remove_css_class(ui.overlay, "fullscreen");
     apply_visibility();
+    if (!fs) fit_refresh();
 }
 
 static gboolean peek_off(gpointer p)
@@ -1421,7 +1585,9 @@ static void on_motion(GtkEventControllerMotion *c, double x, double y, gpointer 
     static double lx = -1, ly = -1;
     if (ABS(x - lx) < 2 && ABS(y - ly) < 2) return;
     lx = x; ly = y;
-    gtk_widget_set_cursor(ui.overlay, NULL);
+    int corner = fit_corner(x, y);
+    if (corner >= 0) gtk_widget_set_cursor_from_name(ui.overlay, corner == 0 || corner == 3 ? "nwse-resize" : "nesw-resize");
+    else gtk_widget_set_cursor(ui.overlay, NULL);
     if (!gtk_window_is_fullscreen(app.win) && !ui.ui_hidden) return;
     ui.peek = TRUE;
     apply_visibility();
@@ -1434,6 +1600,7 @@ static void toggle_panel(void)
     if (gtk_window_is_fullscreen(app.win) || ui.ui_hidden) { ui.ui_hidden = FALSE; cfg.panel = TRUE; }
     else cfg.panel = !cfg.panel;
     apply_visibility();
+    fit_refresh();
     cfg_save();
 }
 
@@ -1468,6 +1635,7 @@ static void set_thin(gboolean on)
     if (on == cfg.thin) return;
     cfg.thin = on;
     gtk_window_set_decorated(app.win, !on);
+    fit_refresh();
     cfg_save();
     app_flash(T(on ? S_thin_on : S_thin_off));
 }
@@ -1512,6 +1680,8 @@ static void apply_size(int idx)
         if (h > g.height) { h = g.height; clipped = TRUE; }
     }
     gtk_window_set_default_size(app.win, w, h);
+    fit_seen(w, h);
+    cfg.fit = FALSE;
     cfg.size_idx = idx;
     cfg_save();
     if (hr_debug) g_message("taille : image %d×%d, fenêtre %d×%d (avant %d×%d, image %d×%d)", ps[idx].w, ps[idx].h, w, h, ww, wh, vw, vh);
@@ -2140,6 +2310,12 @@ static void build_ui(void)
     GtkEventController *sc = gtk_event_controller_scroll_new(GTK_EVENT_CONTROLLER_SCROLL_VERTICAL);
     g_signal_connect(sc, "scroll", G_CALLBACK(on_scroll), NULL);
     gtk_widget_add_controller(ui.overlay, sc);
+    GtkGesture *fg = gtk_gesture_drag_new();               /* coins de l'image : redimensionner la fenêtre */
+    gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(fg), GTK_PHASE_CAPTURE);
+    g_signal_connect(fg, "drag-begin", G_CALLBACK(on_fit_begin), NULL);
+    g_signal_connect(fg, "drag-update", G_CALLBACK(on_fit_update), NULL);
+    g_signal_connect(fg, "drag-end", G_CALLBACK(on_fit_end), NULL);
+    gtk_widget_add_controller(ui.overlay, GTK_EVENT_CONTROLLER(fg));
     GtkEventController *mo = gtk_event_controller_motion_new();
     g_signal_connect(mo, "motion", G_CALLBACK(on_motion), NULL);
     gtk_widget_add_controller(ui.overlay, mo);
@@ -2271,7 +2447,10 @@ static void on_activate(GtkApplication *ga, gpointer ud)
     build_ui();
     create_players();
     apply_volume();
+    g_signal_connect(app.win, "notify::default-width", G_CALLBACK(on_win_size), NULL);
+    g_signal_connect(app.win, "notify::default-height", G_CALLBACK(on_win_size), NULL);
     gtk_window_present(app.win);
+    g_timeout_add(800, fit_start, NULL);
     gtk_widget_grab_focus(ui.overlay);
     if (app.vlc) app_reload_playlist();
     sched_init();

@@ -61,6 +61,7 @@ typedef struct {
     int audio_delay;                             /* synchro audio en ms (−10000…10000) */
     int pip_size;                                /* largeur du PIP en % de l'image (15…50) */
     char *sizes;                                 /* tailles prédéfinies de l'image (« 1080p, 720p, 1280x720 ») */
+    gboolean fit;                                /* fenêtre ajustée aux proportions de l'image */
     int size_idx;                                /* dernière taille choisie (T), -1 = aucune */
     /* playlists mémorisées : playlist_url, last_channel et group sont ceux de la playlist pl_cur */
     int pl_cur;

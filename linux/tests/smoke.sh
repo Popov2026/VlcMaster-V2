@@ -196,3 +196,31 @@ if sudo -n test -w /dev/uinput 2>/dev/null; then
 else
   echo "Essai de la manette sauté : /dev/uinput indisponible."
 fi
+
+# ---- fenêtre aux proportions de l'image : on tire le coin bas droit de l'image à la souris (xdotool)
+if command -v xdotool >/dev/null; then
+  xvfb-run -a -s "-screen 0 1600x1000x24" sh -c '
+    "$0" > "$1" 2>&1 &
+    pid=$!
+    sleep 12
+    w=$(xdotool search --name "HomeRun" | tail -1)
+    eval "$(xdotool getwindowgeometry --shell "$w")"
+    echo "fenêtre avant : $X,$Y ${WIDTH}x${HEIGHT}"
+    # coin bas droit de la zone vidéo : bord droit de la fenêtre, au-dessus de la barre de commandes
+    for dy in 40 46 52 58 64 70 76 82 88; do
+      x=$((X + WIDTH - 12)); y=$((Y + HEIGHT - dy))
+      xdotool mousemove $x $y; sleep 0.2
+      xdotool mousedown 1; sleep 0.1
+      for k in 1 2 3 4 5 6; do xdotool mousemove $((x + 15 * k)) $((y + 4 * k)); sleep 0.1; done
+      xdotool mouseup 1; sleep 0.8
+      grep -q "fenêtre ajustée" "$1" && break
+    done
+    xdotool getwindowgeometry "$w"
+    sleep 1
+    ffmpeg -loglevel error -y -f x11grab -video_size 1600x1000 -i "$DISPLAY" -frames:v 1 "$2" || true
+    kill $pid; wait $pid || true
+  ' "$BIN" "$OUT/fit.log" "$OUT/fit.png"
+  cat "$OUT/fit.log"
+  grep -q "fenêtre ajustée : image .*(1.778)" "$OUT/fit.log" || { echo "ÉCHEC fenêtre : pas aux proportions de l'image"; exit 1; }
+  echo "Essai du redimensionnement par le coin de l'image réussi."
+fi

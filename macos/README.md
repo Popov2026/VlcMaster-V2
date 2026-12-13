@@ -29,6 +29,8 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
   glissant l'image ; **▣ Taille** (bouton ou Z = taille suivante, ⌥-clic ou clic droit sur l'image = liste) :
   l'image prend exactement une taille prédéfinie, en pixels de l'écran (`1080p, 720p, 480p, 240p` par défaut, ou
   `1280x720`…, ⚙ › Interface), dans la limite de l'écran (message « limitée par l'écran »).
+  Tirer un **coin de l'image** (ou un bord de la fenêtre) règle sa taille en gardant les proportions de l'image affichée ;
+  la fenêtre ainsi ajustée le reste quand le format de l'image, la liste ou le cadre changent.
 - **Guide TV** (G) : `discover.json` → `DeviceAuth` → `api.hdhomerun.com/api/guide.php`, pages enchaînées
   avec `&Start=` jusqu'à ~24 h, en **IPv4** (framework Network : en IPv6, que macOS préfère, le service ne reconnaît
   pas le tuner ; si l'IPv4 est injoignable, requête ordinaire) ; une réponse qui n'est pas un guide est affichée
@@ -252,4 +254,5 @@ Développé **sans Mac** : seule la CI compile et teste. Rien n'a été lancé s
 - Enregistrements programmés : seulement si l'appli est ouverte (pas d'agent en arrière-plan).
 - La mise à jour du firmware du tuner se fait depuis sa page web (bouton « Page du tuner »), comme sous Android.
 - Appli non signée/notarisée par Apple : avertissement Gatekeeper au premier lancement.
+- Redimensionnement par les coins de l'image : compilé, jamais essayé sur un vrai Mac.
 - Manette et touches multimédias : compilées, jamais essayées sur un vrai Mac avec un vrai appareil.

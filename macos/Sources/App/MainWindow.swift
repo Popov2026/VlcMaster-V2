@@ -140,6 +140,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     private let listScroll = NSScrollView()
     private let table = NSTableView()
     private let video = VideoContainer(frame: .zero)
+    private var fitRatio: CGFloat = 16.0 / 9      // proportions de l'image affichée
+    private var fitWidth: CGFloat = 0             // largeur de l'image choisie à la souris (0 : pas encore connue)
+    private var fitSideX = false, fitSideY = false, onCornerCursor = false
     private let osd = UI.label("", size: 15)
     private let recBadge = UI.label("", size: 13, bold: true)
     private let bar = NSStackView()
@@ -350,6 +353,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     }
 
     private func setupPlayers() {
+        main.view.onCorner = { [weak self] e in self?.dragCorner(e) ?? false }
+        Timer.scheduledTimer(timeInterval: 1, target: self, selector: #selector(fitTick), userInfo: nil, repeats: true)
         main.view.onClick = { [weak self] e in
             self?.setSound(pip: false)
             // Bordure fine : glisser l'image déplace la fenêtre
@@ -1075,6 +1080,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     @objc func toggleList() {
         listBox.isHidden.toggle()
         if !fullScreen { Prefs.showList = !listBox.isHidden }
+        fitApply()
     }
 
     // MARK: enregistrement
@@ -1331,6 +1337,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         listBox.isHidden = !Prefs.showList
         bar.isHidden = false
         applyThin()
+        fitApply()
     }
 
     // MARK: premier plan, bordure fine, tailles prédéfinies   (↔ SetTopmost, SetThin, ApplySizePreset)
@@ -1368,6 +1375,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         Prefs.thinBorder.toggle()
         if fullScreen { return }   // appliquée en sortant du plein écran
         applyThin()
+        fitApply()
         if Prefs.thinBorder { showOSD(L("thin_on"), seconds: 4) }
     }
 
@@ -1431,11 +1439,127 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         }
         w.setFrame(f, display: true, animate: false)
         Prefs.sizeIndex = i
+        Prefs.fitWindow = false
         updateSizeButton()
         showOSD(clipped ? L("size_clipped", p.width, p.height) : L("size_osd", p.width, p.height), seconds: 3)
     }
 
+    // MARK: fenêtre aux proportions de l'image   (↔ fitwin.h)
+
+    /** Coin de l'image (ou de la zone vidéo) : côté droit ? côté haut ? */
+    private struct Corner { let right: Bool, top: Bool }
+
+    /** Coin de l'image sous le point (coordonnées de la fenêtre), nil ailleurs ou si la fenêtre n'est pas libre. */
+    private func corner(at p: NSPoint) -> Corner? {
+        guard !fullScreen, floatPanel == nil, let w = window, !w.isZoomed else { return nil }
+        let q = video.convert(p, from: nil), b = video.bounds, g: CGFloat = 18
+        let iw = min(b.width, b.height * fitRatio), ih = min(b.height, b.width / fitRatio)
+        for r in [NSRect(x: b.midX - iw / 2, y: b.midY - ih / 2, width: iw, height: ih), b] {
+            let l = abs(q.x - r.minX) <= g, rr = abs(q.x - r.maxX) <= g
+            let bot = abs(q.y - r.minY) <= g, top = abs(q.y - r.maxY) <= g
+            if b.insetBy(dx: -2, dy: -2).contains(q), l || rr, bot || top { return Corner(right: rr, top: top) }
+        }
+        return nil
+    }
+
+    /** Taille de la fenêtre pour une image large de v, dans les limites de l'écran et de la barre de commandes. */
+    private func fitSize(_ v: CGFloat) -> NSSize {
+        guard let w = window else { return .zero }
+        let vs = video.bounds.size, f = w.frame.size, c = w.contentRect(forFrameRect: w.frame).size
+        let ex = f.width - vs.width, ey = f.height - vs.height
+        let need = w.contentView?.fittingSize ?? .zero
+        let minW = max(w.minSize.width, need.width + f.width - c.width), minH = max(w.minSize.height, need.height + f.height - c.height)
+        var x = v
+        if let sc = (w.screen ?? NSScreen.main)?.visibleFrame { x = min(x, sc.width - ex, (sc.height - ey) * fitRatio) }
+        x = max(x, minW - ex, (minH - ey) * fitRatio).rounded()
+        return NSSize(width: x + ex, height: (x / fitRatio).rounded() + ey)
+    }
+
+    /** Tirer un coin de l'image redimensionne la fenêtre, le coin opposé restant en place. */
+    private func dragCorner(_ e: NSEvent) -> Bool {
+        guard let w = window, e.window === w, let c = corner(at: e.locationInWindow) else { return false }
+        let from = NSEvent.mouseLocation, f0 = w.frame, v0 = video.bounds.size
+        var moved = false
+        while let ev = w.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]), ev.type != .leftMouseUp {
+            let m = NSEvent.mouseLocation
+            let dx = (m.x - from.x) * (c.right ? 1 : -1), dy = (m.y - from.y) * (c.top ? 1 : -1)
+            if !moved, abs(dx) < 3, abs(dy) < 3 { continue }
+            moved = true
+            let s = fitSize(max(v0.width + dx, (v0.height + dy) * fitRatio))
+            w.setFrame(NSRect(x: c.right ? f0.minX : f0.maxX - s.width, y: c.top ? f0.minY : f0.maxY - s.height,
+                              width: s.width, height: s.height), display: true)
+            w.layoutIfNeeded()
+        }
+        if moved { fitDone() }
+        return true
+    }
+
+    /** Fin d'un redimensionnement à la souris : taille libre, ajustée à l'image. */
+    private func fitDone() {
+        let vs = video.bounds.size
+        Prefs.fitWindow = abs(vs.width / fitRatio - vs.height) <= 2
+        fitWidth = vs.width
+        Prefs.sizeIndex = -1
+        updateSizeButton()
+    }
+
+    /** Format de l'image, liste, cadre ou bandeau changés : la fenêtre ajustée le reste, l'image gardant sa largeur. */
+    private func fitApply() {
+        guard Prefs.fitWindow, !fullScreen, floatPanel == nil, let w = window, !w.isZoomed, !w.isMiniaturized, !w.inLiveResize else { return }
+        w.layoutIfNeeded()
+        if fitWidth <= 0 { fitWidth = video.bounds.width }
+        let s = fitSize(fitWidth)
+        var f = NSRect(x: w.frame.minX, y: w.frame.maxY - s.height, width: s.width, height: s.height)
+        if let sc = (w.screen ?? NSScreen.main)?.visibleFrame, f.minY < sc.minY { f.origin.y = sc.minY }
+        if f != w.frame { w.setFrame(f, display: true) }
+    }
+
+    /** Chaque seconde : les proportions de l'image ont-elles changé (autre chaîne, format choisi) ? */
+    @objc private func fitTick() {
+        guard let r = main.imageRatio, abs(r - fitRatio) > 0.004 else { return }
+        fitRatio = r
+        fitApply()
+    }
+
+    func windowWillStartLiveResize(_ notification: Notification) {
+        guard let w = window, notification.object as? NSWindow === w else { return }
+        let m = NSEvent.mouseLocation, f = w.frame, g: CGFloat = 12
+        fitSideX = abs(m.x - f.minX) <= g || abs(m.x - f.maxX) <= g
+        fitSideY = abs(m.y - f.minY) <= g || abs(m.y - f.maxY) <= g
+    }
+
+    /** Bords et coins de la fenêtre : les proportions de l'image sont gardées. */
+    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
+        guard sender === window, sender.inLiveResize, !fullScreen, floatPanel == nil else { return frameSize }
+        let vs = video.bounds.size, f = sender.frame.size
+        let byW = frameSize.width - (f.width - vs.width), byH = (frameSize.height - (f.height - vs.height)) * fitRatio
+        return fitSize(fitSideX && !fitSideY ? byW : fitSideY && !fitSideX ? byH : max(byW, byH))
+    }
+
+    func windowDidEndLiveResize(_ notification: Notification) {
+        guard let w = window, notification.object as? NSWindow === w, !fullScreen, floatPanel == nil else { return }
+        fitDone()
+    }
+
+    /** Curseur diagonal sur les coins de l'image. */
+    private func cornerCursor() {
+        guard let w = window else { return }
+        if let c = corner(at: w.mouseLocationOutsideOfEventStream) {
+            onCornerCursor = true
+            if #available(macOS 15.0, *) {
+                let pos: NSCursor.FrameResizePosition = c.top ? (c.right ? .topRight : .topLeft) : (c.right ? .bottomRight : .bottomLeft)
+                NSCursor.frameResize(position: pos, directions: .all).set()
+            } else {
+                NSCursor.crosshair.set()
+            }
+        } else if onCornerCursor {
+            onCornerCursor = false
+            NSCursor.arrow.set()
+        }
+    }
+
     private func mouseMoved() {
+        cornerCursor()
         guard fullScreen else { return }
         bar.isHidden = false
         NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(autoHideBar), object: nil)
@@ -1458,6 +1582,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
                     self.bannerPage = i.page
                     self.bannerText.stringValue = L("update_banner_mac", i.version)
                     self.banner.isHidden = false
+                    self.fitApply()
                 } else if manual {
                     UI.alert(L("update_none", Prefs.appVersion, i.version))
                 }
@@ -1470,6 +1595,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     @objc private func bannerDownload() {
         if let u = URL(string: bannerURL) { NSWorkspace.shared.open(u) }
         banner.isHidden = true
+        fitApply()
     }
 
     @objc private func bannerNotes() {
@@ -1479,6 +1605,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     @objc private func bannerIgnore() {
         Prefs.skippedVersion = bannerVersion
         banner.isHidden = true
+        fitApply()
     }
 
     // MARK: fenêtres

@@ -28,6 +28,8 @@ macOS 11 Big Sur or newer, Apple Silicon and Intel Macs (universal app arm64 + x
   picture; **▣ Size** (button or Z = next size, ⌥-click or right-click the picture = list): the picture takes exactly
   a preset size, in screen pixels (`1080p, 720p, 480p, 240p` by default, or `1280x720`…, ⚙ › Interface), within
   the screen's limit (message "limited by the screen").
+  Dragging a **corner of the picture** (or a window edge) sets its size while keeping the proportions of the picture shown;
+  a window adjusted this way stays so when the picture format, the list or the border change.
 - **TV guide** (G): `discover.json` → `DeviceAuth` → `api.hdhomerun.com/api/guide.php`, pages chained
   with `&Start=` up to ~24 h, over **IPv4** (Network framework: over IPv6, which macOS prefers, the service does not
   recognise the tuner; if IPv4 is unreachable, ordinary request); an answer that is not a guide is shown
@@ -249,4 +251,5 @@ Developed **without a Mac**: only CI builds and tests. Nothing has been run on a
 - Scheduled recordings: only if the app is open (no background agent).
 - The tuner's firmware update is done from its web page ("Tuner page" button), as on Android.
 - App not signed/notarized by Apple: Gatekeeper warning on first launch.
+- Resizing from the corners of the picture: compiled, never tried on a real Mac.
 - Gamepad and media keys: compiled, never tried on a real Mac with a real device.
