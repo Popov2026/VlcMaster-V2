@@ -2635,6 +2635,13 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         }
         break;
 
+    case WM_NCLBUTTONDOWN:       /* bordure fine : sans cadre, Windows ne lance pas lui-même le redimensionnement */
+        if (ThinFrame() && w >= HTLEFT && w <= HTBOTTOMRIGHT) {
+            SendMessageW(h, WM_SYSCOMMAND, SC_SIZE | (w - HTLEFT + WMSZ_LEFT), l);
+            return 0;
+        }
+        break;
+
     case WM_NCLBUTTONDBLCLK:
         if (ThinFrame() && w == HTCAPTION) { SetFullscreen(1); return 0; }
         break;
@@ -3721,6 +3728,8 @@ static LRESULT CALLBACK SettingsProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         g_sdpi = GetDpiForWindow(h);
         CreateSettingsControls(h);
         ApplySettingsFonts();
+        TabCtrl_SetCurSel(U.tab, g_setPage);              /* rouverte sur le dernier onglet affiché */
+        KmUI();
         SettingsSync();
         FillLV();
         TunerUI();
