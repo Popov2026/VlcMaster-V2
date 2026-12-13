@@ -1738,6 +1738,7 @@ static void nav_open(void)
     if (hr_debug) g_message("choix de chaîne : ouvert");
 }
 
+static void km_run(int act, gboolean rep);
 static gboolean nav_key(guint k)
 {
     GtkListBoxRow *r = gtk_list_box_get_selected_row(GTK_LIST_BOX(ui.list));

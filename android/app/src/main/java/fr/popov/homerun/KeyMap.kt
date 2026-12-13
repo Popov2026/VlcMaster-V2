@@ -94,7 +94,7 @@ object KeyMap {
     fun reset(ctx: Context) { map(ctx).clear(); save(ctx) }
 
     fun ids(ctx: Context, a: KeyAction): List<Int> =
-        DEF.filter { it.value == a && it.key !in map(ctx) }.keys + map(ctx).filter { it.value == a }.keys
+        (DEF.filter { it.value == a && it.key !in map(ctx) }.keys + map(ctx).filter { it.value == a }.keys).toList()
 
     fun isPad(id: Int) = KeyEvent.isGamepadButton(id)
     fun isDigit(id: Int) = id in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 || id in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9
