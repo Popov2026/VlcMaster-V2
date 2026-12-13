@@ -669,6 +669,8 @@ static void schedule_tracks(void)
     ui.tracks_id = g_timeout_add(600, tracks_cb, NULL);
 }
 
+static void fit_refresh(void);             /* fenêtre aux proportions de l'image, plus bas */
+
 static gboolean aspect_cb(gpointer p)
 {
     (void)p;
