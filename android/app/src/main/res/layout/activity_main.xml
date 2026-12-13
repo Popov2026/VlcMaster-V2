@@ -259,6 +259,7 @@
             <Button android:id="@+id/btnPip" style="@style/Ctl" android:text="@string/btn_pip" />
             <Button android:id="@+id/btnRecs" style="@style/Ctl" android:text="@string/btn_recs" />
             <Button android:id="@+id/btnFull" style="@style/Ctl" android:text="@string/btn_full" />
+            <Button android:id="@+id/btnMore" style="@style/Ctl" android:text="⋮" android:contentDescription="@string/more_menu" />
             <Button android:id="@+id/btnSettings" style="@style/Ctl" android:text="@string/btn_settings" />
         </LinearLayout>
     </HorizontalScrollView>

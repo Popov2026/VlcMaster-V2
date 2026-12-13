@@ -58,10 +58,34 @@ class RecordService : Service() {
         /** Dernier message de fin (« terminé · 1 h 02 · 2,1 Go » ou erreur). */
         val lastEvent = MutableStateFlow<String?>(null)
 
-        fun dir(ctx: Context): File {
+        private fun defDir(ctx: Context): File {
             val d = ctx.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: File(ctx.filesDir, "Recordings")
             d.mkdirs()
             return d
+        }
+
+        /**
+         * Emplacements possibles, sans autorisation à demander : le dossier de l'appli sur la mémoire interne, sur chaque
+         * carte SD ou clé USB branchée, et (Android 11+) le dossier public Films, gardé si l'appli est désinstallée.
+         */
+        @Suppress("DEPRECATION")
+        fun places(ctx: Context): List<File> {
+            val l = arrayListOf(defDir(ctx))
+            for (d in ctx.getExternalFilesDirs(Environment.DIRECTORY_MOVIES)) {
+                if (d != null && d !in l && Environment.getExternalStorageState(d) == Environment.MEDIA_MOUNTED) l.add(d)
+            }
+            if (Build.VERSION.SDK_INT >= 30) {
+                l.add(File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "HomeRun Player"))
+            }
+            return l
+        }
+
+        /** Dossier des enregistrements choisi dans Paramètres ; celui de l'appli s'il n'est plus là (clé retirée). */
+        fun dir(ctx: Context): File {
+            val want = Prefs.get(ctx).recDir
+            if (want.isEmpty()) return defDir(ctx)
+            val d = places(ctx).firstOrNull { it.absolutePath == want } ?: return defDir(ctx)
+            return if (d.isDirectory || d.mkdirs()) d else defDir(ctx)
         }
 
         private fun sanitize(s: String) = s.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), " ").replace(Regex("\\s+"), " ").trim()

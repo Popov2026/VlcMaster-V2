@@ -111,6 +111,7 @@ class Prefs(val sp: SharedPreferences) {
         val n = plName(i).ifEmpty {
             when {
                 u.isEmpty() -> empty
+                isFile(u) -> fileName(u)
                 "://" in u -> u.substringAfter("://").takeWhile { it !in "/:?#" }
                 else -> u.substringAfterLast('/')
             }
@@ -125,6 +126,19 @@ class Prefs(val sp: SharedPreferences) {
     val hwDecoding: Boolean get() = sp.getBoolean("hw_decoding", true)
     val deinterlace: String get() = sp.getString("deinterlace", "yadif")!!
     val aspect: String get() = sp.getString("aspect", "")!!
+    /** Lancer la lecture au démarrage (sinon la chaîne est seulement sélectionnée dans la liste). */
+    val autoplay: Boolean get() = sp.getBoolean("autoplay", true)
+    /** Encart laissé ouvert, et l'adresse de sa chaîne : rouvert au démarrage. */
+    var pipOn: Boolean
+        get() = sp.getBoolean("pip_open", false)
+        set(v) = sp.edit().putBoolean("pip_open", v).apply()
+    var pipLast: String
+        get() = sp.getString("pip_channel", "")!!
+        set(v) = sp.edit().putString("pip_channel", v).apply()
+    /** Dossier des enregistrements (chemin d'un des emplacements de RecordService.places ; vide = celui de l'appli). */
+    var recDir: String
+        get() = sp.getString("rec_dir", "")!!
+        set(v) = sp.edit().putString("rec_dir", v).apply()
     val resume: Boolean get() = sp.getBoolean("resume", true)
     /** Pause en différé (Timeshift.kt). */
     val timeshift: Boolean get() = sp.getBoolean("timeshift", false)
@@ -178,6 +192,12 @@ class Prefs(val sp: SharedPreferences) {
         const val DEFAULT_URL = "http://192.168.1.90/lineup.m3u"
         const val NPL = 5
         fun get(ctx: Context) = Prefs(PreferenceManager.getDefaultSharedPreferences(ctx))
+        /** Playlist ou guide lu dans un fichier de l'appareil (et non à une adresse http). */
+        fun isFile(u: String) = u.startsWith("content://") || u.startsWith("file://") || u.startsWith("/")
+        /** « content://…/document/primary%3ADownload%2Ftv.m3u » → « tv.m3u ». */
+        fun fileName(u: String): String =
+            runCatching { java.net.URLDecoder.decode(u.replace("+", "%2B"), "UTF-8") }.getOrDefault(u)
+                .substringAfterLast('/').substringAfterLast(':')
         fun baseOf(url: String): String {
             val m = Regex("^(https?://[^/]+)", RegexOption.IGNORE_CASE).find(url.trim())
             return m?.groupValues?.get(1) ?: "http://192.168.1.90"

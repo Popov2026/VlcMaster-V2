@@ -21,6 +21,10 @@
             app:persistent="false"
             app:iconSpaceReserved="false" />
         <Preference
+            app:key="playlist_file"
+            app:title="@string/set_playlist_file"
+            app:iconSpaceReserved="false" />
+        <Preference
             app:key="detect"
             app:title="@string/disc_detect"
             app:summary="@string/disc_detect_help"
@@ -45,6 +49,12 @@
             app:key="resume"
             app:title="@string/set_resume"
             app:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            app:key="autoplay"
+            app:title="@string/set_autoplay"
+            app:defaultValue="true"
+            app:singleLineTitle="false"
             app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
             app:key="timeshift"
@@ -128,6 +138,10 @@
             app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false" />
         <Preference
+            app:key="rec_dir"
+            app:title="@string/set_rec_dir"
+            app:iconSpaceReserved="false" />
+        <Preference
             app:key="recordings"
             app:title="@string/recordings"
             app:iconSpaceReserved="false" />
@@ -163,6 +177,10 @@
             app:key="remote"
             app:title="@string/km_tab"
             app:summary="@string/km_sum"
+            app:iconSpaceReserved="false" />
+        <Preference
+            app:key="keys"
+            app:title="@string/keys_title"
             app:iconSpaceReserved="false" />
         <Preference
             app:key="ch_showall"
