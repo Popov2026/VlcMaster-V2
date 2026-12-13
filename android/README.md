@@ -9,10 +9,13 @@ pour tuners HDHomeRun. Téléphones, tablettes et Android TV (télécommande / D
 
 - **Animation de lancement** : au démarrage, l'icône s'anime 2 s (antennes, écran qui s'allume, nom et version), puis
   disparaît en fondu ; la lecture démarre dessous et un appui la ferme (`SplashView.kt` ; pas de nouveau à la rotation).
-- **Lecture** : playlist `http://<ip>/lineup.m3u` (⚙ Paramètres, défaut `http://192.168.1.90/lineup.m3u`),
+- **Lecture** : playlist `http://<ip>/lineup.m3u` (⚙ Paramètres, défaut `http://192.168.1.90/lineup.m3u`) ou fichier M3U
+  de l'appareil (⚙ › « Choisir un fichier playlist »),
   liste des chaînes avec programme en cours, zapping (◀ ▶, glisser horizontal, D-pad haut/bas,
   CH+/CH−, chiffres), volume (barre, glisser vertical à droite, M = muet), plein écran,
-  reprise de la dernière chaîne, nouvelle tentative automatique si le flux coupe.
+  reprise de la dernière chaîne, lecture automatique ou non au démarrage (⚙), nouvelle tentative automatique si le flux coupe.
+- **Menu de l'image** (appui long sur l'image ou bouton ⋮) : arrêt / lecture, dernière chaîne, langues, format d'image,
+  désentrelacement, PIP, liste des raccourcis et des gestes.
 - **Guide TV** (G) : `discover.json` → `DeviceAuth` → `api.hdhomerun.com/api/guide.php` (jusqu'à ~24 h),
   grille horaire (doigt ou D-pad) ; une case → détails, Regarder, Enregistrer.
 - **Langues** (L, V = audio suivant, U = sous-titres) : VF, VO (qaa), audiodescription (qad), sous-titres DVB ;
@@ -20,11 +23,13 @@ pour tuners HDHomeRun. Téléphones, tablettes et Android TV (télécommande / D
 - **Enregistrement** (R) : copie du flux en `.ts` « AAAA-MM-JJ HHhMM - Chaîne - Émission.ts », jusqu'à la fin
   de l'émission + marge, 30 min…3 h ou sans limite ; service au premier plan (continue appli fermée).
   Liste (E) : arrêter, lire avec reprise de position, supprimer. Dossier :
-  `Android/data/fr.popov.homerun/files/Movies` (effacé si l'appli est désinstallée).
+  `Android/data/fr.popov.homerun/files/Movies` (effacé si l'appli est désinstallée), ou au choix (⚙ › « Dossier des
+  enregistrements ») une carte SD, une clé USB, ou le dossier public Films (Android 11 et plus, gardé après désinstallation).
 - **Un seul tuner pour regarder et enregistrer** : la chaîne regardée en cours d'enregistrement est lue depuis le
   fichier de l'enregistrement (≈ 0,5 s derrière le direct), la pause garde le différé même sans l'option ; à la fin
   de l'enregistrement, le tuner prend le relais sans trou (pas sur le relais AC-4).
 - **PIP** (P) : seconde chaîne en encart (2ᵉ tuner) ; toucher une image lui donne le son ; inverser, déplacer.
+  Resté ouvert, il est rouvert au démarrage ; repères **TV** / **PIP** dans la liste, ♪ sur la chaîne qui a le son.
   Bouton Accueil → PIP système Android.
 - **Tuner** (⚙ › Tuner HDHomeRun) : modèle, firmware, mise à jour disponible, scan des chaînes
   (`lineup.post?scan=start`, suivi `lineup_status.json`, arrêt).
@@ -52,7 +57,8 @@ pour tuners HDHomeRun. Téléphones, tablettes et Android TV (télécommande / D
 - **6 langues** (fr, en, es, de, it, pt) ; choix dans ⚙ › Langue (ou réglages Android de l'appli).
   Les textes sont générés par `tools/gen_strings.py` (repris de `src/lang_table.h`).
 
-Raccourcis clavier/télécommande : S = Paramètres, F = afficher/masquer l'interface, OK = interface,
+Raccourcis clavier/télécommande (F1 les affiche) : S = Paramètres, F ou H = afficher/masquer l'interface, OK = interface,
+X ou touche Stop = arrêt, Retour arrière ou touche Dernière chaîne = chaîne d'avant,
 D-pad gauche = liste, D-pad droite = son principal/encart, piste suivante / précédente = chaîne.
 
 Manette (Xbox, PlayStation…) : la croix agit comme le D-pad ; A = pause (OK quand la liste est affichée), B = retour,

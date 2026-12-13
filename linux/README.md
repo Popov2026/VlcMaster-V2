@@ -11,7 +11,7 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
 - **Animation de lancement** : au démarrage, l'icône s'anime 2 s (antennes, écran qui s'allume, nom et version), puis
   disparaît en fondu ; la lecture démarre dessous et un clic la ferme (`src/splash.c` ; `HR_NO_SPLASH=1` la désactive).
 - **Lecture** : playlist `http://<ip>/lineup.m3u` (⚙ Paramètres, défaut `http://192.168.1.90/lineup.m3u` ;
-  un fichier `.m3u` local est aussi accepté), liste des chaînes avec programme en cours, zapping
+  un fichier `.m3u` local est aussi accepté), liste des chaînes avec le programme en cours et son avancement, zapping
   (◀ ▶, ← →, Page ↑/↓, chiffres), volume (barre, ↑ ↓, molette, M = muet), plein écran (F11, double-clic),
   pause (Espace), stop (S : « Lecture arrêtée », Espace ou double-clic pour reprendre), reprise de la dernière
   chaîne et lecture automatique au démarrage (sinon la première de la liste ; option « Lancer la lecture
@@ -41,6 +41,11 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
   redimensionne la fenêtre aux proportions de l'image affichée ; par les autres coins ou les bords, la fenêtre prend ces
   proportions dès que la souris s'arrête (GTK 4 ne permet pas de les imposer pendant le geste).  Une fenêtre ainsi
   ajustée le reste quand le format de l'image, la liste ou le cadre changent.  HUD (I) affiché 3 s à chaque chaîne, durée réglable (0 = jamais).
+  En bordure fine, les bords de la fenêtre restent utilisables à la souris, glisser l'image la déplace, et la barre de
+  commandes se masque (elle revient en approchant la souris du bas ; option ⚙ › Interface).  Fenêtre étroite : les
+  boutons de la barre passent en icônes.  Clic droit sur l'image : format d'image et désentrelacement.
+- **Encart PIP** : laissé ouvert, il est rouvert au démarrage sur sa chaîne ; dans la liste, les repères **TV** et **PIP**
+  montrent les deux chaînes, ♪ celle dont on entend le son.
 - **Détection du HDHomeRun** : ⚙ Paramètres › « Détecter le HDHomeRun » diffuse la requête de découverte de
   SiliconDust (UDP, port 65001) vers 255.255.255.255 et l'adresse de diffusion de chaque carte réseau, deux fois,
   puis confirme chaque réponse par `http://IP/discover.json`.  Un tuner : sa `lineup.m3u` devient la playlist
@@ -118,7 +123,7 @@ Les mêmes que sous Windows (`?` ou F1 les affiche) :
 | M | Muet |
 | F, F11, double-clic | Plein écran · Échap : quitter le plein écran |
 | L | Afficher / masquer la liste des chaînes |
-| H | Masquer / afficher toute l'interface (Linux) |
+| H | Masquer / afficher toute l'interface |
 | P, F2 | Paramètres |
 | I | Afficher le HUD |
 | V · U | Piste audio suivante · sous-titres suivants |
@@ -127,7 +132,7 @@ Les mêmes que sous Windows (`?` ou F1 les affiche) :
 | R · E | Enregistrer · fenêtre Enregistrements |
 | B | Bordure fine / fenêtre normale |
 | T | Taille prédéfinie suivante |
-| Clic droit sur l'image | Menu (retour au direct, stop, bordure fine, tailles…) |
+| Clic droit sur l'image | Menu (retour au direct, stop, format d'image, désentrelacement, bordure fine, tailles…) |
 | Clic droit sur une chaîne | Regarder / enregistrer / encart / renommer / masquer |
 | F2 · Alt+↑ / Alt+↓ | Dans ⚙ Paramètres › Chaînes : renommer · monter / descendre la chaîne choisie |
 
