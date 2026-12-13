@@ -83,7 +83,7 @@
 #define DEFAULT_PLAYLIST L"http://192.168.1.90/lineup.m3u"
 #endif
 #ifndef APP_VER                 /* version du player (comparée aux releases GitHub) */
-#define APP_VER  L"3.16"
+#define APP_VER  L"3.17"
 #endif
 #define INI_NAME L"HomeRunPlayer"
 #define REC_PADMAX 1800        /* marges d'enregistrement avant / après l'émission : 30 min au plus */
