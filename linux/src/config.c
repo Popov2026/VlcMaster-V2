@@ -105,6 +105,7 @@ void cfg_load(void)
     cfg.pip_corner = CLAMP(get_i(k, "pip_corner", 3), 0, 3);
     cfg.win_w = get_i(k, "win_w", 1200);
     cfg.win_h = get_i(k, "win_h", 720);
+    km_load(k);
     g_key_file_free(k);
 }
 
@@ -161,6 +162,7 @@ void cfg_save(void)
     g_key_file_set_integer(k, GROUP, "pip_corner", cfg.pip_corner);
     g_key_file_set_integer(k, GROUP, "win_w", cfg.win_w);
     g_key_file_set_integer(k, GROUP, "win_h", cfg.win_h);
+    km_save(k);
     char *path = cfg_path("settings.ini");
     char *dir = g_path_get_dirname(path);
     g_mkdir_with_parents(dir, 0700);

@@ -18,7 +18,7 @@
 typedef struct {
     int fd;
     guint src;
-    char *node;
+    char *node, name[80];
     gboolean swap_xy;                 /* PlayStation, Nintendo : BTN_NORTH / BTN_WEST selon la position */
     int trig[2];                      /* axes des gâchettes, -1 si elles sont des boutons */
     struct input_absinfo ax[ABS_CNT];
@@ -62,8 +62,9 @@ static void pad_emit(int before, int after)
 {
     int down = after & ~before;
     if (held && !(after & held)) repeat_stop();
-    for (int b = 1; b <= 0x8000; b <<= 1) if (down & b) {
-        if (b & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT | PAD_LB | PAD_RB)) {
+    for (int n = 0; n < 31; n++) if (down >> n & 1) {
+        int b = 1 << n;
+        if ((b & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT | PAD_LB | PAD_RB)) || km_repeats(km_act(KM_PAD | (guint)n))) {
             repeat_stop();
             held = b;
             held_id = g_timeout_add(450, repeat_cb, NULL);
@@ -115,6 +116,7 @@ static gboolean pad_io(gint fd, GIOCondition cond, gpointer d)
         p->src = 0;
         repeat_stop();
         g_ptr_array_remove(pads, p);
+        settings_km_refresh();
         return G_SOURCE_REMOVE;
     }
     for (size_t i = 0; i < (size_t)n / sizeof *ev; i++) {
@@ -123,6 +125,10 @@ static gboolean pad_io(gint fd, GIOCondition cond, gpointer d)
         else if (ev[i].type == EV_KEY && ev[i].value != 2) {
             int b = 0;
             for (guint k = 0; k < G_N_ELEMENTS(BTN); k++) if (BTN[k].code == ev[i].code) b = BTN[k].b;
+            if (ev[i].code == BTN_MODE) b = 1 << 16;      /* boutons en plus : sans rôle, à affecter */
+            else if (ev[i].code >= BTN_TRIGGER_HAPPY1 && ev[i].code < BTN_TRIGGER_HAPPY1 + 12) b = 1 << (17 + ev[i].code - BTN_TRIGGER_HAPPY1);
+            else if (ev[i].code == BTN_C) b = 1 << 29;
+            else if (ev[i].code == BTN_Z) b = 1 << 30;
             if (p->swap_xy && (ev[i].code == BTN_NORTH || ev[i].code == BTN_WEST)) b = b == PAD_X ? PAD_Y : PAD_X;
             if (ev[i].value) p->btn |= b; else p->btn &= ~b;
         } else continue;
@@ -150,6 +156,7 @@ static void pad_try(const char *name)
     Pad *p = g_new0(Pad, 1);
     p->fd = fd;
     p->node = node;
+    if (ioctl(fd, EVIOCGNAME(sizeof p->name - 1), p->name) < 0) g_strlcpy(p->name, "?", sizeof p->name);
     p->swap_xy = id.vendor == 0x054c || id.vendor == 0x057e;
     for (int i = 0; i < ABS_CNT; i++) if (HAS(abs_, i)) ioctl(fd, EVIOCGABS(i), &p->ax[i]);
     p->trig[0] = p->trig[1] = -1;
@@ -160,6 +167,12 @@ static void pad_try(const char *name)
     p->src = g_unix_fd_add(fd, G_IO_IN | G_IO_HUP | G_IO_ERR, pad_io, p);
     g_ptr_array_add(pads, p);
     if (hr_debug) g_message("manette : %s (%04x:%04x)", node, id.vendor, id.product);
+    settings_km_refresh();
+}
+
+const char *pad_name(void)
+{
+    return pads && pads->len ? ((Pad *)g_ptr_array_index(pads, pads->len - 1))->name : NULL;
 }
 
 /* Cherche les manettes branchées (au démarrage puis toutes les 3 s). */

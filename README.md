@@ -208,6 +208,11 @@ Player est au premier plan.
 | Back (View) | Incrustation : chaîne, émission |
 | Manche gauche · droit (clic) | Muet · plein écran |
 
+**Choisir le rôle des touches** : Paramètres > onglet **Manette / télécommande**. Chaque appui y est affiché sans agir (« Reçu : X
+→ … »), pour vérifier que la manette ou la télécommande est bien reconnue. Choisissez une action puis « Affecter… », et appuyez
+sur la touche ou le bouton voulu ; « Effacer » retire les touches de l'action, « Tout rétablir » revient aux rôles d'origine. Les
+chiffres restent réservés aux numéros de chaîne, et les flèches, OK et Retour gardent leur rôle dans les listes et le guide.
+
 ## 🚀 Installation
 
 Prérequis : **VLC 3.x 64 bits** installé (https://www.videolan.org).

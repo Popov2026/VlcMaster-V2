@@ -59,6 +59,10 @@ Manette (Xbox, PlayStation…) : la croix agit comme le D-pad ; A = pause (OK qu
 X = enregistrer, Y = guide, LB / RB = chaînes, LT = PIP, RT = piste audio, Start = liste, Back = incrustation,
 clic des manches = muet / interface. Compilé, non essayé avec une vraie manette.
 
+**Choisir le rôle des touches** : Paramètres > **Manette / télécommande**. « Tester » affiche la touche reçue sans agir ; choisir
+une action propose « Affecter… » ou « Effacer ». Les chiffres restent réservés aux numéros de chaîne ; les flèches, OK et Retour
+gardent leur rôle dans la liste et le guide.
+
 ## Compiler
 
 Prérequis : JDK 17 ou 21, SDK Android (plateforme 36). Depuis `android/` :

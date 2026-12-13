@@ -59,6 +59,10 @@ Gamepad (Xbox, PlayStation…): the D-pad works as usual; A = pause (OK while th
 Y = guide, LB / RB = channels, LT = PiP, RT = audio track, Start = list, Back = on-screen display, stick clicks = mute /
 interface. Next / previous track keys = channel. Compiled, not tried with a real gamepad.
 
+**Choosing what the keys do**: Settings > **Gamepad / remote**. “Test” shows the key received without acting; choosing an action
+offers “Assign…” or “Clear”. Digits stay reserved for channel numbers; the arrows, OK and Back keep their role in the list and the
+guide.
+
 ## Building
 
 Requirements: JDK 17 or 21, Android SDK (platform 36). From `android/`:

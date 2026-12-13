@@ -23,6 +23,7 @@ for n in set(glob.glob("/dev/input/event*")) - avant:
 def ev(t, c, v): os.write(fd, struct.pack("llHHi", 0, 0, t, c, v) + struct.pack("llHHi", 0, 0, EV_SYN, 0, 0))
 time.sleep(float(sys.argv[1]))
 for b in sys.argv[2:]:
+    if b.isdigit(): time.sleep(int(b)); continue          # nombre : pause en secondes
     t, c, v = (EV_KEY, KEYS[b], 1) if b in KEYS else (EV_ABS, *HAT[b])
     ev(t, c, v); time.sleep(0.1); ev(t, c, 0); time.sleep(0.9)
 time.sleep(1)

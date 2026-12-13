@@ -1738,6 +1738,7 @@ static void nav_open(void)
     if (hr_debug) g_message("choix de chaîne : ouvert");
 }
 
+static void km_run(int act, gboolean rep);
 static gboolean nav_key(guint k)
 {
     GtkListBoxRow *r = gtk_list_box_get_selected_row(GTK_LIST_BOX(ui.list));
@@ -1805,6 +1806,8 @@ static gboolean on_key(GtkEventControllerKey *c, guint kv, guint code, GdkModifi
         return TRUE;
     }
     if (ui.nav && !ui.digits_id && nav_key(k)) return TRUE;
+    int ka = km_user(km_key_id(kv, code));
+    if (ka >= 0 && !(ui.digits_id && k == GDK_KEY_Return)) { km_run(ka, FALSE); return TRUE; }
     switch (k) {
     case GDK_KEY_Left: case GDK_KEY_Page_Down: case GDK_KEY_KP_Subtract: zap(-1); return TRUE;
     case GDK_KEY_Right: case GDK_KEY_Page_Up: case GDK_KEY_KP_Add: zap(1); return TRUE;
@@ -1906,18 +1909,71 @@ static void pad_focus(GtkWindow *w, GtkWidget *pop, int b)
     }
 }
 
+/* Action choisie par l'utilisateur (⚙ Paramètres › Manette / télécommande). */
+static void km_run(int act, gboolean rep)
+{
+    if (rep && !km_repeats(act)) return;
+    if (ui.nav) switch (act) {                             /* choix d'une chaîne dans la liste */
+        case KA_OK: nav_key(GDK_KEY_Return); return;
+        case KA_CHUP: case KA_VOLUP: nav_key(GDK_KEY_Up); return;
+        case KA_CHDOWN: case KA_VOLDOWN: nav_key(GDK_KEY_Down); return;
+        case KA_BACK: nav_close(); return;
+    }
+    switch (act) {
+    case KA_OK:
+        if (ui.digits_id) { g_source_remove(ui.digits_id); ui.digits_id = 0; on_play_digits(); }
+        else nav_open();
+        break;
+    case KA_CHUP: zap(1); break;
+    case KA_CHDOWN: zap(-1); break;
+    case KA_LAST: if (app.last >= 0) app_play(app.last); break;
+    case KA_VOLUP: change_volume(5); break;
+    case KA_VOLDOWN: change_volume(-5); break;
+    case KA_MUTE: toggle_mute(); break;
+    case KA_PAUSE: toggle_pause(); break;
+    case KA_STOP: stop_user(); break;
+    case KA_LIVE: ts_live(); break;
+    case KA_GUIDE: toggle_guide(); break;
+    case KA_RECS: recordings_window_show(); break;
+    case KA_RECORD: act_rec(NULL); break;
+    case KA_INFO: show_hud_for(cfg.hud_secs > 0 ? cfg.hud_secs : 3); break;
+    case KA_PIP: act_pip(NULL); break;
+    case KA_SWAP: pip_swap(NULL); break;
+    case KA_AUDIO: cycle_audio(); break;
+    case KA_SUBS: {
+        char *s = tracks_cycle_spu(app_sound_player());
+        app_flash(s ? s : T(S_trk_none));
+        g_free(s);
+        break;
+    }
+    case KA_FULL: toggle_fullscreen(); break;
+    case KA_BACK:
+        if (gtk_window_is_fullscreen(app.win)) gtk_window_unfullscreen(app.win);
+        else if (ui.ui_hidden) { ui.ui_hidden = FALSE; apply_visibility(); }
+        break;
+    case KA_LIST: toggle_panel(); break;
+    case KA_SETTINGS: settings_window_show(); break;
+    case KA_SIZE: apply_size(cfg.size_idx + 1); break;
+    }
+}
+
 void app_pad(int b, gboolean rep)
 {
     GtkWindow *w = active_window();
     if (!w) return;
+    guint id = KM_PAD | (guint)g_bit_nth_lsf((gulong)b, -1);
+    int ka = km_user(id);
+    if (!rep && settings_km_input(w, id)) return;           /* essai ou affectation dans les Paramètres */
     if (hr_debug && !rep) g_message("manette : bouton %#x", b);
     GtkWidget *f = gtk_window_get_focus(w), *pop = f ? gtk_widget_get_ancestor(f, GTK_TYPE_POPOVER) : NULL;
     if (pop && gtk_widget_get_mapped(pop)) { pad_focus(w, pop, b); return; }
     if (w != app.win) {
         WinKey *k = g_object_get_data(G_OBJECT(w), "hr-key");
         gboolean guide = w == guide_window_get();
-        if (guide && (b == PAD_Y || b == PAD_B)) { gtk_window_close(w); return; }
+        if (guide && ((b == PAD_Y && ka < 0) || b == PAD_B || (ka == KA_GUIDE && !pad_key(b)))) { gtk_window_close(w); return; }
         guint kv = guide && b == PAD_X ? GDK_KEY_r : !guide && b == PAD_A ? GDK_KEY_space : pad_key(b);
+        if (!kv && ka == KA_OK) kv = GDK_KEY_Return;
+        if (!kv && ka == KA_BACK) kv = GDK_KEY_Escape;
         if (!k) pad_focus(w, NULL, b);
         else if (kv) k->fn(NULL, kv, 0, 0, k->ud);
         return;
@@ -1926,6 +1982,7 @@ void app_pad(int b, gboolean rep)
         guint kv = b == PAD_START ? GDK_KEY_Escape : pad_key(b);
         if (kv) { nav_key(kv); return; }
     }
+    if (ka >= 0) { km_run(ka, rep); return; }         /* rôle choisi dans les Paramètres */
     if (rep && !(b & (PAD_UP | PAD_DOWN))) return;        /* bouton maintenu : le volume, pas le zapping */
     switch (b) {
     case PAD_UP: change_volume(5); break;

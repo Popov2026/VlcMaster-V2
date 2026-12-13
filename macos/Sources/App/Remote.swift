@@ -3,7 +3,7 @@ import GameController
 import MediaPlayer
 
 /** Touches d'une manette, avec les mêmes rôles sous Windows, Linux et macOS. */
-enum PadButton: CaseIterable {
+enum PadButton: String, CaseIterable {
     case up, down, left, right, a, b, x, y, lb, rb, lt, rt, menu, options, l3, r3
 
     /** Touche du clavier équivalente dans les autres fenêtres (guide, enregistrements, dialogues). */
@@ -20,7 +20,9 @@ enum PadButton: CaseIterable {
         default: return nil
         }
     }
-    var repeats: Bool { [.up, .down, .left, .right, .lb, .rb].contains(self) }
+    var repeats: Bool { [.up, .down, .left, .right, .lb, .rb].contains(self) || KeyMap.action(id).repeats }
+    /** Identifiant dans KeyMap. */
+    var id: String { "pad." + rawValue }
 }
 
 /**
@@ -33,6 +35,8 @@ final class Gamepad: NSObject {
     private var down = Set<PadButton>()
     private var held: PadButton?
     private var timer: Timer?
+    /** Nom de la manette branchée, nil s'il n'y en a pas. */
+    var name: String? { GCController.controllers().first { $0.extendedGamepad != nil }.map { $0.vendorName ?? $0.productCategory } }
 
     func start() {
         let nc = NotificationCenter.default
@@ -44,6 +48,7 @@ final class Gamepad: NSObject {
 
     @objc private func connected(_ n: Notification) {
         if let c = n.object as? GCController { attach(c) }
+        AppDelegate.shared?.keyMapPage?.refreshPad()
     }
 
     private func attach(_ c: GCController) {
@@ -53,6 +58,7 @@ final class Gamepad: NSObject {
     }
 
     @objc private func releaseAll() {
+        AppDelegate.shared?.keyMapPage?.refreshPad()
         down = []
         held = nil
         timer?.invalidate()
@@ -98,9 +104,11 @@ final class Gamepad: NSObject {
 
     private func press(_ b: PadButton, repeated: Bool) {
         guard let app = AppDelegate.shared, let w = NSApp.keyWindow ?? NSApp.mainWindow else { return }
+        if NSApp.modalWindow == nil, let p = app.keyMapPage, p.active { if !repeated { p.input(b.id) }; return }   // essai, affectation
         if NSApp.modalWindow == nil, w === app.mainWC.window { app.mainWC.pad(b, repeated: repeated); return }
         if NSApp.modalWindow == nil, app.padInWindow(w, b) { return }
-        guard let k = b.key else { return }
+        let k: (code: UInt16, chars: String)
+        if let x = b.key { k = x } else if KeyMap.user[b.id] == .ok { k = (36, "\r") } else { return }
         for type in [NSEvent.EventType.keyDown, .keyUp] {
             let flags: NSEvent.ModifierFlags = k.code >= 115 ? [.function, .numericPad] : []
             if let e = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
@@ -129,17 +137,19 @@ final class MediaKeys: NSObject {
         c.previousTrackCommand.addTarget(self, action: #selector(previous(_:)))
     }
 
-    private func run(_ s: Selector) -> MPRemoteCommandHandlerStatus {
+    private func run(_ id: String, _ s: Selector) -> MPRemoteCommandHandlerStatus {
         guard let w = target else { return .commandFailed }
+        if let p = AppDelegate.shared?.keyMapPage, p.active { p.input(id); return .success }
+        if let a = KeyMap.user[id] { w.run(a, repeated: false); return .success }
         w.performSelector(onMainThread: s, with: nil, waitUntilDone: false)
         return .success
     }
 
-    @objc private func toggle(_ e: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus { run(#selector(MainWindowController.togglePause)) }
-    @objc private func play(_ e: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus { run(#selector(MainWindowController.mediaPlay)) }
-    @objc private func pause(_ e: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus { run(#selector(MainWindowController.mediaPause)) }
-    @objc private func next(_ e: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus { run(#selector(MainWindowController.nextChannel)) }
-    @objc private func previous(_ e: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus { run(#selector(MainWindowController.prevChannel)) }
+    @objc private func toggle(_ e: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus { run("m.toggle", #selector(MainWindowController.togglePause)) }
+    @objc private func play(_ e: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus { run("m.toggle", #selector(MainWindowController.mediaPlay)) }
+    @objc private func pause(_ e: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus { run("m.toggle", #selector(MainWindowController.mediaPause)) }
+    @objc private func next(_ e: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus { run("m.next", #selector(MainWindowController.nextChannel)) }
+    @objc private func previous(_ e: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus { run("m.previous", #selector(MainWindowController.prevChannel)) }
 
     func update(title: String, playing: Bool) {
         let i = MPNowPlayingInfoCenter.default()
