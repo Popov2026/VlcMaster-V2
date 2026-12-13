@@ -697,7 +697,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         main.rebuildIfNeeded()
         playMain(ch.url)
         Prefs.lastChannel = ch.url
-        MediaKeys.update(title: ch.label, playing: true)
+        MediaKeys.shared.update(title: ch.label, playing: true)
         selectCurrentRow()
         updateTitle()
         updateRecBadge()
@@ -853,7 +853,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     /** Espace : pause / lecture ; avec le différé, l'émission reprend là où elle s'était arrêtée. */
     @objc func togglePause() {
         guard let cur = current else { return }
-        MediaKeys.update(title: cur.label, playing: !main.isPlaying)
+        MediaKeys.shared.update(title: cur.label, playing: !main.isPlaying)
         if tsOn {
             if tsClock.paused { tsClock.resume() } else { tsClock.pause() }
             updateTsBadge()
@@ -1520,7 +1520,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         navSelect(current.flatMap { c in channels.firstIndex { $0.url == c.url } } ?? 0)
     }
 
-    private func navClose() {
+    @objc private func navClose() {
         guard nav else { return }
         nav = false
         navTimer?.invalidate()
@@ -1533,7 +1533,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         table.selectRowIndexes(IndexSet(integer: i), byExtendingSelection: false)
         table.scrollRowToVisible(i)
         navTimer?.invalidate()
-        navTimer = Timer.scheduledTimer(withTimeInterval: 12, repeats: false) { [weak self] _ in self?.navClose() }
+        navTimer = Timer.scheduledTimer(timeInterval: 12, target: self, selector: #selector(navClose), userInfo: nil, repeats: false)
     }
 
     /** Touches pendant le choix : ↑/↓ une chaîne (la liste boucle), ←/→ et Page 8 chaînes, OK regarde, Échap annule. */
@@ -1553,6 +1553,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         }
         return true
     }
+
+    /** Touches multimédias Lecture et Pause (stop aussi). */
+    @objc func mediaPlay() { if !main.isPlaying { togglePause() } }
+    @objc func mediaPause() { if main.isPlaying { togglePause() } }
 
     /** Manette : enregistrement immédiat jusqu'à la fin de l'émission (sinon sans limite), ou arrêt. */
     private func padRecord() {

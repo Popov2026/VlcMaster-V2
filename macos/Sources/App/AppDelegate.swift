@@ -29,7 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mainWC = MainWindowController()
         mainWC.showWindow(nil)
         Gamepad.shared.start()
-        MediaKeys.start(mainWC)
+        MediaKeys.shared.start(mainWC)
         // option son AC-4 active mais ffmpeg absent ou ancien (ffmpeg-ac4-1, sans filtres de conversion) : téléchargement
         if Prefs.ac4 && !Ac4Manager.shared.installed {
             Ac4Manager.shared.log.write("option active mais ffmpeg AC-4 absent : téléchargement automatique")

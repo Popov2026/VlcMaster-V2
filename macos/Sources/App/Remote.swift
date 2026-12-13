@@ -27,19 +27,23 @@ enum PadButton: CaseIterable {
  * Manette de jeu (Xbox, PlayStation, Switch Pro… en USB ou Bluetooth) comme télécommande, par GameController.
  * macOS ne la transmet que lorsque l'appli est au premier plan.
  */
-final class Gamepad {
+@MainActor
+final class Gamepad: NSObject {
     static let shared = Gamepad()
     private var down = Set<PadButton>()
+    private var held: PadButton?
     private var timer: Timer?
 
     func start() {
         let nc = NotificationCenter.default
-        nc.addObserver(forName: .GCControllerDidConnect, object: nil, queue: .main) { [weak self] n in
-            if let c = n.object as? GCController { self?.attach(c) }
-        }
-        nc.addObserver(forName: .GCControllerDidDisconnect, object: nil, queue: .main) { [weak self] _ in self?.releaseAll() }
-        nc.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.releaseAll() }
-        GCController.controllers().forEach(attach)
+        nc.addObserver(self, selector: #selector(connected(_:)), name: .GCControllerDidConnect, object: nil)
+        nc.addObserver(self, selector: #selector(releaseAll), name: .GCControllerDidDisconnect, object: nil)
+        nc.addObserver(self, selector: #selector(releaseAll), name: NSApplication.didResignActiveNotification, object: nil)
+        for c in GCController.controllers() { attach(c) }
+    }
+
+    @objc private func connected(_ n: Notification) {
+        if let c = n.object as? GCController { attach(c) }
     }
 
     private func attach(_ c: GCController) {
@@ -48,8 +52,9 @@ final class Gamepad {
         g.valueChangedHandler = { [weak self] g, _ in self?.changed(g) }
     }
 
-    private func releaseAll() {
+    @objc private func releaseAll() {
         down = []
+        held = nil
         timer?.invalidate()
         timer = nil
     }
@@ -79,18 +84,20 @@ final class Gamepad {
 
     private func arm(_ b: PadButton, after s: TimeInterval) {
         timer?.invalidate()
-        let t = Timer(timeInterval: s, repeats: false) { [weak self] _ in
-            guard let self = self, self.down.contains(b) else { return }
-            self.arm(b, after: 0.11)
-            self.press(b, repeated: true)
-        }
+        held = b
+        let t = Timer(timeInterval: s, target: self, selector: #selector(repeatHeld), userInfo: nil, repeats: false)
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }
 
+    @objc private func repeatHeld() {
+        guard let b = held, down.contains(b) else { return }
+        arm(b, after: 0.11)
+        press(b, repeated: true)
+    }
+
     private func press(_ b: PadButton, repeated: Bool) {
-        let app = AppDelegate.shared
-        guard let w = NSApp.keyWindow ?? NSApp.mainWindow else { return }
+        guard let app = AppDelegate.shared, let w = NSApp.keyWindow ?? NSApp.mainWindow else { return }
         if NSApp.modalWindow == nil, w === app.mainWC.window { app.mainWC.pad(b, repeated: repeated); return }
         if NSApp.modalWindow == nil, app.padInWindow(w, b) { return }
         guard let k = b.key else { return }
@@ -106,25 +113,35 @@ final class Gamepad {
 }
 
 /** Touches multimédias (clavier, télécommande USB, casque) : l'appli se déclare comme lecteur en cours. */
-enum MediaKeys {
-    static func start(_ w: MainWindowController) {
+@MainActor
+final class MediaKeys: NSObject {
+    static let shared = MediaKeys()
+    private weak var target: MainWindowController?
+
+    func start(_ w: MainWindowController) {
+        target = w
         let c = MPRemoteCommandCenter.shared()
-        func on(_ cmd: MPRemoteCommand, _ f: @escaping (MainWindowController) -> Void) {
-            cmd.addTarget { [weak w] _ in
-                guard let w = w else { return .commandFailed }
-                DispatchQueue.main.async { f(w) }
-                return .success
-            }
-        }
-        on(c.togglePlayPauseCommand) { $0.togglePause() }
-        on(c.playCommand) { if !$0.main.isPlaying { $0.togglePause() } }
-        on(c.pauseCommand) { if $0.main.isPlaying { $0.togglePause() } }
-        on(c.stopCommand) { if $0.main.isPlaying { $0.togglePause() } }
-        on(c.nextTrackCommand) { $0.nextChannel() }
-        on(c.previousTrackCommand) { $0.prevChannel() }
+        c.togglePlayPauseCommand.addTarget(self, action: #selector(toggle(_:)))
+        c.playCommand.addTarget(self, action: #selector(play(_:)))
+        c.pauseCommand.addTarget(self, action: #selector(pause(_:)))
+        c.stopCommand.addTarget(self, action: #selector(pause(_:)))
+        c.nextTrackCommand.addTarget(self, action: #selector(next(_:)))
+        c.previousTrackCommand.addTarget(self, action: #selector(previous(_:)))
     }
 
-    static func update(title: String, playing: Bool) {
+    private func run(_ s: Selector) -> MPRemoteCommandHandlerStatus {
+        guard let w = target else { return .commandFailed }
+        w.performSelector(onMainThread: s, with: nil, waitUntilDone: false)
+        return .success
+    }
+
+    @objc private func toggle(_ e: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus { run(#selector(MainWindowController.togglePause)) }
+    @objc private func play(_ e: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus { run(#selector(MainWindowController.mediaPlay)) }
+    @objc private func pause(_ e: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus { run(#selector(MainWindowController.mediaPause)) }
+    @objc private func next(_ e: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus { run(#selector(MainWindowController.nextChannel)) }
+    @objc private func previous(_ e: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus { run(#selector(MainWindowController.prevChannel)) }
+
+    func update(title: String, playing: Bool) {
         let i = MPNowPlayingInfoCenter.default()
         i.nowPlayingInfo = [MPMediaItemPropertyTitle: title, MPNowPlayingInfoPropertyIsLiveStream: true]
         i.playbackState = playing ? .playing : .paused
