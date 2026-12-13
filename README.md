@@ -21,7 +21,9 @@ Depuis la 3.8, chaque release contient aussi des versions natives pour **Linux**
 la page du projet propose un bouton de téléchargement par système.
 
 **Depuis la 3.13, les quatre versions ont les mêmes fonctions** (pause en différé, groupes IPTV, détection du HDHomeRun,
-5 playlists et guide XMLTV, format de l'heure, enregistrements programmés, gestion des chaînes, son ATSC 3.0…). Seuls le
+5 playlists et guide XMLTV, format de l'heure, enregistrements programmés, gestion des chaînes, son ATSC 3.0…), et depuis la
+3.18 aussi la dernière chaîne regardée, l'encart PIP rouvert au démarrage, les repères TV / PIP dans la liste, le format d'image et
+le désentrelacement depuis le menu de l'image, la reprise des enregistrements et l'aide des raccourcis. Seuls le
 moteur MPC et le bouton « Télécharger VLC » sont propres à Windows ; sous Linux, GTK 4 ne permet pas de garder la fenêtre
 au premier plan. Le détail par système est dans `linux/README.md`, `macos/README.md` et `android/README.md`.
 
@@ -135,12 +137,14 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
   au démarrage, et la fermeture de l'appli demande confirmation.
 - **Fenêtre Enregistrements** (bouton ▤ ou touche E) : émission, chaîne, date, durée, taille, état (en cours, en lecture) ;
   - lecture dans le lecteur principal, même pendant l'enregistrement ; barre de position, pause, −10 s / +30 s (← → aussi dans la fenêtre principale), *Retour au direct* ;
+  - la position est mémorisée : la lecture reprend là où vous l'aviez laissée, même après avoir fermé l'appli (*Lire depuis le début* pour recommencer) ;
   - suppression vers la Corbeille, ouverture du dossier ;
   - dossier : `Vidéos\HomeRun Player` par défaut, modifiable dans Paramètres. Si Windows le protège (*Accès contrôlé aux dossiers*), l'appli bascule d'elle-même sur un dossier autorisé (`Enregistrements\` à côté de l'exe) et le signale.
 - **HUD incrusté** sur l'image : numéro et nom de la chaîne, état et résolution, heure, barre de volume (muet, >100 %). Il s'affiche au zapping, au volume, à chaque action, ou avec la touche I ; sa durée se règle dans Paramètres (0 = désactivé).
 - **Fenêtre aux proportions de l'image** : attrapez un coin de l'image avec la souris (le curseur devient une flèche en diagonale) pour régler la taille de la fenêtre ; elle garde toujours les proportions de l'image affichée, sans bandes noires. C'est pareil en tirant les bords de la fenêtre. Si une chaîne d'un autre format arrive (4:3 après 16:9…), ou si la liste est affichée ou masquée, la fenêtre s'ajuste toute seule. Sous Windows, Linux et macOS ; une taille prédéfinie (bouton ▣ Taille) remet une taille fixe.
 - **Bordure fine** : fenêtre sans barre de titre, liseré de 2 px ; on la déplace en glissant l'image et on la redimensionne par les bords. La barre de commandes peut se masquer et réapparaître au survol.
 - **Barre de commandes adaptative** : quand la fenêtre est étroite (petite taille, bordure fine), les boutons passent en icônes plutôt que de disparaître ; Taille, Enregistrer, Paramètres et le zapping restent toujours accessibles.
+- **Interface masquée** (H) : plus que l'image ; H, L ou le clic droit font tout revenir.
 - **Bouton ▣ Taille** : règle l'image sur une taille prédéfinie (par défaut 1080p, 720p, 480p, 240p, ou `1280x720`…, à définir dans Paramètres). Un clic passe à la suivante, la flèche ouvre la liste.
 - **Bouton Premier plan / Arrière-plan** : garder la fenêtre au-dessus des autres, ou non.
 - **Reconnexion automatique** si le flux est coupé.
@@ -158,6 +162,7 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
 | R | Enregistrer la chaîne / arrêter l'enregistrement |
 | E | Fenêtre Enregistrements |
 | 0-9 | Aller à la chaîne n° (validation auto ou Entrée) |
+| Retour arrière | Dernière chaîne regardée |
 | Entrée | Ouvrir la liste des chaînes pour choisir aux flèches |
 | ↑ / ↓, molette sur l'image | Volume |
 | Espace | Pause / lecture (avec la pause en différé : l'émission reprend là où elle s'était arrêtée) |
@@ -168,6 +173,7 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
 | F, F11, double-clic | Plein écran |
 | Échap | Quitter le plein écran |
 | L | Afficher / masquer la liste des chaînes |
+| H | Masquer / afficher toute l'interface |
 | P, F2 | Paramètres (Ctrl+Tab : onglet suivant) |
 | I | Afficher le HUD |
 | V · U | Piste audio suivante (VF, VO, audiodescription…) · sous-titres suivants |
@@ -176,6 +182,7 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
 | B | Bordure fine / fenêtre normale |
 | T | Taille prédéfinie suivante |
 | A | Premier plan / arrière-plan |
+| F1 | Liste des raccourcis |
 | Clic droit sur l'image | Menu (format d'image, désentrelacement…) |
 | Clic droit sur une chaîne | Regarder / renommer / masquer |
 

@@ -196,7 +196,7 @@ class MainActivity : AppCompatActivity() {
         val url = i?.getStringExtra(EXTRA_PLAY) ?: return
         i.removeExtra(EXTRA_PLAY)
         val ch = all.firstOrNull { it.url == url }
-        if (ch != null) playCh(ch) else prefs.lastChannel = url
+        if (ch != null) playCh(ch) else { prefs.lastChannel = url; wanted = true }
     }
 
     override fun onStart() {
@@ -208,7 +208,7 @@ class MainActivity : AppCompatActivity() {
         if (App.libVLC(this) !== libVLC) {
             releasePlayers()
             createPlayers()
-            curCh?.let { playCh(it) }
+            if (playing) curCh?.let { playCh(it) }
         }
         val scanAt = prefs.sp.getLong("scan_done_at", 0)
         updatePlaylistButton()
@@ -216,6 +216,7 @@ class MainActivity : AppCompatActivity() {
         else if ((prefs.showWeb != shownWeb || prefs.sp.getLong("ch_edit_at", 0) > editSeen) && all.isNotEmpty()) { reapplyEdits(); if (stoppedByLifecycle) curCh?.let { playCh(it) } }
         else if (stoppedByLifecycle) curCh?.let { playCh(it) }
         stoppedByLifecycle = false
+        resumePip()
         findViewById<View>(R.id.root).requestLayout()          // taille de l'encart PIP réglée
         tsUpdate()                                               // option « pause en différé » changée
         adapter.notifyDataSetChanged()
@@ -226,6 +227,7 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
         if (!isInPip()) {
             // Libère les tuners quand l'appli n'est plus visible.
+            stoppedByLifecycle = playing          // arrêtée par l'utilisateur : elle le reste au retour
             playing = false
             h.removeCallbacks(retryRun)
             h.removeCallbacks(ac4Run)
@@ -235,7 +237,6 @@ class MainActivity : AppCompatActivity() {
             tsReset()
             stopPip()
             if (viewsAttached) { mp?.detachViews(); viewsAttached = false }
-            stoppedByLifecycle = true
         }
     }
 
@@ -281,7 +282,7 @@ class MainActivity : AppCompatActivity() {
             hud.visibility = View.GONE
             flashView.visibility = View.GONE
             if (pip != null) { if (soundOnPip) setSound(false); stopPip() }
-        }
+        } else resumePip()
     }
 
     // ------------------------------------------------------------------ lecteurs libVLC
@@ -320,6 +321,7 @@ class MainActivity : AppCompatActivity() {
     /** Lit une chaîne (affichée ou non dans la liste) sur l'image principale. */
     private fun playCh(ch: Channel, fromRetry: Boolean = false) {
         val p = mp ?: return
+        curCh?.let { if (it.url != ch.url) lastCh = it }
         cur = channels.indexOf(ch)
         curCh = ch
         if (!fromRetry) { retries = 0; everPlayed = false }
@@ -348,7 +350,27 @@ class MainActivity : AppCompatActivity() {
         playing = true
         if (!fromRetry) showStatus(getString(R.string.opening, ch.name))
         adapter.setCurrent(cur)
+        if (pip != null) refreshBadges()
         showHud()
+    }
+
+    /** Arrête la lecture et libère le tuner ; Lecture, OK sur la chaîne ou ⋮ la relance.   (↔ StopPlayback) */
+    private fun stopPlayback() {
+        if (!playing) return
+        playing = false
+        for (r in arrayOf(retryRun, ac4Run, resetRetries)) h.removeCallbacks(r)
+        mp?.stop()
+        Ac4.stop()
+        Timeshift.stop()
+        tsReset()
+        hud.visibility = View.GONE
+        showStatus(getString(R.string.stopped))          // gardé jusqu'à la prochaine lecture
+    }
+
+    /** Chaîne regardée juste avant celle-ci.   (↔ PlayLast) */
+    private fun playLast() {
+        val ch = lastCh?.let { l -> all.firstOrNull { it.url == l.url } }
+        if (ch != null) playCh(ch) else flash(getString(R.string.no_last_channel))
     }
 
     private fun onMainEvent(ev: MediaPlayer.Event) {
@@ -514,6 +536,8 @@ class MainActivity : AppCompatActivity() {
             pip = p
         }
         pipCh = ch
+        prefs.pipOn = true
+        prefs.pipLast = ch.url
         val m = newMedia(ch.url)
         // petite image : on allège le décodage (filtre anti-blocs sauté)
         m.addOption(":avcodec-skiploopfilter=4")
@@ -524,7 +548,21 @@ class MainActivity : AppCompatActivity() {
         pipLabel.text = ch.label
         applyVolume()
         updatePipBorder()
+        refreshBadges()
     }
+
+    /** Encart laissé ouvert : rouvert au démarrage et au retour dans l'appli.   (↔ PipResume) */
+    private fun resumePip() {
+        if (pip != null || !prefs.pipOn || !playing || inSystemPip) return
+        val ch = channels.firstOrNull { it.url == prefs.pipLast } ?: return
+        if (ch.url != curCh?.url) startPip(ch)
+    }
+
+    /** Fermé par l'utilisateur : il ne sera pas rouvert au prochain démarrage. */
+    private fun closePip() { prefs.pipOn = false; stopPip() }
+
+    /** Repères « TV » et « PIP » de la liste. */
+    private fun refreshBadges() { adapter.notifyItemRangeChanged(0, channels.size, "badge") }
 
     private fun stopPip() {
         val p = pip ?: return
@@ -536,6 +574,7 @@ class MainActivity : AppCompatActivity() {
         pipCh = null
         if (soundOnPip) { soundOnPip = false; applyVolume() }
         pipBox.visibility = View.GONE
+        refreshBadges()
     }
 
     /** Le son suit l'image touchée. */
@@ -544,6 +583,7 @@ class MainActivity : AppCompatActivity() {
         soundOnPip = onPip
         applyVolume()
         updatePipBorder()
+        refreshBadges()
         scheduleTracks()
         flash(getString(if (onPip) R.string.pip_sound_pip else R.string.pip_sound_main))
     }
@@ -574,7 +614,7 @@ class MainActivity : AppCompatActivity() {
                 1 -> swapPip()
                 2 -> setSound(!soundOnPip)
                 3 -> { prefs.sp.edit().putInt("pip_corner", (prefs.sp.getInt("pip_corner", 3) + 1) % 4).apply(); findViewById<View>(R.id.root).requestLayout() }
-                4 -> stopPip()
+                4 -> closePip()
             }
         }.show()
     }
@@ -588,6 +628,9 @@ class MainActivity : AppCompatActivity() {
     // ------------------------------------------------------------------ playlist, guide, mises à jour
 
     private var autoDetected = false
+    /** Chaîne demandée (guide) avant que la playlist soit lue : lancée même sans lecture automatique. */
+    private var wanted = false
+    private var switching = false
 
     /** Playlist chargée : numéro et adresse (un changement dans Paramètres la recharge). */
     private fun loadKey() = "${prefs.plCur}|${prefs.playlistUrl}"
@@ -595,6 +638,8 @@ class MainActivity : AppCompatActivity() {
     private fun loadPlaylist() {
         val url = prefs.playlistUrl
         loadedUrl = loadKey()
+        val go = playing || stoppedByLifecycle || switching      // déjà en train de regarder : la lecture continue
+        switching = false
         updatePlaylistButton()
         if (url.isEmpty()) {             // emplacement vide choisi dans Paramètres
             rawAll = emptyList(); all = emptyList(); groups = emptyList(); curCh = null; applyFilter(false)
@@ -614,7 +659,14 @@ class MainActivity : AppCompatActivity() {
                 if (all.isEmpty()) { showStatus(getString(R.string.playlist_empty)); showUi(true); return@onSuccess }
                 hideStatus()
                 val last = if (prefs.resume) all.firstOrNull { it.url == prefs.lastChannel } else null
-                playCh(last ?: channels.firstOrNull() ?: all.first())
+                val first = last ?: channels.firstOrNull() ?: all.first()
+                if (prefs.autoplay || go || wanted) { playCh(first); resumePip() }
+                else {                                   // seulement sélectionnée dans la liste
+                    cur = channels.indexOf(first)
+                    showUi(true)
+                    cur = -1
+                }
+                wanted = false
                 refreshGuide(true)
                 checkFirmware()
             }.onFailure { e ->
@@ -710,6 +762,7 @@ class MainActivity : AppCompatActivity() {
     /** Pause / reprise de l'image principale (avec l'option : le direct est gardé, jusqu'à 30 min). */
     private fun togglePause() {
         val p = mp ?: return
+        if (!playing) { curCh?.let { playCh(it) }; return }       // après un arrêt
         if (!tsOn) { showHud(); return }
         if (tsPauseAt > 0) {
             tsBase = minOf(Timeshift.MAX_DELAY_MS, tsBase + now() - tsPauseAt); tsPauseAt = 0
@@ -776,6 +829,7 @@ class MainActivity : AppCompatActivity() {
     /** Passe à la playlist i : ses chaînes, son guide et sa dernière chaîne. */
     private fun switchPlaylist(i: Int) {
         if (i == prefs.plCur || i !in 0 until Prefs.NPL) return
+        switching = playing
         stopPip()                       // les chaînes de l'autre playlist ne sont plus dans la liste
         playing = false
         h.removeCallbacks(retryRun)
@@ -865,6 +919,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnPip).setOnClickListener { pipMenu() }
         findViewById<Button>(R.id.btnRecs).setOnClickListener { startActivity(Intent(this, RecordingsActivity::class.java)) }
         findViewById<Button>(R.id.btnFull).setOnClickListener { hideUi() }
+        findViewById<Button>(R.id.btnMore).setOnClickListener { videoMenu() }
         findViewById<Button>(R.id.btnSettings).setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         findViewById<View>(R.id.pipTouch).setOnClickListener { setSound(true) }
         findViewById<View>(R.id.pipTouch).setOnLongClickListener { pipMenu(); true }
@@ -918,6 +973,7 @@ class MainActivity : AppCompatActivity() {
                 if (soundOnPip) setSound(false) else toggleUi()
                 return true
             }
+            override fun onLongPress(e: MotionEvent) { if (!inSystemPip) videoMenu() }
             override fun onDoubleTap(e: MotionEvent): Boolean { hideUi(); return true }
             override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
                 val s = e1 ?: return false
@@ -959,13 +1015,27 @@ class MainActivity : AppCompatActivity() {
         controls.visibility = View.VISIBLE
         hud.visibility = View.GONE
         if (focusList) {
-            val pos = cur.coerceAtLeast(0)
-            (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(pos, list.height / 3)
-            list.post { list.findViewHolderForAdapterPosition(pos)?.itemView?.requestFocus() ?: list.requestFocus() }
+            focusChannel()
         } else {
             findViewById<View>(R.id.btnList).requestFocus()
         }
         bumpUi()
+    }
+
+    private fun focusChannel() {
+        val pos = cur.coerceAtLeast(0)
+        (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(pos, list.height / 3)
+        list.post { list.findViewHolderForAdapterPosition(pos)?.itemView?.requestFocus() ?: list.requestFocus() }
+    }
+
+    /** Interface affichée mais rien de choisi (première touche après le doigt, liste rechargée) : on rend la main à la liste. */
+    private fun regainFocus(k: Int): Boolean {
+        val f = currentFocus
+        if (!uiVisible || (f != null && f !== touch && f.isShown) || k !in setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER)) return false
+        if (panel.visibility == View.VISIBLE) focusChannel() else findViewById<View>(R.id.btnList).requestFocus()
+        bumpUi()
+        return true
     }
 
     private fun hideUi() {
@@ -981,10 +1051,10 @@ class MainActivity : AppCompatActivity() {
         if (panel.visibility == View.VISIBLE) panel.visibility = View.GONE else showUi(true)
     }
 
-    /** Masque l'interface après 10 s sans action. */
+    /** Masque l'interface après 10 s sans action (pas tant qu'aucune chaîne n'est choisie : l'écran serait noir). */
     private fun bumpUi() {
         h.removeCallbacks(hideUiRun)
-        if (uiVisible && channels.isNotEmpty()) h.postDelayed(hideUiRun, 10_000)
+        if (uiVisible && channels.isNotEmpty() && curCh != null) h.postDelayed(hideUiRun, 10_000)
     }
 
     private val hideHudRun = Runnable { hud.visibility = View.GONE }
@@ -1032,6 +1102,46 @@ class MainActivity : AppCompatActivity() {
 
     private fun openGuide() {
         startActivity(Intent(this, GuideActivity::class.java).putExtra(GuideActivity.EXTRA_CURRENT, curCh?.url))
+    }
+
+    /** Menu de l'image (appui long, bouton ⋮).   (↔ clic droit des versions de bureau) */
+    private fun videoMenu() {
+        val labels = ArrayList<String>()
+        val acts = ArrayList<() -> Unit>()
+        fun add(s: String, a: () -> Unit) { labels += s; acts += a }
+        if (tsOn && (tsPauseAt > 0 || tsDelay() >= 1000)) add(getString(R.string.ts_live)) { tsLive() }
+        if (playing) add(getString(R.string.km_act_stop)) { stopPlayback() }
+        else if (curCh != null) add(getString(R.string.btn_play)) { togglePause() }
+        add(getString(R.string.km_act_last)) { playLast() }
+        add(getString(R.string.lang_title)) { langMenu() }
+        add(getString(R.string.set_aspect) + "…") {
+            choose(R.string.set_aspect, R.array.aspect_labels, R.array.aspect_values, "aspect", prefs.aspect) {
+                mp?.aspectRatio = prefs.aspect.ifEmpty { null }
+            }
+        }
+        add(getString(R.string.set_deint) + "…") {
+            choose(R.string.set_deint, R.array.deint_labels, R.array.deint_values, "deinterlace", prefs.deinterlace) {
+                val on = playing                  // option de libVLC : lecteurs recréés
+                releasePlayers()
+                createPlayers()
+                if (on) { curCh?.let { playCh(it) }; resumePip() }
+            }
+        }
+        add(getString(R.string.pip_title)) { pipMenu() }
+        add(getString(R.string.keys_title)) { showKeysHelp(this) }
+        AlertDialog.Builder(this).setTitle(curCh?.label ?: getString(R.string.app_name))
+            .setItems(labels.toTypedArray()) { _, w -> acts[w]() }.show()
+    }
+
+    /** Choix d'un réglage de Paramètres appliqué tout de suite. */
+    private fun choose(title: Int, names: Int, values: Int, key: String, now: String, done: () -> Unit) {
+        val v = resources.getStringArray(values)
+        AlertDialog.Builder(this).setTitle(title)
+            .setSingleChoiceItems(resources.getStringArray(names), v.indexOf(now)) { d, w ->
+                d.dismiss()
+                if (v[w] != now) { prefs.sp.edit().putString(key, v[w]).apply(); done() }
+            }
+            .setNegativeButton(android.R.string.cancel, null).show()
     }
 
     private fun langMenu() {
@@ -1095,7 +1205,7 @@ class MainActivity : AppCompatActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) {
             bumpUi()
-            if (handleKey(event.keyCode, event)) return true
+            if (handleKey(event.keyCode, event) || regainFocus(event.keyCode)) return true
         } else if (event.action == KeyEvent.ACTION_UP && (isHandledKey(event.keyCode) || userAction(event) != null)) return true
         return super.dispatchKeyEvent(event)
     }
@@ -1124,7 +1234,8 @@ class MainActivity : AppCompatActivity() {
             KeyAction.OK -> if (uiVisible) hideUi() else showUi(true)
             KeyAction.CHUP -> zap(1)
             KeyAction.CHDOWN -> zap(-1)
-            KeyAction.LAST -> lastCh?.let { playCh(it) }
+            KeyAction.LAST -> playLast()
+            KeyAction.STOP -> stopPlayback()
             KeyAction.VOLUP, KeyAction.VOLDOWN -> (getSystemService(AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(
                 android.media.AudioManager.STREAM_MUSIC,
                 if (a == KeyAction.VOLUP) android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER,
@@ -1154,6 +1265,7 @@ class MainActivity : AppCompatActivity() {
         KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_SETTINGS, KeyEvent.KEYCODE_E,
         KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_D, KeyEvent.KEYCODE_I, KeyEvent.KEYCODE_INFO,
         KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_PREVIOUS,
+        KeyEvent.KEYCODE_MEDIA_STOP, KeyEvent.KEYCODE_X, KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_H, KeyEvent.KEYCODE_F1, KeyEvent.KEYCODE_HELP,
     ) + padKeys
 
     /** Boutons d'une manette. A et B n'y sont pas : liste affichée, Android en fait OK et Retour. */
@@ -1185,13 +1297,10 @@ class MainActivity : AppCompatActivity() {
         }
         userAction(e)?.let { a ->
             if (e.repeatCount > 0 && !a.repeats) return true
-            val before = curCh
             runAction(a)
-            if (curCh != before && before != null) lastCh = before
             return true
         }
         if (k in padKeys && e.repeatCount > 0) return true          // bouton maintenu : une seule action
-        val prev = curCh
         when (k) {
             KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_BUTTON_R1 -> zap(1)
             KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_BUTTON_L1 -> zap(-1)
@@ -1203,7 +1312,9 @@ class MainActivity : AppCompatActivity() {
             KeyEvent.KEYCODE_BUTTON_SELECT -> showHud(true)
             KeyEvent.KEYCODE_BUTTON_THUMBL -> btnMute.performClick()
             KeyEvent.KEYCODE_BUTTON_THUMBR -> toggleUi()
-            KeyEvent.KEYCODE_LAST_CHANNEL -> lastCh?.let { playCh(it) }
+            KeyEvent.KEYCODE_LAST_CHANNEL, KeyEvent.KEYCODE_DEL -> playLast()
+            KeyEvent.KEYCODE_MEDIA_STOP, KeyEvent.KEYCODE_X -> stopPlayback()
+            KeyEvent.KEYCODE_F1, KeyEvent.KEYCODE_HELP -> showKeysHelp(this)
             KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_G, KeyEvent.KEYCODE_PROG_BLUE -> openGuide()
             KeyEvent.KEYCODE_CAPTIONS, KeyEvent.KEYCODE_U -> flash(Tracks.cycleSpu(this, if (soundOnPip) pip else mp) ?: getString(R.string.trk_none))
             KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK, KeyEvent.KEYCODE_V -> flash(Tracks.cycleAudio(this, if (soundOnPip) pip else mp) ?: getString(R.string.trk_none))
@@ -1213,10 +1324,10 @@ class MainActivity : AppCompatActivity() {
             KeyEvent.KEYCODE_M -> btnMute.performClick()
             KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_SETTINGS -> startActivity(Intent(this, SettingsActivity::class.java))
             KeyEvent.KEYCODE_E -> startActivity(Intent(this, RecordingsActivity::class.java))
-            KeyEvent.KEYCODE_F -> toggleUi()
+            KeyEvent.KEYCODE_F, KeyEvent.KEYCODE_H -> toggleUi()
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> togglePause()
             KeyEvent.KEYCODE_MEDIA_PAUSE -> if (tsOn && tsPauseAt == 0L) togglePause() else showHud()
-            KeyEvent.KEYCODE_MEDIA_PLAY -> if (tsPauseAt > 0) togglePause() else showHud()
+            KeyEvent.KEYCODE_MEDIA_PLAY -> if (tsPauseAt > 0 || !playing) togglePause() else showHud()
             KeyEvent.KEYCODE_D -> tsLive()
             KeyEvent.KEYCODE_I, KeyEvent.KEYCODE_INFO -> showHud(true)
             else -> {
@@ -1235,7 +1346,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        if (curCh != prev && prev != null) lastCh = prev
         return true
     }
 
@@ -1243,6 +1353,7 @@ class MainActivity : AppCompatActivity() {
 
     private inner class VH(v: View) : RecyclerView.ViewHolder(v) {
         val name: TextView = v.findViewById(R.id.name)
+        val badge: TextView = v.findViewById(R.id.badge)
         val prog: TextView = v.findViewById(R.id.prog)
         val progress: ProgressBar = v.findViewById(R.id.progress)
     }
@@ -1265,6 +1376,12 @@ class MainActivity : AppCompatActivity() {
             val rec = RecordService.isRecording(ch.url)
             vh.name.text = (if (rec) "● " else "") + ch.label
             vh.name.setTextColor(if (pos == current) ContextCompat.getColor(this@MainActivity, R.color.accent_light) else 0xFFFFFFFF.toInt())
+            val onPip = pip != null && ch.url == pipCh?.url
+            if (onPip || (pip != null && ch.url == curCh?.url)) {
+                vh.badge.text = (if (onPip == soundOnPip) "♪ " else "") + if (onPip) "PIP" else "TV"
+                vh.badge.background.mutate().setTint(if (onPip) 0xFFEB8214.toInt() else 0xFF006ECD.toInt())
+                vh.badge.visibility = View.VISIBLE
+            } else vh.badge.visibility = View.GONE
             val p = if (prefs.showGuide) Guide.at(ch) else null
             if (p != null) {
                 vh.prog.text = "${hm(p.start)}  ${p.title}"
@@ -1276,7 +1393,7 @@ class MainActivity : AppCompatActivity() {
                 vh.progress.visibility = View.GONE
             }
             vh.itemView.setOnClickListener {
-                if (pos != cur) { lastCh = curCh; play(pos) }
+                if (pos != cur || !playing) play(pos)
                 bumpUi()
             }
             vh.itemView.setOnLongClickListener {

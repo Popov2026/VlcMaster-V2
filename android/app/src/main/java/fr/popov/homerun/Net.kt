@@ -99,6 +99,14 @@ object Playlist {
         return Parsed(out, tvg)
     }
 
-    fun loadFull(url: String): Parsed = parseFull(Net.get(url, 15000))
+    fun loadFull(url: String): Parsed = parseFull(
+        if (Prefs.isFile(url)) decode(Xmltv.open(url).use { it.readBytes() }) else Net.get(url, 15000))
+
+    /** Texte d'un fichier choisi : UTF-8, à défaut Windows-1252 (playlists faites à la main). */
+    fun decode(b: ByteArray): String = try {
+        Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(b)).toString().removePrefix("\uFEFF")
+    } catch (_: java.nio.charset.CharacterCodingException) {
+        String(b, charset("windows-1252"))
+    }
     fun load(url: String): List<Channel> = loadFull(url).channels
 }

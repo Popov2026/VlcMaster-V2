@@ -141,6 +141,11 @@
 "set_tuner_help" = "Modelo, firmware, búsqueda de canales";
 "set_updchk" = "Avisar de nuevas versiones";
 "set_updnow" = "Comprobar ahora";
+"keys_title" = "Atajos de teclado";
+"keys_help" = "↑ ↓ o Página ↑ ↓: canal anterior / siguiente\n0–9: número de canal    ⌫: canal anterior visto\n← → o rueda: volumen    M: silencio\nEspacio: pausa / reproducir    X: detener    D: volver al directo\n⌘1 … ⌘5: lista guardada 1 a 5\nF o doble clic: pantalla completa    Esc: salir\nC: lista de canales    H: ocultar / mostrar la interfaz\nI: información    G: guía de TV    E: grabaciones    R: grabar\nL: idiomas    V: pista de audio siguiente    U: subtítulos siguientes\nP: imagen en imagen    A: siempre visible    B: borde fino\nZ: tamaño predefinido siguiente    T: sintonizador    S: ajustes";
+"menu_hide_ui" = "Ocultar la interfaz";
+"no_last_channel" = "No se ha visto otro canal antes de este";
+"set_thin_bar" = "Con borde fino, ocultar la barra de controles (pasar por abajo)";
 "menu_about" = "Acerca de HomeRun Player";
 "menu_settings" = "Ajustes…";
 "menu_hide" = "Ocultar HomeRun Player";

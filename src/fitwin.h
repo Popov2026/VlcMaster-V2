@@ -40,17 +40,17 @@ static SIZE FitExtra(void)
     RECT w, c; GetWindowRect(g_main, &w); GetClientRect(g_main, &c);
     int b = 2 * ThinB();
     SIZE s = { (w.right - w.left) - c.right + b, (w.bottom - w.top) - c.bottom + b
-               + (AutoBar() ? 0 : S(46)) + (g_bannerOn ? S(38) : 0) };
+               + (AutoBar() ? 0 : S(46)) + (g_bannerOn && !g_uiHidden ? S(38) : 0) };
     return s;
 }
 
 /* Largeur image + liste pour une image large de v (la liste fait 240, au plus la moitié : voir LayoutMain). */
-static int FitWithList(int v) { return C.showlist || g_nav ? v + (v < S(240) ? v : S(240)) : v; }
+static int FitWithList(int v) { return ListOn() || g_nav ? v + (v < S(240) ? v : S(240)) : v; }
 
 /* Largeur de l'image quand image + liste font W. */
 static int FitVideoW(int W)
 {
-    if (!C.showlist && !g_nav) return W;
+    if (!ListOn() && !g_nav) return W;
     return W - (S(240) < W / 2 ? S(240) : W / 2);
 }
 

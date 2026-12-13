@@ -26,11 +26,12 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
   Sous chaque chaîne de la liste, une fine barre montre l'avancement de l'émission en cours.
 - **Fenêtre** : ▲ Premier plan / ▽ Arrière-plan (bouton, touche A, menu TV ou ⚙ › Interface) ; **bordure fine**
   (B, menu TV, clic droit sur l'image ou ⚙) : fenêtre sans barre de titre, liseré de 2 points, on la déplace en
-  glissant l'image ; **▣ Taille** (bouton ou Z = taille suivante, ⌥-clic ou clic droit sur l'image = liste) :
+  glissant l'image, la barre de commandes se masque et revient en approchant la souris du bas (option ⚙ › Interface) ; **▣ Taille** (bouton ou Z = taille suivante, ⌥-clic ou clic droit sur l'image = liste) :
   l'image prend exactement une taille prédéfinie, en pixels de l'écran (`1080p, 720p, 480p, 240p` par défaut, ou
   `1280x720`…, ⚙ › Interface), dans la limite de l'écran (message « limitée par l'écran »).
   Tirer un **coin de l'image** (ou un bord de la fenêtre) règle sa taille en gardant les proportions de l'image affichée ;
-  la fenêtre ainsi ajustée le reste quand le format de l'image, la liste ou le cadre changent.
+  la fenêtre ainsi ajustée le reste quand le format de l'image, la liste ou le cadre changent. Fenêtre étroite : les boutons de la barre passent en icônes. **H** masque la
+  liste et la barre (H ou C les fait revenir).
 - **Guide TV** (G) : `discover.json` → `DeviceAuth` → `api.hdhomerun.com/api/guide.php`, pages enchaînées
   avec `&Start=` jusqu'à ~24 h, en **IPv4** (framework Network : en IPv6, que macOS préfère, le service ne reconnaît
   pas le tuner ; si l'IPv4 est injoignable, requête ordinaire) ; une réponse qui n'est pas un guide est affichée
@@ -39,7 +40,8 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
   Regarder, Enregistrer (émission en cours) ou Programmer l'enregistrement (émission à venir). Clavier dans la
   grille : flèches (chaîne, émission précédente / suivante), Page préc./suiv., Entrée = regarder, Espace = détails,
   Début = maintenant, Échap = fermer ; à l'ouverture, la case de la chaîne regardée est choisie.
-- **Image** : molette = volume ; Espace = pause / lecture ; I = incrustation (chaîne, programme, heure,
+- **Image** : molette = volume ; Espace = pause / lecture ; X ou ⌘. = arrêt (libère le tuner, Espace relance) ;
+  ⌫ = dernière chaîne regardée ; I = incrustation (chaîne, programme, heure,
   résolution, volume) ; durée de l'incrustation au zapping et au volume réglable (⚙ › Interface, 0 = aucune) ;
   clic droit = retour au direct, langues, format d'image, désentrelacement, PIP, plein écran.
 - **Langues** (L = menu, V = audio suivant, U = sous-titres suivants) : VF, VO (`qaa`), audiodescription
@@ -52,7 +54,7 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
   défaut, ainsi que la marge après la fin) si l'appli est ouverte (elle peut être réduite) ;
   tant qu'une programmation attend, la mise en veille automatique est bloquée ; une émission manquée (appli fermée,
   ordinateur en veille) est signalée, au démarrage suivant le cas échéant ; quitter demande confirmation.
-- **PIP** (P) : seconde chaîne en encart (2ᵉ tuner) ; cliquer une image lui donne le son ; inverser
+- **PIP** (P) : seconde chaîne en encart (2ᵉ tuner), rouverte au démarrage si elle était restée ouverte ; cliquer une image lui donne le son ; inverser
   (double-clic sur l'encart), déplacer (4 coins), taille de l'encart 15 à 50 % de la largeur de l'image (clic droit
   sur l'encart ou ⚙ › Interface), coin et taille repris au démarrage ; liseré orange quand l'encart a le son ;
   dans la liste, badges « TV » (image principale) et « PIP », « ♪ » = celle qui a le son. « Fenêtre flottante » : l'image principale passe dans une
@@ -130,7 +132,7 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
   Textes générés par `tools/gen_strings.py` (table reprise de `src/lang_table.h`, comme la version Android).
 
 Raccourcis avec ⌘ dans le menu « Télévision » (⌘1 … ⌘5 playlists, ⌘G guide, ⌘E enregistrements, ⌘R enregistrer, ⌘L langue,
-⌃⌘F plein écran, ⌥⌘P fenêtre flottante, ⇧⌘T tuner, ⇧⌘R recharger la playlist, ⌘, paramètres).
+⌃⌘F plein écran, ⌥⌘P fenêtre flottante, ⇧⌘T tuner, ⇧⌘R recharger la playlist, ⌘. arrêt, ⌘, paramètres). **F1** ou ⌘? affiche la liste des touches.
 
 ## Télécommande USB et manette
 
@@ -244,10 +246,12 @@ macOS demande aussi l'accès au **réseau local** (nécessaire pour joindre le t
 
 ## Limites et points non vérifiés
 
-Développé **sans Mac** : seule la CI compile et teste. Rien n'a été lancé sur un vrai Mac.
+Développé **sans Mac** : la CI compile et teste. L'appli a été lancée sur le Mac virtuel de GitHub (macOS 15, 3.18) : liste et programmes,
+touches, dernière chaîne, arrêt, encart rouvert, bordure fine et souris vérifiés ; **l'image n'a pas pu l'être** (pas d'OpenGL accéléré
+sur cette machine). Jamais essayée sur un Mac personnel.
 
-- Non testés (aucun Mac) : l'interface elle-même, la lecture VLCKit (image, son, décodage matériel
-  VideoToolbox, désentrelacement), le plein écran, le clavier, le PIP, la fenêtre flottante, l'animation de lancement, la lecture des
+- Non testés (aucun Mac) : la lecture VLCKit (image, son, décodage matériel
+  VideoToolbox, désentrelacement), le plein écran, l'image du PIP, la fenêtre flottante, l'animation de lancement, la lecture des
   enregistrements et la reprise, la mise en veille empêchée, la demande d'accès au réseau local,
   l'installation du `.dmg` non signé.
 - Testé en CI (après le premier push) : compilation universelle, logique du cœur, logique du scan et du guide
@@ -259,5 +263,5 @@ Développé **sans Mac** : seule la CI compile et teste. Rien n'a été lancé s
 - Enregistrements programmés : seulement si l'appli est ouverte (pas d'agent en arrière-plan).
 - La mise à jour du firmware du tuner se fait depuis sa page web (bouton « Page du tuner »), comme sous Android.
 - Appli non signée/notarisée par Apple : avertissement Gatekeeper au premier lancement.
-- Redimensionnement par les coins de l'image : compilé, jamais essayé sur un vrai Mac.
+- Redimensionnement par le bord droit : vérifié sur le Mac virtuel ; par les coins de l'image : jamais essayé.
 - Manette et touches multimédias : compilées, jamais essayées sur un vrai Mac avec un vrai appareil.

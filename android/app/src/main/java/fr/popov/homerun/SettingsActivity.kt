@@ -82,9 +82,13 @@ class SettingsActivity : AppCompatActivity() {
                 startActivity(Intent(ctx, TunerActivity::class.java)); true
             }
             findPreference<Preference>("recordings")?.apply {
-                summary = RecordService.dir(ctx).absolutePath
                 setOnPreferenceClickListener { startActivity(Intent(ctx, RecordingsActivity::class.java)); true }
             }
+            findPreference<Preference>("rec_dir")?.apply {
+                summary = RecordService.dir(ctx).absolutePath
+                setOnPreferenceClickListener { chooseRecDir(this); true }
+            }
+            findPreference<Preference>("keys")?.setOnPreferenceClickListener { showKeysHelp(ctx); true }
             findPreference<Preference>("update_now")?.apply {
                 summary = getString(R.string.version_current, BuildConfig.VERSION_NAME)
                 setOnPreferenceClickListener { checkNow(this); true }
@@ -114,7 +118,43 @@ class SettingsActivity : AppCompatActivity() {
                 }
                 true
             }
+            findPreference<Preference>("playlist_file")?.setOnPreferenceClickListener {
+                runCatching { pickM3u.launch(arrayOf("*/*")) }      // le type des .m3u varie selon l'appareil
+                true
+            }
             syncPlaylists()
+        }
+
+        /** Playlist lue dans un fichier de l'appareil : accès gardé après redémarrage. */
+        private val pickM3u = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+            val ctx = context ?: return@registerForActivityResult
+            if (uri == null) return@registerForActivityResult
+            runCatching { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            val prefs = Prefs.get(ctx)
+            prefs.setPlUrl(prefs.plCur, uri.toString())
+            syncPlaylists()
+        }
+
+        /** Emplacements possibles des enregistrements, avec la place libre. */
+        private fun chooseRecDir(p: Preference) {
+            val ctx = requireContext()
+            val l = RecordService.places(ctx)
+            val names = l.mapIndexed { i, d ->
+                val vol = generateSequence(d) { it.parentFile }.first { it.exists() || it.parentFile == null }
+                val kind = when {
+                    i == 0 -> getString(R.string.rec_place_app)
+                    d.absolutePath.contains("/Android/data/") -> getString(R.string.rec_place_removable)
+                    else -> getString(R.string.rec_place_movies)
+                }
+                kind + "\n" + getString(R.string.rec_place_free, android.text.format.Formatter.formatShortFileSize(ctx, vol.usableSpace))
+            }
+            androidx.appcompat.app.AlertDialog.Builder(ctx).setTitle(R.string.set_rec_dir)
+                .setSingleChoiceItems(names.toTypedArray(), l.indexOf(RecordService.dir(ctx))) { dlg, w ->
+                    Prefs.get(ctx).recDir = if (w == 0) "" else l[w].absolutePath
+                    p.summary = RecordService.dir(ctx).absolutePath
+                    dlg.dismiss()
+                }
+                .setNegativeButton(android.R.string.cancel, null).show()
         }
 
         /** Fichier XMLTV choisi (.xml, .xml.gz, .zip) : accès gardé après redémarrage. */
@@ -140,7 +180,10 @@ class SettingsActivity : AppCompatActivity() {
                 summary = prefs.plLabel(i, empty)
             }
             findPreference<EditTextPreference>("pl_name")?.apply { text = prefs.plName(i); summary = prefs.plName(i).ifEmpty { "—" } }
-            findPreference<EditTextPreference>("playlist_url")?.apply { text = prefs.plUrl(i); summary = prefs.plUrl(i).ifEmpty { empty } }
+            findPreference<EditTextPreference>("playlist_url")?.apply {
+                text = prefs.plUrl(i)
+                summary = prefs.plUrl(i).let { if (Prefs.isFile(it)) Prefs.fileName(it) else it }.ifEmpty { empty }
+            }
             findPreference<EditTextPreference>("pl_epg")?.apply {
                 text = prefs.plEpg(i)
                 summary = prefs.plEpg(i).let { e ->

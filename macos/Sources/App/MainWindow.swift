@@ -110,6 +110,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     private(set) var pip: TVPlayer?
     private(set) var current: Channel?
     private(set) var pipChannel: Channel?
+    private var previousURL = ""               // chaîne regardée avant celle-ci (Retour arrière)
+    private(set) var uiHidden = false          // liste et barre masquées (touche H)
+    private var barPeek = false                // barre masquée, montrée au passage de la souris
+    // Barre trop large pour la fenêtre : boutons réduits à leur icône
+    private var barTitles: [(btn: NSButton, full: String, icon: String)] = []
+    private var compact = false
+    private var barFull: CGFloat = 0, barSmall: CGFloat = 0
+    private var volWidth: NSLayoutConstraint!
     private var soundOnPip = false
     private var pipCorner = Prefs.pipCorner
     private var volume = Prefs.volume
@@ -264,7 +272,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
         // Vidéo
         video.translatesAutoresizingMaskIntoConstraints = false
-        video.onLayout = { [weak self] in self?.layoutVideo() }
+        video.onLayout = { [weak self] in
+            self?.layoutVideo()
+            DispatchQueue.main.async { self?.updateCompact() }
+        }
         video.addSubview(main.view)
         osd.textColor = .white
         osd.maximumNumberOfLines = 6
@@ -301,8 +312,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         bar.edgeInsets = NSEdgeInsets(top: 6, left: 8, bottom: 6, right: 8)
         func add(_ t: String, _ a: Selector, _ tip: String? = nil) -> NSButton {
             let b = UI.button(t, self, a)
-            b.toolTip = tip
+            let words = t.split(separator: " ", maxSplits: 1).map(String.init)
+            let name = words.count > 1 ? words[1] : t
+            b.toolTip = tip.map { $0.contains("(") ? $0 : "\(name) (\($0))" }
             bar.addArrangedSubview(b)
+            // Icône seule : le premier mot s'il en est une (« ⚙ Paramètres » → « ⚙ »)
+            let icons: [Selector: String] = [#selector(openGuide): "☷", #selector(openRecordings): "▤"]
+            barTitles.append((b, t, icons[a] ?? (words.count > 1 ? words[0] : t)))
             return b
         }
         _ = add(L("btn_list"), #selector(toggleList), L("menu_list") + " (C)")
@@ -312,7 +328,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         volSlider.target = self
         volSlider.action = #selector(volumeChanged)
         volSlider.translatesAutoresizingMaskIntoConstraints = false
-        volSlider.widthAnchor.constraint(equalToConstant: 110).isActive = true
+        volWidth = volSlider.widthAnchor.constraint(equalToConstant: 110)
+        volWidth.isActive = true
         bar.addArrangedSubview(volSlider)
         _ = add(L("btn_guide"), #selector(openGuide), "G")
         langBtn = add(L("btn_lang"), #selector(showLangMenu), "L · V · U")
@@ -324,6 +341,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         topBtn = add(L("btn_top_off"), #selector(toggleTopmost), "A")
         updateSizeButton()
         _ = add(L("btn_settings"), #selector(openSettings), "S")
+        bar.setClippingResistancePriority(.defaultLow, for: .horizontal)   // la fenêtre peut devenir plus étroite que la barre
+        setCompact(true)
+        barSmall = bar.fittingSize.width
+        setCompact(false)
+        barFull = bar.fittingSize.width
 
         for v in [banner, middle, bar] as [NSView] {
             root.addArrangedSubview(v)
@@ -437,6 +459,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
                     let ch = found ?? l[0]
                     if Prefs.autoplay {
                         self.play(ch)
+                        self.resumePip()
                     } else if let i = l.firstIndex(where: { $0.url == ch.url }) {   // sélectionnée, pas lancée
                         self.table.selectRowIndexes(IndexSet(integer: i), byExtendingSelection: false)
                         self.table.scrollRowToVisible(i)
@@ -576,6 +599,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     /** Oublie la liste et le guide de l'ancienne playlist (la dernière chaîne de la nouvelle sera reprise). */
     private func playlistReset() {
         current = nil
+        previousURL = ""
         plTvg = ""
         allChannels = []
         groupKeys = []
@@ -698,6 +722,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     // MARK: lecture
 
     func play(_ ch: Channel) {
+        if let c = current, c.url != ch.url { previousURL = c.url }
         current = ch
         main.rebuildIfNeeded()
         playMain(ch.url)
@@ -709,6 +734,27 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         if pip != nil { pipListChanged() }
         showChannelOSD(ch)
     }
+
+    /** Retour arrière : la chaîne regardée juste avant.   (↔ PlayLast) */
+    @objc func playLast() {
+        if let ch = allChannels.first(where: { $0.url == previousURL }) { play(ch) } else { showOSD(L("no_last_channel")) }
+    }
+
+    /** X, ⌘. : arrête la lecture et libère le tuner ; Espace ou un clic sur la chaîne la relance. */
+    @objc func stopPlayback() {
+        guard let ch = current, !stopped else { return }
+        ac4Timer?.invalidate()
+        main.stop()
+        timeshift.stop()
+        Ac4Manager.shared.stop()
+        tsOn = false
+        updateTsBadge()
+        MediaKeys.shared.update(title: ch.label, playing: false)
+        showOSD(L("km_act_stop"), seconds: 3)
+    }
+
+    /** Aucun flux en cours dans l'image principale (arrêt demandé, ou chaîne abandonnée). */
+    private var stopped: Bool { main.url == nil }
 
     /** Image principale : flux direct, ou relais ffmpeg pour une chaîne AC-4 ; détection 4 s plus tard. */
     private func playMain(_ url: String) {
@@ -771,7 +817,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
     /** Option AC-4 changée (Paramètres, téléchargement) : la chaîne en cours change de mode si besoin. */
     func ac4SettingsChanged() {
-        guard let ch = current, Ac4Manager.shared.wants(ch.url) != Ac4Manager.shared.active else { return }
+        guard let ch = current, !stopped, Ac4Manager.shared.wants(ch.url) != Ac4Manager.shared.active else { return }
         play(ch)
     }
 
@@ -834,7 +880,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
     @objc private func tableClicked() {
         let r = table.clickedRow >= 0 ? table.clickedRow : table.selectedRow
-        guard r >= 0, r < channels.count, channels[r].url != current?.url else { return }
+        guard r >= 0, r < channels.count, channels[r].url != current?.url || stopped else { return }
         play(channels[r])
     }
 
@@ -858,6 +904,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     /** Espace : pause / lecture ; avec le différé, l'émission reprend là où elle s'était arrêtée. */
     @objc func togglePause() {
         guard let cur = current else { return }
+        if stopped { play(cur); return }
         MediaKeys.shared.update(title: cur.label, playing: !main.isPlaying)
         if tsOn {
             if tsClock.paused { tsClock.resume() } else { tsClock.pause() }
@@ -894,7 +941,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
     /** Option changée dans les Paramètres : la chaîne en cours repart avec ou sans le différé. */
     func timeshiftSettingChanged() {
-        guard let ch = current, tsOn != (Prefs.timeshift && ch.isTuner) else { return }
+        guard let ch = current, !stopped, tsOn != (Prefs.timeshift && ch.isTuner) else { return }
         play(ch)
     }
 
@@ -906,6 +953,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         }
         m.autoenablesItems = false
         m.addItem(live)
+        m.addItem(ClosureMenuItem(L("km_act_stop") + "  (X)", enabled: !stopped) { [weak self] in self?.stopPlayback() })
+        m.addItem(ClosureMenuItem(L("km_act_last") + "  (⌫)", enabled: !previousURL.isEmpty) { [weak self] in self?.playLast() })
         m.addItem(.separator())
         let lang = NSMenuItem(title: L("lang_title"), action: nil, keyEquivalent: "")
         lang.submenu = Tracks.menu(soundPlayer) { [weak self] name in self?.showOSD(name) }
@@ -942,6 +991,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         m.addItem(szi)
         m.addItem(ClosureMenuItem(L("thin_border") + "  (B)", checked: Prefs.thinBorder) { [weak self] in self?.toggleThin() })
         m.addItem(ClosureMenuItem(L("top_on") + "  (A)", checked: Prefs.topmost) { [weak self] in self?.toggleTopmost() })
+        m.addItem(ClosureMenuItem(L("menu_hide_ui") + "  (H)", checked: uiHidden) { [weak self] in self?.toggleInterface() })
+        m.addItem(.separator())
+        m.addItem(ClosureMenuItem(L("keys_title") + "  (F1)") { [weak self] in self?.showKeys() })
         return m
     }
 
@@ -1078,6 +1130,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     }
 
     @objc func toggleList() {
+        if uiHidden { toggleInterface(); return }          // tout revient
         listBox.isHidden.toggle()
         if !fullScreen { Prefs.showList = !listBox.isHidden }
         fitApply()
@@ -1171,6 +1224,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
             pip = p
         }
         pipChannel = ch
+        Prefs.pipOn = true
+        Prefs.pipLast = ch.url
         pip?.rebuildIfNeeded()
         pip?.play(ch.url)
         applyVolumes()
@@ -1178,7 +1233,15 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         pipListChanged()
     }
 
-    func closePip() {
+    /** Encart resté ouvert la dernière fois : rouvert sur sa chaîne.   (↔ PipResume) */
+    private func resumePip() {
+        guard pip == nil, Prefs.pipOn, let ch = channels.first(where: { $0.url == Prefs.pipLast }), ch.url != current?.url else { return }
+        openPip(ch)
+    }
+
+    /** forget : fermé par l'utilisateur, il ne sera pas rouvert au démarrage. */
+    func closePip(forget: Bool = true) {
+        if forget { Prefs.pipOn = false }
         pip?.close()
         pip?.view.removeFromSuperview()
         pip = nil
@@ -1201,6 +1264,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         guard let p = pip, let pc = pipChannel, let mc = current else { return }
         p.play(mc.url)
         pipChannel = mc
+        Prefs.pipLast = mc.url
+        previousURL = mc.url
         current = pc
         playMain(pc.url)
         Prefs.lastChannel = pc.url
@@ -1328,23 +1393,79 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         fullScreen = true
         navClose()
         listBox.isHidden = true
-        bar.isHidden = true
+        barPeek = false
+        updateBar()
     }
 
     func windowDidExitFullScreen(_ notification: Notification) {
         fullScreen = false
         navClose()
-        listBox.isHidden = !Prefs.showList
-        bar.isHidden = false
+        listBox.isHidden = uiHidden || !Prefs.showList
+        barPeek = false
+        updateBar()
         applyThin()
         fitApply()
+    }
+
+    // MARK: interface masquée, barre de commandes
+
+    /** La barre se masque seule en plein écran, interface masquée (H) et, si l'option est active, en bordure fine. */
+    private var barAuto: Bool { fullScreen || uiHidden || (Prefs.thinBorder && Prefs.thinBar) }
+
+    private func updateBar() { bar.isHidden = barAuto && !barPeek }
+
+    /** H : liste et barre masquées, ou de retour. */
+    @objc func toggleInterface() {
+        uiHidden.toggle()
+        navClose()
+        barPeek = false
+        updateBar()
+        if !fullScreen { listBox.isHidden = uiHidden || !Prefs.showList }
+        fitApply()
+    }
+
+    /** F1, ⌘? : liste des raccourcis. */
+    @objc func showKeys() {
+        let a = NSAlert()
+        a.messageText = L("keys_title")
+        let t = UI.label(L("keys_help"), size: 12)
+        t.maximumNumberOfLines = 0
+        t.translatesAutoresizingMaskIntoConstraints = true
+        t.setFrameSize(t.fittingSize)
+        a.accessoryView = t
+        a.addButton(withTitle: L("ok"))
+        a.runModal()
+    }
+
+    private func barTitle(_ b: NSButton, _ t: String) {
+        guard let i = barTitles.firstIndex(where: { $0.btn === b }) else { b.title = t; return }
+        barTitles[i].full = t
+        b.title = compact ? barTitles[i].icon : t
+        if !compact { barFull = bar.fittingSize.width }
+    }
+
+    private func setCompact(_ on: Bool) {
+        compact = on
+        for x in barTitles { x.btn.title = on ? x.icon : x.full }
+        volWidth.constant = on ? 70 : 110
+    }
+
+    /** Fenêtre trop étroite pour les libellés : icônes seules (les noms restent dans les infobulles). */
+    private func updateCompact() {
+        let w = root.bounds.width
+        guard w > 1, barFull > 0, (w < barFull) != compact else { return }
+        setCompact(!compact)
+        if !compact { barFull = bar.fittingSize.width }
     }
 
     // MARK: premier plan, bordure fine, tailles prédéfinies   (↔ SetTopmost, SetThin, ApplySizePreset)
 
     private func applyTopmost() {
         window?.level = Prefs.topmost ? .floating : .normal
-        topBtn?.title = Prefs.topmost ? L("btn_top_on") : L("btn_top_off")
+        if let b = topBtn {
+            if let i = barTitles.firstIndex(where: { $0.btn === b }) { barTitles[i].icon = Prefs.topmost ? "▲" : "▽" }
+            barTitle(b, Prefs.topmost ? L("btn_top_on") : L("btn_top_off"))
+        }
         topBtn?.state = Prefs.topmost ? .on : .off
     }
 
@@ -1369,6 +1490,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
     private func applyThin() {
         if !fullScreen { setTitled(!Prefs.thinBorder) }
+        barPeek = false
+        updateBar()
     }
 
     @objc func toggleThin() {
@@ -1382,7 +1505,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     private func updateSizeButton() {
         let ps = SizePresets.parse(Prefs.sizes)
         let i = Prefs.sizeIndex
-        sizeBtn?.title = i >= 0 && i < ps.count ? "▣ " + ps[i].label : L("btn_size")
+        if let b = sizeBtn { barTitle(b, i >= 0 && i < ps.count ? "▣ " + ps[i].label : L("btn_size")) }
     }
 
     /** Taille suivante (clic, touche Z) ; ⌥-clic : la liste. */
@@ -1422,6 +1545,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
             return
         }
         if w.isZoomed { w.zoom(nil) }
+        barPeekEnd()
         let p = ps[i]
         let scale = w.backingScaleFactor
         let want = NSSize(width: CGFloat(p.width) / scale, height: CGFloat(p.height) / scale)
@@ -1467,8 +1591,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         guard let w = window else { return .zero }
         let vs = video.bounds.size, f = w.frame.size, c = w.contentRect(forFrameRect: w.frame).size
         let ex = f.width - vs.width, ey = f.height - vs.height
-        let need = w.contentView?.fittingSize ?? .zero
-        let minW = max(w.minSize.width, need.width + f.width - c.width), minH = max(w.minSize.height, need.height + f.height - c.height)
+        let need = w.contentView?.fittingSize.height ?? 0
+        let needW = max(bar.isHidden ? 0 : barSmall, banner.isHidden ? 0 : banner.fittingSize.width)   // au plus étroit : barre en icônes
+        let minW = max(w.minSize.width, needW + f.width - c.width), minH = max(w.minSize.height, need + f.height - c.height)
         var x = v
         if let sc = (w.screen ?? NSScreen.main)?.visibleFrame { x = min(x, sc.width - ex, (sc.height - ey) * fitRatio) }
         x = max(x, minW - ex, (minH - ey) * fitRatio).rounded()
@@ -1478,6 +1603,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     /** Tirer un coin de l'image redimensionne la fenêtre, le coin opposé restant en place. */
     private func dragCorner(_ e: NSEvent) -> Bool {
         guard let w = window, e.window === w, let c = corner(at: e.locationInWindow) else { return false }
+        barPeekEnd()
         let from = NSEvent.mouseLocation, f0 = w.frame, v0 = video.bounds.size
         var moved = false
         while let ev = w.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]), ev.type != .leftMouseUp {
@@ -1505,7 +1631,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
     /** Format de l'image, liste, cadre ou bandeau changés : la fenêtre ajustée le reste, l'image gardant sa largeur. */
     private func fitApply() {
-        guard Prefs.fitWindow, !fullScreen, floatPanel == nil, let w = window, !w.isZoomed, !w.isMiniaturized, !w.inLiveResize else { return }
+        guard Prefs.fitWindow, !barPeek, !fullScreen, floatPanel == nil, let w = window, !w.isZoomed, !w.isMiniaturized, !w.inLiveResize else { return }
         w.layoutIfNeeded()
         if fitWidth <= 0 { fitWidth = video.bounds.width }
         let s = fitSize(fitWidth)
@@ -1523,6 +1649,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
     func windowWillStartLiveResize(_ notification: Notification) {
         guard let w = window, notification.object as? NSWindow === w else { return }
+        barPeekEnd()
         let m = NSEvent.mouseLocation, f = w.frame, g: CGFloat = 12
         fitSideX = abs(m.x - f.minX) <= g || abs(m.x - f.maxX) <= g
         fitSideY = abs(m.y - f.minY) <= g || abs(m.y - f.maxY) <= g
@@ -1560,14 +1687,30 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
     private func mouseMoved() {
         cornerCursor()
-        guard fullScreen else { return }
-        bar.isHidden = false
+        guard barAuto, let w = window else { return }
+        // Bordure fine : seulement près du bas de l'image
+        if !fullScreen && !uiHidden && !barPeek && video.convert(w.mouseLocationOutsideOfEventStream, from: nil).y > 70 { return }
+        barPeek = true
+        updateBar()
         NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(autoHideBar), object: nil)
         perform(#selector(autoHideBar), with: nil, afterDelay: 3)
     }
 
     @objc private func autoHideBar() {
-        if fullScreen { bar.isHidden = true }
+        guard barPeek else { return }
+        if let w = window, w.isVisible, bar.bounds.contains(bar.convert(w.mouseLocationOutsideOfEventStream, from: nil)) {   // souris dessus : elle reste
+            perform(#selector(autoHideBar), with: nil, afterDelay: 1)
+            return
+        }
+        barPeekEnd()
+        fitApply()
+    }
+
+    private func barPeekEnd() {
+        guard barPeek else { return }
+        barPeek = false
+        updateBar()
+        window?.layoutIfNeeded()
     }
 
     // MARK: bandeau de mise à jour
@@ -1625,6 +1768,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         pip?.applyAudioDelay()
         applyTopmost()
         updateSizeButton()
+        barPeek = false
+        updateBar()
+        fitApply()
         pipCorner = Prefs.pipCorner
         layoutVideo()
         table.reloadData()
@@ -1716,10 +1862,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         case .ok: if digits.isEmpty { navOpen() } else { digitsTimeout() }
         case .chup: zap(1)
         case .chdown: zap(-1)
+        case .last: playLast()
         case .volup: changeVolume(5)
         case .voldown: changeVolume(-5)
         case .mute: toggleMute()
         case .pause: togglePause()
+        case .stop: stopPlayback()
         case .live: backToLive()
         case .guide: openGuide()
         case .recs: openRecordings()
@@ -1776,6 +1924,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         case 125, 121: zap(1); return true           // ↓, Page suiv.
         case 123: changeVolume(-5); return true      // ←
         case 124: changeVolume(5); return true       // →
+        case 51: playLast(); return true             // Retour arrière
+        case 122: showKeys(); return true            // F1
         case 53:                                     // Échap
             if fullScreen { toggleFullScreen(); return true }
             return false
@@ -1797,6 +1947,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         case "-": changeVolume(-5)
         case "m": toggleMute()
         case " ": togglePause()
+        case "x": stopPlayback()
+        case "h": toggleInterface()
         case "d": backToLive()
         case "i": showInfo()
         case "f": toggleFullScreen()

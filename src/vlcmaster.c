@@ -114,7 +114,7 @@ enum {
 
     IDM_PLAY = 300, IDM_RENAME, IDM_HIDE, IDM_SHOWWEB,
     IDM_ASPECT0 = 400, IDM_DEINT0 = 450,
-    IDM_SIZEDEF = 499, IDM_SIZE0 = 500, IDM_THIN = 600, IDM_MINIMIZE, IDM_QUIT, IDM_GUIDE, IDM_TSLIVE,
+    IDM_SIZEDEF = 499, IDM_SIZE0 = 500, IDM_THIN = 600, IDM_MINIMIZE, IDM_QUIT, IDM_GUIDE, IDM_TSLIVE, IDM_HIDEUI, IDM_KEYS,
     IDM_RECEND = 650, IDM_RECINF, IDM_RECCH, IDM_RECDUR0 = 660, IDM_RECSTOP0 = 670,
     IDM_PIPCH = 900, IDM_PIPSWAP, IDM_PIPOFF, IDM_PIPSOUND, IDM_PIPTOGGLE, IDM_PIPSNDMAIN, IDM_PIPSNDPIP, IDM_PIPPOS0 = 910, IDM_PIPSIZE0 = 920,
     IDM_AUD0 = 930, IDM_SPU0 = 970
@@ -229,6 +229,8 @@ static DWORD   g_flashUntil;
 static int     g_full, g_fsBar; static DWORD g_fsLastNear; static WINDOWPLACEMENT g_wpPrev;
 static wchar_t g_digits[8];
 static int     g_menuCh = -1;
+static int     g_uiHidden;                     /* H : toute l'interface masquée (la barre revient au survol) */
+static unsigned long long g_prevKey;           /* chaîne regardée avant celle-ci (Retour arrière) */
 static RECT    g_sizeMoveRc;
 static int     g_fileMode;                     /* lecture d'un enregistrement */
 static wchar_t g_file[MAX_PATH], g_fileTitle[256];
@@ -1068,6 +1070,10 @@ static int  RemoteAppCommand(LPARAM l);        /* télécommande (remote.h) */
 static void PipResume(void);
 static void PipOff(void);
 static void TunerRefresh(void);
+static void FilePosSave(void);                  /* position de lecture des enregistrements (record.h) */
+static void FilePosOpen(void);
+static void FilePosApply(void);
+static void FilePosEnd(void);
 
 /* ------------------------------------------------------------------ */
 /* VLC absent : boutons « Télécharger VLC » et « Réessayer »          */
@@ -1151,6 +1157,7 @@ static void RequestPlayCur(void)
     g_mediaUp = 0;                       /* l'arrêt de l'ancien média qui va suivre est voulu */
     if (!g_fileMode && (g_cur < 0 || g_cur >= g_nch)) return;
     if (g_vlcState != 1) { SetState(g_vlcState == 0 ? TR(L"En attente du lecteur…") : TR(L"Lecteur indisponible")); return; }
+    if (g_fileMode) FilePosOpen();
     if (g_engine) {
         wchar_t u[1024];
         if (g_fileMode) { TsReset(); wcsncpy(u, g_file, 1023); u[1023] = 0; }
@@ -1232,6 +1239,7 @@ static void TogglePause(void)
 /* Arrête la lecture de l'image principale (à la demande de l'utilisateur). */
 static void StopPlayback(void)
 {
+    FilePosSave();
     g_userStopped = 1; g_mediaUp = 0;
     KillTimer(g_main, TMR_RETRY);
     TsReset();
@@ -1247,6 +1255,8 @@ static void StopPlayback(void)
 static void PlayChannel(int i)
 {
     if (i < 0 || i >= g_nch) return;
+    FilePosSave();
+    if (C.lastkey && C.lastkey != g_ch[i].key) g_prevKey = C.lastkey;
     g_cur = i; g_retries = 0; g_userStopped = 0; g_fileMode = 0; g_everPlayed = 0; g_mediaUp = 0; g_failStop = 0;
     KillTimer(g_main, TMR_RETRY);
     C.lastkey = g_ch[i].key;
@@ -1259,6 +1269,15 @@ static void PlayChannel(int i)
     g_tsWhy = "chaîne choisie (liste, guide, numéro, zapping ou PIP)";
     RequestPlayCur();
     ShowHud();
+}
+
+/* Retour arrière : chaîne regardée juste avant (d'une fois sur l'autre, les deux dernières alternent).  Pendant la
+   lecture d'un enregistrement : retour à la chaîne en cours. */
+static void PlayLast(void)
+{
+    if (g_fileMode && g_cur >= 0) { PlayChannel(g_cur); return; }
+    for (int i = 0; i < g_nch; i++) if (g_prevKey && g_ch[i].key == g_prevKey) { PlayChannel(i); return; }
+    Flash(TR(L"Pas d'autre chaîne regardée avant celle-ci"));
 }
 
 /* Position d'une chaîne dans la liste visible (chaînes non masquées), -1 si absente. */
@@ -1642,7 +1661,8 @@ static DWORD MainStyle(void)
 
 static int ThinFrame(void) { return C.thin && !g_full; }
 static int ThinB(void)     { return ThinFrame() ? S(2) : 0; }       /* liseré visible */
-static int AutoBar(void)   { return g_full || (C.thin && C.thinHideBar); }
+static int AutoBar(void)   { return g_full || g_uiHidden || (C.thin && C.thinHideBar); }
+static int ListOn(void)    { return C.showlist && !g_uiHidden; }
 
 /* Active le minuteur qui fait apparaître la barre au survol (plein écran, bordure fine). */
 static void UpdateAutoBar(void)
@@ -1716,6 +1736,37 @@ static void SetThin(int on)
     FitApply();
     SettingsSync();
     Flash(on ? TR(L"Bordure fine  (B pour revenir)") : TR(L"Fenêtre normale"));
+}
+
+/* H : masque la liste, la barre et le bandeau ; la barre revient quand la souris approche du bas. */
+static void SetUiHidden(int on)
+{
+    g_uiHidden = !!on; g_fsBar = 0;
+    UpdateAutoBar();
+    LayoutMain(); FitApply();
+}
+
+/* L : liste des chaînes (interface masquée : elle réapparaît avec la liste). */
+static void ToggleList(void)
+{
+    if (g_uiHidden) { C.showlist = 1; SetUiHidden(0); }
+    else { C.showlist = !C.showlist; LayoutMain(); FitApply(); }
+    SettingsSync();
+}
+
+/* F1 : liste des raccourcis clavier. */
+static void ShowKeys(void)
+{
+    MessageBoxW(g_main, TR(
+        L"← → ou Page ↑ ↓ : chaîne précédente / suivante\n0–9 : numéro de chaîne    Retour arrière : dernière chaîne regardée\n"
+        L"Entrée : choisir une chaîne dans la liste\n↑ ↓ ou molette : volume    M : muet\n"
+        L"Espace : pause / lecture    D : retour au direct    S : stop\nCtrl+1 … Ctrl+5 : playlist mémorisée 1 à 5\n"
+        L"F11, F ou double-clic : plein écran    Échap : sortir du plein écran\n"
+        L"L : liste des chaînes    H : masquer / afficher l'interface    I : informations\n"
+        L"G : guide TV    E : enregistrements    R : enregistrer\nV : piste audio suivante    U : sous-titres suivants\n"
+        L"X : image dans l'image    W : échanger les images\nTab : son de l'une ou de l'autre\n"
+        L"P ou F2 : paramètres    B : bordure fine    T : taille prédéfinie suivante\nA : premier plan"),
+        TR(L"Raccourcis clavier"), MB_OK);
 }
 
 /* ---- Tailles prédéfinies : « 1080p » = image 1920×1080, ou « 1280x720 » ---- */
@@ -1793,7 +1844,7 @@ static void ApplySizePreset(int idx)
 
     /* Taille cliente = image demandée + liste + barre (si fixe) + liseré. */
     int b = ThinB();
-    int listW = C.showlist ? S(240) : 0;
+    int listW = ListOn() ? S(240) : 0;
     int barH = AutoBar() ? 0 : S(46);
     RECT r = { 0, 0, ps[idx].w + listW + 2 * b, ps[idx].h + barH + 2 * b };
     DWORD st = (DWORD)GetWindowLongW(g_main, GWL_STYLE);
@@ -1885,10 +1936,10 @@ static void LayoutMain(void)
     int W = rc.right - 2 * b, H = rc.bottom - 2 * b;
     int showBar = !AutoBar() || g_fsBar;
     int barH = showBar ? S(46) : 0;
-    int listW = ((C.showlist && !g_full) || g_nav) ? S(240) : 0;
+    int listW = ((ListOn() && !g_full) || g_nav) ? S(240) : 0;
     if (listW > W / 2) listW = W / 2;
 
-    int banH = (g_bannerOn && !g_full) ? S(38) : 0;     /* bandeau de mise à jour */
+    int banH = (g_bannerOn && !g_full && !g_uiHidden) ? S(38) : 0;     /* bandeau de mise à jour */
 
     HDWP d = BeginDeferWindowPos(24);
     if (g_banner) d = DeferWindowPos(d, g_banner, NULL, b, b, W, banH, SWP_NOZORDER | SWP_NOACTIVATE | (banH ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
@@ -2060,6 +2111,7 @@ static void OnVlcEvent(int type, int val)
         break;
     case EV_Playing:
         g_playing = 1; g_paused = 0; g_retries = 0; g_everPlayed = 1;
+        if (g_fileMode && !resumed) FilePosApply();
         ApplyAudio(); ApplyVideoOpts();
         EnumChildWindows(g_host, DisableProc, 0);
         SetState(TR(L"En lecture"));
@@ -2076,7 +2128,7 @@ static void OnVlcEvent(int type, int val)
         ApplyVideoOpts();
         UpdateStatus();
         break; }
-    case EV_Paused:  g_paused = 1; SetState(TR(L"En pause")); if (g_rw) RecRowsUpdate(); break;
+    case EV_Paused:  g_paused = 1; FilePosSave(); SetState(TR(L"En pause")); if (g_rw) RecRowsUpdate(); break;
     case EV_Stopped:
         if (g_failStop) { g_failStop = 0; g_playing = 0; g_paused = 0; g_size[0] = 0; UpdateStatus(); break; }
         /* Arrêt que personne n'a demandé (flux IPTV injoignable : libVLC abandonne au bout de ~25 s sans
@@ -2088,12 +2140,15 @@ static void OnVlcEvent(int type, int val)
         }
         g_playing = 0; g_paused = 0; g_size[0] = 0;
         SetState(TR(L"Arrêté"));
+        if (g_rw) RecRowsUpdate();
         if (g_userStopped) SetHostMsg(TR(L"Lecture arrêtée.\nEspace ou double-clic sur une chaîne pour reprendre."));
         break;
     case EV_EndReached:
     case EV_Error:
         g_playing = 0; g_paused = 0;
         if (g_fileMode && type == EV_EndReached) {
+            FilePosEnd();
+            if (g_rw) RecRowsUpdate();
             SetState(TR(L"Fin de l'enregistrement"));
             SetHostMsg(TR(L"Fin de l'enregistrement.\nEspace pour le revoir, ou choisissez une chaîne."));
         } else if (!g_userStopped && !g_fileMode && g_cur >= 0 && g_retries < (DeadIptv() ? 0 : 5)) {
@@ -2342,7 +2397,8 @@ static void ShowVideoMenu(int x, int y)
     AppendMenuW(m, MF_STRING | (C.muted ? MF_CHECKED : 0), IDC_MUTE, TR(L"Muet\tM"));
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING | (g_full ? MF_CHECKED : 0), IDC_FULL, TR(L"Plein écran\tF"));
-    AppendMenuW(m, MF_STRING | (C.showlist ? MF_CHECKED : 0), IDC_CHANS, TR(L"Liste des chaînes\tL"));
+    AppendMenuW(m, MF_STRING | (ListOn() ? MF_CHECKED : 0), IDC_CHANS, TR(L"Liste des chaînes\tL"));
+    AppendMenuW(m, MF_STRING | (g_uiHidden ? MF_CHECKED : 0), IDM_HIDEUI, TR(L"Masquer l'interface\tH"));
     for (int i = 0; i < COUNT(ASPECT_OPTS); i++)
         AppendMenuW(a, MF_STRING | (C.aspect == i ? MF_CHECKED : 0), IDM_ASPECT0 + i, TR(ASPECT_OPTS[i].label));
     for (int i = 0; i < COUNT(DEINT_OPTS); i++)
@@ -2370,6 +2426,7 @@ static void ShowVideoMenu(int x, int y)
     }
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING, IDC_SETTINGS, TR(L"⚙  Paramètres…\tP"));
+    AppendMenuW(m, MF_STRING, IDM_KEYS, TR(L"Raccourcis clavier\tF1"));
     if (C.thin && !g_full) {
         AppendMenuW(m, MF_SEPARATOR, 0, NULL);
         AppendMenuW(m, MF_STRING, IDM_MINIMIZE, TR(L"Réduire"));
@@ -2514,10 +2571,13 @@ static int HandleKey(WPARAM vk)
     case VK_SPACE: TogglePause(); return 1;
     case VK_RETURN: if (g_digits[0]) { NavClose(); CommitDigits(); } else NavOpen(); return 1;
     case 'F': case VK_F11: SetFullscreen(!g_full); return 1;
-    case VK_BACK: case VK_ESCAPE: if (g_full) { SetFullscreen(0); return 1; } return 0;
+    case VK_BACK: PlayLast(); return 1;
+    case 'H': SetUiHidden(!g_uiHidden); return 1;
+    case VK_F1: ShowKeys(); return 1;
+    case VK_ESCAPE: if (g_full) { SetFullscreen(0); return 1; } return 0;
     case 'M': ToggleMute(); return 1;
     case 'S': StopPlayback(); return 1;
-    case 'L': C.showlist = !C.showlist; LayoutMain(); FitApply(); SettingsSync(); return 1;
+    case 'L': ToggleList(); return 1;
     case 'P': case VK_F2: OpenSettings(-1); return 1;
     case 'B': SetThin(!C.thin); return 1;
     case 'A': SetTopmost(!C.topmost); return 1;
@@ -2705,7 +2765,9 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         case IDC_STOP: StopPlayback(); break;
         case IDC_MUTE: ToggleMute(); break;
         case IDC_FULL: SetFullscreen(!g_full); break;
-        case IDC_CHANS: C.showlist = !C.showlist; LayoutMain(); FitApply(); SettingsSync(); break;
+        case IDC_CHANS: ToggleList(); break;
+        case IDM_HIDEUI: SetUiHidden(!g_uiHidden); break;
+        case IDM_KEYS: ShowKeys(); break;
         case IDC_SETTINGS: OpenSettings(-1); break;
         case IDC_SIZEBTN: { SizePreset ps[16]; int n = ParseSizes(ps, 16);
                          if (n) ApplySizePreset((C.sizeIdx + 1) % n); else OpenSettings(-2); break; }
@@ -2808,6 +2870,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         case TMR_MINUTE:   /* avancement des programmes */
             InvalidateRect(g_list, NULL, FALSE);
             if (g_grid) InvalidateRect(g_grid, NULL, FALSE);
+            FilePosSave();
             UpdateStatus();
             if (g_fileMode && g_hud && IsWindowVisible(g_hud)) InvalidateRect(g_hud, NULL, FALSE);
             break;
@@ -2879,6 +2942,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         if (g_gw) DestroyWindow(g_gw);
         if (g_rw) DestroyWindow(g_rw);
         if (g_pip) ShowWindow(g_pip, SW_HIDE);
+        FilePosSave();
         SaveConfig();
         g_quitting = 1;
         RecStopAll();

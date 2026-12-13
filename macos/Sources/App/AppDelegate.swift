@@ -67,7 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         for p in recPlayers { p.window?.close() }
         mainWC?.main.close()
-        mainWC?.closePip()
+        mainWC?.closePip(forget: false)   // rouvert au prochain démarrage
         mainWC?.timeshift.shutdown()             // segments temporaires effacés
         Ac4Manager.shared.shutdown()
     }
@@ -206,6 +206,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    @objc private func menuLast() { mainWC.playLast() }
+    @objc private func menuStop() { mainWC.stopPlayback() }
+    @objc private func menuHideUI() { mainWC.toggleInterface() }
+    @objc private func menuKeys() { mainWC.showKeys() }
     @objc private func menuLive() { mainWC.backToLive() }
 
     @objc private func menuPlaylist(_ sender: NSMenuItem) {
@@ -242,11 +246,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let tv = NSMenu(title: L("menu_tv"))
         tv.addItem(item(L("menu_prev"), #selector(menuPrev), String(UnicodeScalar(NSUpArrowFunctionKey)!)))
         tv.addItem(item(L("menu_next"), #selector(menuNext), String(UnicodeScalar(NSDownArrowFunctionKey)!)))
+        tv.addItem(item(L("km_act_last") + "  (⌫)", #selector(menuLast)))
         tv.addItem(item(L("menu_list"), #selector(menuList), "k"))
         tv.addItem(.separator())
         tv.addItem(item(L("menu_vol_up"), #selector(menuVolUp), String(UnicodeScalar(NSRightArrowFunctionKey)!)))
         tv.addItem(item(L("menu_vol_down"), #selector(menuVolDown), String(UnicodeScalar(NSLeftArrowFunctionKey)!)))
         tv.addItem(item(L("menu_mute"), #selector(menuMute), "m", [.command, .shift]))
+        tv.addItem(item(L("km_act_stop"), #selector(menuStop), "."))
         tv.addItem(item(L("ts_live"), #selector(menuLive), "d", [.command, .shift]))
         tv.addItem(.separator())
         tv.addItem(item(L("lang_title") + "…", #selector(menuLang), "l"))
@@ -262,9 +268,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         tv.addItem(item(L("btn_full").replacingOccurrences(of: "⛶ ", with: ""), #selector(menuFull), "f", [.command, .control]))
         tv.addItem(item(L("top_on"), #selector(menuTopmost)))
         tv.addItem(item(L("thin_border"), #selector(menuThin)))
+        tv.addItem(item(L("menu_hide_ui"), #selector(menuHideUI)))
         tv.addItem(item(L("size_menu"), #selector(menuSize)))
         tv.addItem(.separator())
         tv.addItem(item(L("tuner_title") + "…", #selector(menuTuner), "t", [.command, .shift]))
+        tv.addItem(item(L("keys_title") + "  (F1)", #selector(menuKeys), "?"))
         tv.addItem(item(L("menu_reload"), #selector(menuReload), "r", [.command, .shift]))
         // Playlists mémorisées : ⌘1 … ⌘5
         let pl = NSMenuItem(title: L("menu_playlists"), action: nil, keyEquivalent: "")
@@ -300,6 +308,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 extension AppDelegate: NSMenuItemValidation {
     func validateMenuItem(_ m: NSMenuItem) -> Bool {
         if m.action == #selector(menuTopmost) { m.state = Prefs.topmost ? .on : .off }
+        if m.action == #selector(menuHideUI) { m.state = mainWC.uiHidden ? .on : .off }
         if m.action == #selector(menuThin) { m.state = Prefs.thinBorder ? .on : .off }
         return true
     }

@@ -1,6 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Généré par tools/gen_strings.py : modifier la table du script, pas ce fichier. -->
 <resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="set_autoplay">Iniciar a reprodução automaticamente</string>
+    <string name="set_playlist_file">Escolher um ficheiro de lista (M3U)</string>
+    <string name="set_rec_dir">Pasta das gravações</string>
+    <string name="rec_place_app">Memória interna, pasta da app</string>
+    <string name="rec_place_removable">Cartão SD ou pen USB</string>
+    <string name="rec_place_movies">Pasta Filmes (mantida se a app for desinstalada)</string>
+    <string name="rec_place_free">%s livres</string>
+    <string name="stopped">Reprodução parada</string>
+    <string name="no_last_channel">Nenhum outro canal visto antes deste</string>
+    <string name="more_menu">Mais ações</string>
+    <string name="keys_title">Atalhos e gestos</string>
+    <string name="keys_help">ECRÃ TÁTIL\nTocar: lista e comandos\nDeslizar para a esquerda / direita: canal seguinte / anterior\nDeslizar na vertical à direita: volume\nToque longo: menu da imagem\n\nCOMANDO\n↑ ↓, CH+ CH−: mudar de canal\n←: lista · OK: comandos\n→: som da imagem principal ou da janela\n0–9: número do canal · Último canal: o anterior\nPausa, Stop, Guia, Gravar\nVermelho: gravar · Verde: PiP\nAmarelo: idiomas · Azul: guia\n\nTECLADO\nRetrocesso: último canal visto · X: parar · D: direto\nH ou F: lista e comandos · I: informações · M: sem som\nG: guia · E: gravações · R: gravar\nL: idiomas · V: áudio · U: legendas\nP: imagem na imagem · S: definições · F1: esta lista</string>
     <string name="app_name">HomeRun Player</string>
     <string name="channels">Canais</string>
     <string name="btn_list">☰ Canais</string>

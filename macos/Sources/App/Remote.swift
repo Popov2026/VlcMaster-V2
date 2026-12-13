@@ -132,7 +132,7 @@ final class MediaKeys: NSObject {
         c.togglePlayPauseCommand.addTarget(self, action: #selector(toggle(_:)))
         c.playCommand.addTarget(self, action: #selector(play(_:)))
         c.pauseCommand.addTarget(self, action: #selector(pause(_:)))
-        c.stopCommand.addTarget(self, action: #selector(pause(_:)))
+        c.stopCommand.addTarget(self, action: #selector(stop(_:)))
         c.nextTrackCommand.addTarget(self, action: #selector(next(_:)))
         c.previousTrackCommand.addTarget(self, action: #selector(previous(_:)))
     }
@@ -148,6 +148,7 @@ final class MediaKeys: NSObject {
     @objc private func toggle(_ e: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus { run("m.toggle", #selector(MainWindowController.togglePause)) }
     @objc private func play(_ e: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus { run("m.toggle", #selector(MainWindowController.mediaPlay)) }
     @objc private func pause(_ e: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus { run("m.toggle", #selector(MainWindowController.mediaPause)) }
+    @objc private func stop(_ e: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus { run("m.stop", #selector(MainWindowController.stopPlayback)) }
     @objc private func next(_ e: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus { run("m.next", #selector(MainWindowController.nextChannel)) }
     @objc private func previous(_ e: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus { run("m.previous", #selector(MainWindowController.prevChannel)) }
 

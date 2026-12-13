@@ -37,6 +37,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
     private let topChk = NSButton(checkboxWithTitle: L("top_on"), target: nil, action: nil)
     private let autoplayChk = NSButton(checkboxWithTitle: L("set_autoplay"), target: nil, action: nil)
     private let thinChk = NSButton(checkboxWithTitle: L("thin_border") + " (B)", target: nil, action: nil)
+    private let thinBarChk = NSButton(checkboxWithTitle: L("set_thin_bar"), target: nil, action: nil)
     private let pipPos = NSPopUpButton()
     private let pipSize = NSPopUpButton()
     private let pipSizeValues = Array(stride(from: 15, through: 50, by: 5))
@@ -176,6 +177,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
             NSStackView(views: [autoplayChk, topChk]),
             row(L("set_pip_pos"), NSStackView(views: [pipPos, UI.label(L("set_pip_size")), pipSize])),
             row(L("set_sizes"), NSStackView(views: [sizes, thinChk])),
+            thinBarChk,
             section(L("set_cat_ac4")),
             ac4Chk,
             ac4Info,
@@ -274,6 +276,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         topChk.state = Prefs.topmost ? .on : .off
         autoplayChk.state = Prefs.autoplay ? .on : .off
         thinChk.state = Prefs.thinBorder ? .on : .off
+        thinBarChk.state = Prefs.thinBar ? .on : .off
         pipPos.selectItem(at: Prefs.pipCorner)
         pipSize.selectItem(at: pipSizeValues.firstIndex(of: Prefs.pipSize) ?? 3)
         sizes.stringValue = Prefs.sizes
@@ -443,6 +446,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
             Prefs.sizeIndex = -1
         }
         let thinWanted = thinChk.state == .on
+        Prefs.thinBar = thinBarChk.state == .on
         if Ac4Manager.shared.installed { Prefs.ac4 = ac4Chk.state == .on }
         let mw = AppDelegate.shared.mainWC!
         let plChanged = oldURL != Prefs.playlistURL || oldCur != Prefs.plCur

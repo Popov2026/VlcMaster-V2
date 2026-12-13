@@ -10,7 +10,7 @@ static struct {
     GtkWidget *plsel, *plname, *epg;        /* playlists mémorisées, guide XMLTV de la playlist */
     gboolean pl_lock;
     GtkWidget *ts;                          /* pause en différé (timeshift.c) */
-    GtkWidget *autoplay, *delay, *hud, *pipsz, *thin, *sizes;   /* parité avec Windows */
+    GtkWidget *autoplay, *delay, *hud, *pipsz, *thin, *thin_bar, *sizes;   /* parité avec Windows */
     GtkWidget *chlist, *chhdr;              /* chaînes : masquer, renommer, réordonner */
     gboolean ch_lock;
     GtkWidget *disc, *disc_status;          /* détection du HDHomeRun (discover.c) */
@@ -733,6 +733,7 @@ static gboolean on_close(GtkWindow *w, gpointer ud)
     cfg.hud_secs = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(S.hud));
     cfg.pip_size = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(S.pipsz));
     cfg.thin = gtk_switch_get_active(GTK_SWITCH(S.thin));
+    cfg.thin_bar = gtk_switch_get_active(GTK_SWITCH(S.thin_bar));
     char *sizes = g_strstrip(g_strdup(gtk_editable_get_text(GTK_EDITABLE(S.sizes))));
     if (strcmp(sizes, cfg.sizes)) cfg.size_idx = -1;
     cfg_set(&cfg.sizes, sizes);
@@ -891,6 +892,8 @@ void settings_window_show(void)
     add_row(grid, T(S_set_pip_size), S.pipsz, NULL);
     S.thin = sw_new(cfg.thin);
     add_row(grid, T(S_menu_thin), S.thin, NULL);
+    S.thin_bar = sw_new(cfg.thin_bar);
+    add_row(grid, T(S_set_thin_bar), S.thin_bar, NULL);
     S.sizes = gtk_entry_new();
     gtk_editable_set_text(GTK_EDITABLE(S.sizes), cfg.sizes);
     add_row(grid, T(S_set_sizes), S.sizes, T(S_set_sizes_help));

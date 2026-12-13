@@ -1,6 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Généré par tools/gen_strings.py : modifier la table du script, pas ce fichier. -->
 <resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="set_autoplay">Wiedergabe automatisch starten</string>
+    <string name="set_playlist_file">Playlist-Datei auswählen (M3U)</string>
+    <string name="set_rec_dir">Aufnahmeordner</string>
+    <string name="rec_place_app">Interner Speicher, App-Ordner</string>
+    <string name="rec_place_removable">SD-Karte oder USB-Stick</string>
+    <string name="rec_place_movies">Ordner „Movies“ (bleibt nach der Deinstallation erhalten)</string>
+    <string name="rec_place_free">%s frei</string>
+    <string name="stopped">Wiedergabe gestoppt</string>
+    <string name="no_last_channel">Vorher wurde kein anderer Sender gesehen</string>
+    <string name="more_menu">Weitere Aktionen</string>
+    <string name="keys_title">Tasten und Gesten</string>
+    <string name="keys_help">TOUCHSCREEN\nTippen: Liste und Bedienleiste\nNach links / rechts wischen: nächster / voriger Sender\nRechts senkrecht wischen: Lautstärke\nLange drücken: Bildmenü\n\nFERNBEDIENUNG\n↑ ↓, CH+ CH−: Sender wechseln\n←: Liste · OK: Bedienleiste\n→: Ton vom Hauptbild oder vom kleinen Bild\n0–9: Sendernummer · Letzter Sender: der vorige\nPause, Stopp, Programm, Aufnahme\nRot: aufnehmen · Grün: PiP\nGelb: Sprachen · Blau: Programm\n\nTASTATUR\nRücktaste: letzter Sender · X: Stopp · D: Live\nH oder F: Liste und Bedienleiste · I: Informationen · M: stumm\nG: Programm · E: Aufnahmen · R: aufnehmen\nL: Sprachen · V: Ton · U: Untertitel\nP: Bild im Bild · S: Einstellungen · F1: diese Liste</string>
     <string name="app_name">HomeRun Player</string>
     <string name="channels">Sender</string>
     <string name="btn_list">☰ Sender</string>

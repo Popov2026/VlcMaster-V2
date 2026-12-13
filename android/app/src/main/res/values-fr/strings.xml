@@ -1,6 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Généré par tools/gen_strings.py : modifier la table du script, pas ce fichier. -->
 <resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="set_autoplay">Lancer la lecture automatiquement</string>
+    <string name="set_playlist_file">Choisir un fichier playlist (M3U)</string>
+    <string name="set_rec_dir">Dossier des enregistrements</string>
+    <string name="rec_place_app">Mémoire interne, dossier de l\'appli</string>
+    <string name="rec_place_removable">Carte SD ou clé USB</string>
+    <string name="rec_place_movies">Dossier Films (gardé si l\'appli est désinstallée)</string>
+    <string name="rec_place_free">%s libres</string>
+    <string name="stopped">Lecture arrêtée</string>
+    <string name="no_last_channel">Pas d\'autre chaîne regardée avant celle-ci</string>
+    <string name="more_menu">Autres actions</string>
+    <string name="keys_title">Raccourcis et gestes</string>
+    <string name="keys_help">ÉCRAN TACTILE\nToucher : liste et commandes\nGlisser à gauche / à droite : chaîne suivante / précédente\nGlisser verticalement à droite : volume\nAppui long : menu de l\'image\n\nTÉLÉCOMMANDE\n↑ ↓, CH+ CH− : changer de chaîne\n← : liste · OK : commandes\n→ : son de l\'image principale ou de l\'encart\n0–9 : numéro de chaîne · Dernière chaîne : celle d\'avant\nPause, Stop, Guide, Enreg.\nRouge : enregistrer · Verte : PIP\nJaune : langues · Bleue : guide\n\nCLAVIER\nRetour arrière : chaîne d\'avant · X : stop · D : direct\nH ou F : liste et commandes · I : informations · M : muet\nG : guide · E : enregistrements · R : enregistrer\nL : langues · V : audio · U : sous-titres\nP : image dans l\'image · S : paramètres · F1 : cette liste</string>
     <string name="app_name">HomeRun Player</string>
     <string name="channels">Chaînes</string>
     <string name="btn_list">☰ Chaînes</string>

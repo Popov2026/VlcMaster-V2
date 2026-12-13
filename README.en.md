@@ -21,7 +21,9 @@ archive, `linux/` folder), **macOS** (Swift/Cocoa + VLCKit, unsigned universal `
 the project page has one download button per system.
 
 **Since 3.13, the four versions have the same features** (time-shift pause, IPTV groups, HDHomeRun discovery,
-5 playlists and XMLTV guide, time format, scheduled recordings, channel management, ATSC 3.0 sound…). Only the
+5 playlists and XMLTV guide, time format, scheduled recordings, channel management, ATSC 3.0 sound…), and since 3.18 also the
+last watched channel, the PiP inset reopened at startup, the TV / PiP marks in the list, aspect ratio and deinterlacing from the
+picture menu, resuming recordings and the shortcut list. Only the
 MPC engine and the "Download VLC" button are Windows-only; on Linux, GTK 4 cannot keep the window on top. Details for
 each system are in `linux/README.en.md`, `macos/README.en.md` and `android/README.en.md`.
 
@@ -137,12 +139,14 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
   at startup, and closing the app asks for confirmation.
 - **Recordings window** (▤ button or E key): programme, channel, date, duration, size, status (recording, playing);
   - playback in the main player, even while recording; position bar, pause, −10 s / +30 s (← → in the main window too), *Back to live*;
+  - the position is remembered: playback resumes where you left it, even after closing the app (*Play from the start* to begin again);
   - deletion to the Recycle Bin, open the folder;
   - folder: `Videos\HomeRun Player` by default, can be changed in Settings. If Windows protects it (*Controlled folder access*), the app switches by itself to an allowed folder (`Enregistrements\` next to the exe) and says so.
 - **HUD** over the picture: channel number and name, status and resolution, time, volume bar (mute, >100 %). It shows when zapping, changing volume, on every action, or with the I key; its duration is set in Settings (0 = off).
 - **Window matching the picture's shape**: grab a corner of the picture with the mouse (the pointer turns into a diagonal arrow) to set the window size; it always keeps the proportions of the picture shown, with no black bars. Dragging the window edges does the same. When a channel with another format comes up (4:3 after 16:9…), or when the list is shown or hidden, the window adjusts itself. On Windows, Linux and macOS; a preset size (▣ Size button) goes back to a fixed size.
 - **Thin border**: window without a title bar, 2 px edge; move it by dragging the picture and resize it from the edges. The control bar can hide and come back on hover.
 - **Adaptive control bar**: when the window is narrow (small size, thin border), buttons turn into icons instead of disappearing; Size, Record, Settings and zapping always stay reachable.
+- **Hidden interface** (H): nothing but the picture; H, L or a right-click brings everything back.
 - **▣ Size button**: sets the picture to a preset size (by default 1080p, 720p, 480p, 240p, or `1280x720`…, defined in Settings). A click moves to the next one, the arrow opens the list.
 - **On top / Behind button**: keep the window above the others, or not.
 - **Automatic reconnection** if the stream is cut.
@@ -160,6 +164,7 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
 | R | Record the channel / stop recording |
 | E | Recordings window |
 | 0-9 | Go to channel no. (auto confirm or Enter) |
+| Backspace | Last watched channel |
 | Enter | Open the channel list and choose with the arrows |
 | ↑ / ↓, wheel on the picture | Volume |
 | Space | Pause / play (with time-shift pause: the programme resumes where it stopped) |
@@ -170,6 +175,7 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
 | F, F11, double-click | Full screen |
 | Esc | Leave full screen |
 | L | Show / hide the channel list |
+| H | Hide / show the whole interface |
 | P, F2 | Settings (Ctrl+Tab: next tab) |
 | I | Show the HUD |
 | V · U | Next audio track (dubbed, original, audio description…) · next subtitles |
@@ -178,6 +184,7 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
 | B | Thin border / normal window |
 | T | Next preset size |
 | A | On top / behind |
+| F1 | List of shortcuts |
 | Right-click the picture | Menu (aspect ratio, deinterlacing…) |
 | Right-click a channel | Watch / rename / hide |
 

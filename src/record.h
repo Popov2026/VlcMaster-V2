@@ -32,15 +32,15 @@ static Rec g_rec[MAXREC];
 
 typedef struct {
     wchar_t path[MAX_PATH], title[200], ch[128], date[32];
-    ULONGLONG size; long long secs; FILETIME ct; int rec;
+    ULONGLONG size; long long secs, pos; FILETIME ct; int rec;   /* pos : reprise de la lecture (ms) */
 } RFile;
 static RFile *g_rf; static int g_nrf;
 static int    g_rsN;                     /* lignes de programmations en tête de la liste */
 
 enum { IDR_PLAY = 800, IDR_STOPREC, IDR_DEL, IDR_FOLDER, IDR_REFRESH, IDR_INFO, IDR_LV,
-       IDR_PAUSE, IDR_BACK, IDR_FWD, IDR_SEEK, IDR_TIME, IDR_LIVE };
+       IDR_PAUSE, IDR_BACK, IDR_FWD, IDR_SEEK, IDR_TIME, IDR_LIVE, IDR_START };
 static HWND g_rw, g_rlv, g_rinfo, g_rseek, g_rtime;
-static HWND g_rbtn[5], g_rpb[4];
+static HWND g_rbtn[6], g_rpb[4];
 static int  g_seekDrag;
 
 /* ------------------------------------------------------------------ */
@@ -472,9 +472,72 @@ static int RecCommand(int id)
 /* ------------------------------------------------------------------ */
 /* Lecture d'un fichier enregistré dans le lecteur principal           */
 /* ------------------------------------------------------------------ */
+/* Position de lecture de chaque enregistrement (section [Positions] de l'INI : empreinte du nom = ms) : la lecture
+   reprend où elle s'était arrêtée, et au début une fois l'enregistrement vu jusqu'au bout. */
+static int       g_filePosOk;             /* le fichier g_file est bien celui que le moteur lit */
+static long long g_fileSeek;              /* position à reprendre dès que la lecture commence */
+
+static const wchar_t *FilePosKey(const wchar_t *path)
+{
+    static wchar_t k[20]; char u[MAX_PATH * 3];
+    const wchar_t *b = wcsrchr(path, L'\\');
+    WToUtf8(b ? b + 1 : path, u, sizeof u);
+    swprintf(k, 20, L"%016llX", Fnv(u));
+    return k;
+}
+
+static long long FilePosGet(const wchar_t *path)
+{
+    wchar_t v[24];
+    GetPrivateProfileStringW(L"Positions", FilePosKey(path), L"", v, 24, g_ini);
+    return _wtoi64(v);
+}
+
+static void FilePosSet(const wchar_t *path, long long ms)
+{
+    wchar_t v[24]; swprintf(v, 24, L"%lld", ms);
+    WritePrivateProfileStringW(L"Positions", FilePosKey(path), ms > 0 ? v : NULL, g_ini);
+    for (int i = 0; i < g_nrf; i++) if (!_wcsicmp(g_rf[i].path, path)) g_rf[i].pos = ms;
+}
+
+static void FilePosSave(void)
+{
+    if (!g_fileMode || !g_filePosOk || (!g_playing && !g_paused)) return;
+    long long t = EngTime(), len = EngLength();
+    if (t > 0) FilePosSet(g_file, len > 0 && t > len - 10000 ? 0 : t);
+}
+
+/* Le fichier va être (r)ouvert : retient où reprendre. */
+static void FilePosOpen(void)
+{
+    FilePosSave();
+    g_filePosOk = 0;
+    g_fileSeek = FilePosGet(g_file);
+}
+
+/* La lecture du fichier commence. */
+static void FilePosApply(void)
+{
+    if (g_filePosOk) return;
+    g_filePosOk = 1;
+    long long len = EngLength();
+    if (g_fileSeek > 0 && (len <= 0 || g_fileSeek < len - 5000)) {
+        wchar_t a[24], f[80];
+        EngSetTime(g_fileSeek);
+        FmtDur(g_fileSeek / 1000, a, 24);
+        swprintf(f, 80, TR(L"Reprise à %ls"), a);
+        Flash(f);
+    }
+    g_fileSeek = 0;
+}
+
+static void FilePosEnd(void) { g_filePosOk = 0; FilePosSet(g_file, 0); }
+
 static void PlayFile(const wchar_t *path, const wchar_t *title)
 {
     if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) { Flash(TR(L"Fichier introuvable")); return; }
+    FilePosSave();
+    g_filePosOk = 0;
     g_fileMode = 1;
     wcsncpy(g_file, path, MAX_PATH - 1); g_file[MAX_PATH - 1] = 0;
     wcsncpy(g_fileTitle, title, 255); g_fileTitle[255] = 0;
@@ -538,6 +601,7 @@ static void RecScan(void)
             f->ct = fd.ftCreationTime;
             ULONGLONG c = ((ULONGLONG)fd.ftCreationTime.dwHighDateTime << 32) | fd.ftCreationTime.dwLowDateTime;
             ULONGLONG w = ((ULONGLONG)fd.ftLastWriteTime.dwHighDateTime << 32) | fd.ftLastWriteTime.dwLowDateTime;
+            f->pos = FilePosGet(f->path);
             f->secs = w > c ? (long long)((w - c) / 10000000ull) : -1;
             wchar_t nm[MAX_PATH]; wcsncpy(nm, fd.cFileName, MAX_PATH - 1); nm[MAX_PATH - 1] = 0;
             size_t L = wcslen(nm); if (L > 3 && !_wcsicmp(nm + L - 3, L".ts")) nm[L - 3] = 0;
@@ -580,7 +644,8 @@ static void RecRow(int i)
         if (g_rec[ri].stop) wcscpy(stt, TR(L"● Arrêt…"));
         else if (g_rec[ri].endAt) { wchar_t hm[16]; FmtHM(g_rec[ri].endAt, hm); swprintf(stt, 96, TR(L"● Enregistrement (fin %ls)"), hm); }
         else wcscpy(stt, TR(L"● Enregistrement"));
-    } else if (g_fileMode && !_wcsicmp(g_file, f->path)) wcscpy(stt, g_paused ? TR(L"‖ En pause") : TR(L"▶ En lecture"));
+    } else if (g_fileMode && (g_playing || g_paused) && !_wcsicmp(g_file, f->path)) wcscpy(stt, g_paused ? TR(L"‖ En pause") : TR(L"▶ En lecture"));
+    else if (f->pos > 0) { wchar_t a[24]; FmtDur(f->pos / 1000, a, 24); swprintf(stt, 96, TR(L"Reprise à %ls"), a); }
     if (secs >= 0) FmtDur(secs, du, 32);
     FmtSize(size, sz, 32);
     ListView_SetItemText(g_rlv, i + g_rsN, 3, du);
@@ -666,10 +731,11 @@ static void RecFill(void)
 }
 
 /* Lit l'enregistrement sélectionné dans la fenêtre principale. */
-static void RecPlaySel(void)
+static void RecPlaySel(int fromStart)
 {
     int s = RecSel();
     if (s < 0) return;
+    if (fromStart) { FilePosSave(); g_filePosOk = 0; FilePosSet(g_rf[s].path, 0); }
     wchar_t t[400];
     if (g_rf[s].ch[0] && g_rf[s].title[0]) swprintf(t, 400, L"%ls — %ls", g_rf[s].ch, g_rf[s].title);
     else wcscpy(t, g_rf[s].title[0] ? g_rf[s].title : g_rf[s].ch);
@@ -697,7 +763,7 @@ static void RecDeleteSel(void)
     if (MessageBoxW(g_rw, q, APP_NAME, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES) return;
     if (g_fileMode && !_wcsicmp(g_file, f->path)) {   /* libère le fichier ouvert par libVLC */
         StopPlayback();
-        g_fileMode = 0;
+        g_fileMode = 0; g_filePosOk = 0;
         Sleep(400);
     }
     wchar_t from[MAX_PATH + 2]; memset(from, 0, sizeof from);
@@ -710,7 +776,8 @@ static void RecDeleteSel(void)
         ok = SHFileOperationW(&op) == 0 && !op.fAnyOperationsAborted;
         if (!ok) Sleep(500);
     }
-    if (!ok) MessageBoxW(g_rw, TR(L"Suppression impossible (fichier utilisé ?)."), APP_NAME, MB_ICONWARNING);
+    if (ok) FilePosSet(f->path, 0);
+    else MessageBoxW(g_rw, TR(L"Suppression impossible (fichier utilisé ?)."), APP_NAME, MB_ICONWARNING);
     RecFill();
 }
 
@@ -750,10 +817,10 @@ static void RecPosUpdate(void)
 static void RecLayout(int W, int H)
 {
     int m = S(10), bh = S(30), g = S(6), x = m;
-    static const int bw[5] = { 96, 200, 100, 140, 100 };
+    static const int bw[6] = { 96, 170, 200, 100, 140, 100 }, bo[6] = { 0, 5, 1, 2, 3, 4 };   /* « depuis le début » après « Lire » */
     HDWP d = BeginDeferWindowPos(16);
-    for (int i = 0; i < 5; i++) {
-        d = DeferWindowPos(d, g_rbtn[i], NULL, x, m, S(bw[i]), bh, SWP_NOZORDER | SWP_NOACTIVATE);
+    for (int i = 0; i < 6; i++) {
+        d = DeferWindowPos(d, g_rbtn[bo[i]], NULL, x, m, S(bw[i]), bh, SWP_NOZORDER | SWP_NOACTIVATE);
         x += S(bw[i]) + g;
     }
     int py = H - m - bh, ly = m + bh + S(8);
@@ -787,8 +854,8 @@ static LRESULT CALLBACK RecWinProc(HWND h, UINT msg, WPARAM w, LPARAM l)
     case WM_APPCOMMAND: if (RemoteAppCommand(l)) return TRUE; break;   /* télécommande */
     case WM_CREATE: {
         g_rw = h;
-        static const wchar_t *lb[5] = { L"▶  Lire", L"■  Arrêter l'enregistrement", L"Supprimer", L"Ouvrir le dossier", L"Actualiser" };
-        for (int i = 0; i < 5; i++) g_rbtn[i] = Mk(h, WC_BUTTONW, TR(lb[i]), BS_PUSHBUTTON | WS_TABSTOP, 0, IDR_PLAY + i);
+        static const wchar_t *lb[6] = { L"▶  Lire", L"■  Arrêter l'enregistrement", L"Supprimer", L"Ouvrir le dossier", L"Actualiser", L"Lire depuis le début" };
+        for (int i = 0; i < 6; i++) g_rbtn[i] = Mk(h, WC_BUTTONW, TR(lb[i]), BS_PUSHBUTTON | WS_TABSTOP, 0, i == 5 ? IDR_START : IDR_PLAY + i);
         g_rinfo = Mk(h, WC_STATICW, L"", SS_LEFT | SS_CENTERIMAGE | SS_PATHELLIPSIS | SS_NOPREFIX, 0, IDR_INFO);
         g_rlv = Mk(h, WC_LISTVIEWW, NULL, LVS_REPORT | LVS_SHOWSELALWAYS | LVS_SINGLESEL | WS_TABSTOP, WS_EX_CLIENTEDGE, IDR_LV);
         SetWindowTheme(g_rlv, L"Explorer", NULL);
@@ -812,7 +879,7 @@ static LRESULT CALLBACK RecWinProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         SetTimer(h, 1, 500, NULL);
         return 0; }
     case WM_SIZE: if (w != SIZE_MINIMIZED) RecLayout(LOWORD(l), HIWORD(l)); return 0;
-    case WM_GETMINMAXINFO: { MINMAXINFO *mm = (MINMAXINFO *)l; mm->ptMinTrackSize.x = S(720); mm->ptMinTrackSize.y = S(320); return 0; }
+    case WM_GETMINMAXINFO: { MINMAXINFO *mm = (MINMAXINFO *)l; mm->ptMinTrackSize.x = S(880); mm->ptMinTrackSize.y = S(320); return 0; }
     case WM_DPICHANGED: {
         RecFonts();
         RECT *r = (RECT *)l;
@@ -836,7 +903,7 @@ static LRESULT CALLBACK RecWinProc(HWND h, UINT msg, WPARAM w, LPARAM l)
     case WM_NOTIFY: {
         NMHDR *nh = (NMHDR *)l;
         if (nh->idFrom != IDR_LV) break;
-        if (nh->code == LVN_ITEMACTIVATE) RecPlaySel();
+        if (nh->code == LVN_ITEMACTIVATE) RecPlaySel(0);
         else if (nh->code == LVN_KEYDOWN) {
             WORD k = ((NMLVKEYDOWN *)l)->wVKey;
             if (k == VK_DELETE) RecDeleteSel();
@@ -849,7 +916,8 @@ static LRESULT CALLBACK RecWinProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         return 0; }
     case WM_COMMAND:
         switch (LOWORD(w)) {
-        case IDR_PLAY: RecPlaySel(); break;
+        case IDR_PLAY: RecPlaySel(0); break;
+        case IDR_START: RecPlaySel(1); break;
         case IDR_STOPREC: {
             int s = RecSel(), ri = s >= 0 ? RecOfFile(&g_rf[s]) : -1;
             if (ri < 0) for (int i = 0; i < MAXREC; i++) if (g_rec[i].used) { ri = i; break; }

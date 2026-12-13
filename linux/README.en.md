@@ -40,6 +40,11 @@ Features and texts follow the Windows version (`src/`) and the Android version (
   the window in the proportions of the picture shown; with the other corners or the edges, the window takes those
   proportions as soon as the mouse stops (GTK 4 cannot enforce them during the drag).  A window adjusted this way stays so
   when the picture format, the list or the border change.  HUD (I) shown for 3 s on each channel, adjustable duration (0 = never).
+  With the thin border, the window edges still work with the mouse, dragging the picture moves the window, and the control
+  bar hides (it comes back when the mouse nears the bottom; option in ⚙ › Interface).  Narrow window: the bar's buttons
+  turn into icons.  Right-click the picture: aspect ratio and deinterlacing.
+- **PiP inset**: if left open, it is reopened at startup on its channel; in the list, the **TV** and **PIP** marks show both
+  channels, with ♪ on the one you hear.  Each channel also shows how far its current programme has got.
 - **HDHomeRun discovery**: ⚙ Settings › "Find HDHomeRun" broadcasts SiliconDust's discovery request (UDP,
   port 65001) to 255.255.255.255 and to each network card's broadcast address, twice, then confirms each answer
   with `http://IP/discover.json`.  One tuner: its `lineup.m3u` becomes the playlist (reloaded); several: pick one in
@@ -115,7 +120,7 @@ The same as on Windows (`?` or F1 shows them):
 | M | Mute |
 | F, F11, double-click | Full screen · Esc: leave full screen |
 | L | Show / hide the channel list |
-| H | Hide / show the whole interface (Linux) |
+| H | Hide / show the whole interface |
 | P, F2 | Settings |
 | I | Show the HUD |
 | V · U | Next audio track · next subtitles |
@@ -124,7 +129,7 @@ The same as on Windows (`?` or F1 shows them):
 | R · E | Record · Recordings window |
 | B | Thin border / normal window |
 | T | Next preset size |
-| Right-click the picture | Menu (back to live, stop, thin border, sizes…) |
+| Right-click the picture | Menu (back to live, stop, aspect ratio, deinterlacing, thin border, sizes…) |
 | Right-click a channel | Watch / record / inset / rename / hide |
 | F2 · Alt+↑ / Alt+↓ | In ⚙ Settings › Channels: rename · move the selected channel up / down |
 

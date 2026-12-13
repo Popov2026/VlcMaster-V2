@@ -47,7 +47,9 @@ class RecordingsActivity : AppCompatActivity() {
     private fun refresh() {
         val live = RecordService.active.value
         val liveFiles = live.map { it.file.absolutePath }.toSet()
-        val files = RecordService.dir(this).listFiles { f -> f.isFile && f.name.endsWith(".ts", true) }.orEmpty()
+        // tous les emplacements : changer de dossier ne fait pas disparaître les anciens enregistrements
+        val files = RecordService.places(this)
+            .flatMap { d -> d.listFiles { f -> f.isFile && f.name.endsWith(".ts", true) }.orEmpty().toList() }
             .filter { it.absolutePath !in liveFiles }.sortedByDescending { it.lastModified() }
         items = Sched.list(this).map { Item.Planned(it) } + live.map { Item.Live(it) } + files.map { Item.Done(it) }
         empty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE

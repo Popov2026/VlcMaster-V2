@@ -25,7 +25,7 @@ import androidx.recyclerview.widget.RecyclerView
 enum class KeyAction(val label: Int) {
     NONE(R.string.km_act_none), OK(R.string.km_act_ok), CHUP(R.string.km_act_chup), CHDOWN(R.string.km_act_chdown),
     LAST(R.string.km_act_last), VOLUP(R.string.km_act_volup), VOLDOWN(R.string.km_act_voldown), MUTE(R.string.km_act_mute),
-    PAUSE(R.string.km_act_pause), LIVE(R.string.km_act_live), GUIDE(R.string.km_act_guide), RECS(R.string.km_act_recs),
+    PAUSE(R.string.km_act_pause), STOP(R.string.km_act_stop), LIVE(R.string.km_act_live), GUIDE(R.string.km_act_guide), RECS(R.string.km_act_recs),
     RECORD(R.string.km_act_record), INFO(R.string.km_act_info), PIP(R.string.km_act_pip), SWAP(R.string.km_act_swap),
     AUDIO(R.string.km_act_audio), SUBS(R.string.km_act_subs), LIST(R.string.km_act_list), SETTINGS(R.string.km_act_settings);
     val repeats get() = this == VOLUP || this == VOLDOWN
@@ -48,7 +48,8 @@ object KeyMap {
         KeyEvent.KEYCODE_MENU to KeyAction.LIST, KeyEvent.KEYCODE_F to KeyAction.LIST,
         KeyEvent.KEYCODE_CHANNEL_UP to KeyAction.CHUP, KeyEvent.KEYCODE_PAGE_UP to KeyAction.CHUP, KeyEvent.KEYCODE_MEDIA_NEXT to KeyAction.CHUP,
         KeyEvent.KEYCODE_CHANNEL_DOWN to KeyAction.CHDOWN, KeyEvent.KEYCODE_PAGE_DOWN to KeyAction.CHDOWN, KeyEvent.KEYCODE_MEDIA_PREVIOUS to KeyAction.CHDOWN,
-        KeyEvent.KEYCODE_LAST_CHANNEL to KeyAction.LAST, KeyEvent.KEYCODE_M to KeyAction.MUTE,
+        KeyEvent.KEYCODE_LAST_CHANNEL to KeyAction.LAST, KeyEvent.KEYCODE_DEL to KeyAction.LAST,
+        KeyEvent.KEYCODE_MEDIA_STOP to KeyAction.STOP, KeyEvent.KEYCODE_X to KeyAction.STOP, KeyEvent.KEYCODE_H to KeyAction.LIST, KeyEvent.KEYCODE_M to KeyAction.MUTE,
         KeyEvent.KEYCODE_VOLUME_UP to KeyAction.VOLUP, KeyEvent.KEYCODE_VOLUME_DOWN to KeyAction.VOLDOWN, KeyEvent.KEYCODE_VOLUME_MUTE to KeyAction.MUTE,
         KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to KeyAction.PAUSE, KeyEvent.KEYCODE_MEDIA_PAUSE to KeyAction.PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY to KeyAction.PAUSE,
         KeyEvent.KEYCODE_D to KeyAction.LIVE, KeyEvent.KEYCODE_GUIDE to KeyAction.GUIDE, KeyEvent.KEYCODE_G to KeyAction.GUIDE, KeyEvent.KEYCODE_PROG_BLUE to KeyAction.GUIDE,
@@ -242,4 +243,10 @@ class RemoteActivity : AppCompatActivity() {
             vh.itemView.setOnClickListener { choose(a) }
         }
     }
+}
+
+/** Liste des touches et des gestes : ⋮ › Raccourcis, F1, Paramètres.   (↔ ShowKeys) */
+fun showKeysHelp(ctx: Context) {
+    AlertDialog.Builder(ctx).setTitle(R.string.keys_title).setMessage(R.string.keys_help)
+        .setPositiveButton(android.R.string.ok, null).show()
 }
