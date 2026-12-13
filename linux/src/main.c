@@ -1806,7 +1806,7 @@ static gboolean on_key(GtkEventControllerKey *c, guint kv, guint code, GdkModifi
     }
     if (ui.nav && !ui.digits_id && nav_key(k)) return TRUE;
     int ka = km_user(km_key_id(kv, code));
-    if (ka >= 0 && !(ui.digits_id && k == GDK_KEY_Return)) { run_action(ka, FALSE); return TRUE; }
+    if (ka >= 0 && !(ui.digits_id && k == GDK_KEY_Return)) { km_run(ka, FALSE); return TRUE; }
     switch (k) {
     case GDK_KEY_Left: case GDK_KEY_Page_Down: case GDK_KEY_KP_Subtract: zap(-1); return TRUE;
     case GDK_KEY_Right: case GDK_KEY_Page_Up: case GDK_KEY_KP_Add: zap(1); return TRUE;
@@ -1909,7 +1909,7 @@ static void pad_focus(GtkWindow *w, GtkWidget *pop, int b)
 }
 
 /* Action choisie par l'utilisateur (⚙ Paramètres › Manette / télécommande). */
-static void run_action(int act, gboolean rep)
+static void km_run(int act, gboolean rep)
 {
     if (rep && !km_repeats(act)) return;
     if (ui.nav) switch (act) {                             /* choix d'une chaîne dans la liste */
@@ -1981,7 +1981,7 @@ void app_pad(int b, gboolean rep)
         guint kv = b == PAD_START ? GDK_KEY_Escape : pad_key(b);
         if (kv) { nav_key(kv); return; }
     }
-    if (ka >= 0) { run_action(ka, rep); return; }         /* rôle choisi dans les Paramètres */
+    if (ka >= 0) { km_run(ka, rep); return; }         /* rôle choisi dans les Paramètres */
     if (rep && !(b & (PAD_UP | PAD_DOWN))) return;        /* bouton maintenu : le volume, pas le zapping */
     switch (b) {
     case PAD_UP: change_volume(5); break;

@@ -155,6 +155,11 @@ logged-in user access to them. Only the active window reacts. In a menu or dialo
 | Back (View) | On-screen display: channel, programme |
 | Left · right stick (click) | Mute · full screen |
 
+**Choosing what the keys do**: Settings > **Gamepad / remote** tab. Every press is shown there without acting (“Received: X → …”),
+to check that the gamepad or remote is recognised. Choose an action, then “Assign…”, and press the key or button you want; “Clear”
+removes the keys of the action, “Reset all” restores the original roles. Digits stay reserved for channel numbers, and the arrows,
+OK and Back keep their role in lists and in the guide.
+
 ## Building
 
 Debian 13 / Ubuntu 24.04 or newer (GTK ≥ 4.14):
