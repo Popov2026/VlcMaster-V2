@@ -6,7 +6,6 @@
    Guide, Info et les touches de couleur des télécommandes « Media Center » en entrée brute (WM_INPUT).
    Manettes : XInput (Xbox et compatibles), sinon winmm (PlayStation et autres), chargés à l'exécution. */
 
-static int HandleKey(WPARAM vk);
 static int VisPos(int ch);
 
 /* ---- Choix d'une chaîne dans la liste, aux flèches ------------------ */
@@ -75,7 +74,7 @@ static HWND RemoteRoot(void)
     if (pid == GetCurrentProcessId()) return f;
     static int bg = -1;                                          /* HR_PAD_BG=1 : essais sans prendre le focus */
     if (bg < 0) { wchar_t v[4]; bg = GetEnvironmentVariableW(L"HR_PAD_BG", v, 4) > 0; }
-    return bg ? (g_gw ? g_gw : g_rw ? g_rw : g_main) : NULL;
+    return bg ? (g_gw ? g_gw : g_rw ? g_rw : g_set ? g_set : g_main) : NULL;
 }
 
 /* Envoie une touche à la fenêtre qui a le focus (guide, enregistrements, dialogue, menu). */
@@ -112,6 +111,10 @@ static int RemoteModal(void) { return !IsWindowEnabled(g_main); }
 static int RemoteAppCommand(LPARAM l)
 {
     if (RemoteModal()) return 0;
+    unsigned id = KMID(KM_APP, GET_APPCOMMAND_LPARAM(l));
+    if (KmPage() && RemoteRoot() == g_set) { KmInput(id); return 1; }          /* essai, affectation */
+    int ka = KmUser(id);
+    if (ka >= 0) { KmRun(ka, 0); return 1; }
     switch (GET_APPCOMMAND_LPARAM(l)) {
     case APPCOMMAND_MEDIA_PLAY_PAUSE: TogglePause(); return 1;
     case APPCOMMAND_MEDIA_PLAY:  if (g_paused || !g_playing) TogglePause(); return 1;
@@ -149,6 +152,15 @@ static void RemoteRawInput(LPARAM l)
     if (GetRawInputDeviceInfoW(u.r.header.hDevice, RIDI_DEVICEINFO, &di, &dn) == (UINT)-1) return;
     const BYTE *p = u.r.data.hid.bRawData;                       /* numéro de rapport, puis code de la touche */
     int code = p[1] | (u.r.data.hid.dwSizeHid > 2 ? p[2] << 8 : 0);
+    unsigned id = di.hid.usUsagePage == 0x0C ? KMID(KM_HID, code) : KMID(KM_MCE, p[1]);
+    if (!(id & 0xFFFF)) return;                                  /* touche relâchée */
+    if (di.hid.usUsagePage == 0x0C) {                            /* celles que Windows transmet aussi en WM_APPCOMMAND */
+        if ((code >= 0xB0 && code <= 0xB7) || code == 0xCD || code == 0xE2 || code == 0xE9 || code == 0xEA || code == 0x9C || code == 0x9D
+            || (code >= 0x183 && code <= 0x1CB) || (code >= 0x221 && code <= 0x22A)) return;
+    }
+    if (KmPage() && RemoteRoot() == g_set) { KmInput(id); return; }
+    int ka = KmUser(id);
+    if (ka >= 0) { KmRun(ka, 0); return; }
     if (di.hid.usUsagePage == 0x0C) {
         if (code == 0x8D) RemoteGuide();
         else if (code == 0x209) ShowHud();
@@ -213,6 +225,7 @@ static int PadRead(int kind, int id, int *out)
     int x = (int)j.dwXpos - 32768, y = 32767 - (int)j.dwYpos;
     if (abs(x) < 6000 && abs(y) < 6000) g_padAxes = 1;
     if (g_padAxes) b |= PadStick(x, y);
+    for (int i = 10; i < 24; i++) if (j.dwButtons & (1u << i)) b |= 1 << (i + 6);   /* boutons en plus : à affecter */
     *out = b;
     return 1;
 }
@@ -237,6 +250,10 @@ static void PadPress(int b, int rep)
     int menu = GetGUIThreadInfo(GetCurrentThreadId(), &gi) && (gi.flags & (GUI_INMENUMODE | GUI_POPUPMENUMODE));
     int closed = 0;
     if (!r) return;
+    unsigned id = 0; while (!((unsigned)b >> id & 1)) id++;
+    id = KMID(KM_PAD, id);
+    int ka = KmUser(id);
+    if (r == g_set && KmPage() && !menu && !RemoteModal()) { if (!rep) KmInput(id); return; }   /* essai, affectation */
     if (r != g_main || menu || RemoteModal()) {                  /* guide, enregistrements, dialogue, menu */
         WPARAM vk = 0;
         switch (b) {
@@ -249,7 +266,11 @@ static void PadPress(int b, int rep)
         case PAD_LB: vk = VK_PRIOR; break;
         case PAD_RB: vk = VK_NEXT; break;
         case PAD_X: if (r == g_gw) vk = 'R'; else if (r == g_rw) vk = VK_SPACE; break;
-        case PAD_Y: if (r == g_gw) { DestroyWindow(g_gw); closed = 1; } break;
+        case PAD_Y: if (r == g_gw && ka < 0) { DestroyWindow(g_gw); closed = 1; } break;
+        }
+        if (!vk && !closed) {
+            if (ka == KA_OK) vk = VK_RETURN;
+            else if (ka == KA_BACK || (ka == KA_GUIDE && r == g_gw)) vk = VK_ESCAPE;
         }
         if (vk && !closed) RemoteKey(menu && gi.hwndMenuOwner ? GetAncestor(gi.hwndMenuOwner, GA_ROOT) : r, vk);
         return;
@@ -259,6 +280,7 @@ static void PadPress(int b, int rep)
                   : b == PAD_RIGHT || b == PAD_RB ? VK_NEXT : b == PAD_A ? VK_RETURN : b == PAD_B || b == PAD_START ? VK_ESCAPE : 0;
         if (vk) { NavKey(vk); return; }
     }
+    if (ka >= 0) { KmRun(ka, rep); return; }                     /* rôle choisi dans les Paramètres */
     int file = g_fileMode && !PipHasSound();
     if (rep && !(b & (PAD_UP | PAD_DOWN)) && !file) return;      /* bouton maintenu : volume et avance, pas le zapping */
     switch (b) {
@@ -291,17 +313,19 @@ static void PadTick(void)
         for (int i = 0; i < 4 && !g_padKind; i++) if (PadRead(2, i, &now)) { g_padKind = 2; g_padId = i; }
         prev = now; held = 0; armed = 0; g_padAxes = 0;
         SetTimer(g_main, TMR_PAD, g_padKind ? PAD_POLL : PAD_SCAN, NULL);
+        if (g_padKind) KmUI();
         return;
     }
     if (!RemoteRoot()) { armed = 0; return; }                    /* une autre appli (un jeu…) est devant */
-    if (!PadRead(g_padKind, g_padId, &now)) { g_padKind = 0; SetTimer(g_main, TMR_PAD, PAD_SCAN, NULL); return; }
+    if (!PadRead(g_padKind, g_padId, &now)) { g_padKind = 0; SetTimer(g_main, TMR_PAD, PAD_SCAN, NULL); KmUI(); return; }
     if (!armed) { prev = now; held = 0; armed = 1; return; }     /* boutons déjà enfoncés au retour : ignorés */
     int down = now & ~prev;
     prev = now;
     if (!(now & held)) held = 0;
     DWORD t = GetTickCount();
-    for (int b = 1; b <= 0x8000; b <<= 1) if (down & b) {
-        if (b & PAD_REPEAT) { held = b; heldAt = t; rate = 450; }
+    for (int n = 0; n < 30; n++) if (down >> n & 1) {
+        int b = 1 << n;
+        if ((b & PAD_REPEAT) || KmRepeats(KmAct(KMID(KM_PAD, n)))) { held = b; heldAt = t; rate = 450; }
         PadPress(b, 0);                                          /* peut ouvrir une fenêtre modale : rien après */
         return;
     }

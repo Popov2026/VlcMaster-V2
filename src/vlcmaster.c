@@ -92,7 +92,7 @@
 /* Identifiants                                                        */
 /* ------------------------------------------------------------------ */
 enum { WM_APP_VLCREADY = WM_APP + 1, WM_APP_VLCEVENT, WM_APP_PLAYLIST, WM_APP_WORKERDONE, WM_APP_GUIDE, WM_APP_REC, WM_APP_PIPEVENT, WM_APP_TUNER, WM_APP_SCAN, WM_APP_UPD, WM_APP_DISC, WM_APP_AC4DL };
-enum { TMR_FS = 1, TMR_DIGITS, TMR_RETRY, TMR_REPLAY, TMR_FORCEQUIT, TMR_FLASH, TMR_SIZE, TMR_HUD, TMR_GUIDE, TMR_MINUTE, TMR_REC, TMR_MPC, TMR_PIPRETRY, TMR_TRACKS, TMR_UPDCHECK, TMR_SCHED, TMR_TS, TMR_AC4, TMR_NAV, TMR_PAD };
+enum { TMR_FS = 1, TMR_DIGITS, TMR_RETRY, TMR_REPLAY, TMR_FORCEQUIT, TMR_FLASH, TMR_SIZE, TMR_HUD, TMR_GUIDE, TMR_MINUTE, TMR_REC, TMR_MPC, TMR_PIPRETRY, TMR_TRACKS, TMR_UPDCHECK, TMR_SCHED, TMR_TS, TMR_AC4, TMR_NAV, TMR_PAD, TMR_KM };
 
 enum {
     IDC_HOST = 100, IDC_LIST, IDC_PREV, IDC_NEXT, IDC_PAUSE, IDC_STOP, IDC_VOL,
@@ -110,6 +110,7 @@ enum {
     IDS_ENGINE, IDS_MPCPATH, IDS_MPCBROWSE, IDS_TAB, IDS_LANG, IDS_PIPPOS, IDS_PIPSIZE, IDS_PIPSIZESPIN, IDS_SCAN, IDS_TUNERPAGE, IDS_UPDCHK, IDS_UPDNOW, IDS_TIMESHIFT, IDS_VLCDL, IDS_DETECT,
     IDS_PLSEL, IDS_PLNAME, IDS_EPG, IDS_EPGBROWSE,
     IDS_AC4, IDS_AC4DL, IDS_TIMEFMT, IDS_AC4LOG,
+    IDS_KMLV, IDS_KMSET, IDS_KMCLR, IDS_KMRST,
 
     IDM_PLAY = 300, IDM_RENAME, IDM_HIDE, IDM_SHOWWEB,
     IDM_ASPECT0 = 400, IDM_DEINT0 = 450,
@@ -251,7 +252,7 @@ static int HudCh(void)       { return PipHasSound() ? g_pipCh : g_cur; }     /* 
 
 /* fenêtre paramètres */
 static struct {
-    HWND hdr[5], line[5];
+    HWND hdr[6], line[6];
     HWND lblUrl, url, urlBr, reload, detect;
     HWND lblPl, plSel, lblPlName, plName, lblEpg, epg, epgBr;      /* playlists mémorisées, guide XMLTV */
     HWND lblCache, cache, cacheSp, lblHw, hw, lblDeint, deint, lblAsp, aspect, lblDelay, delay, delaySp;
@@ -267,11 +268,13 @@ static struct {
     HWND updChk, updNow, updInfo;
     HWND timeshift, tsInfo;
     HWND ac4Chk, ac4Dl, ac4Info, ac4Logs;                                  /* son ATSC 3.0 (ac4.h) */
+    HWND kmHelp, kmPad, kmTest, kmLv, kmSet, kmClr, kmRst;                 /* manette / télécommande (keymap.h) */
     HWND lv, up, down, rename, orig, showall, hint, close;
 } U;
 static HFONT g_sfont, g_sfontBold;
 static UINT  g_sdpi = 96;
 static int   g_setInit, g_lvFilling, g_setPage;
+enum { PAGE_KM = 5, NPAGES };          /* onglets des Paramètres */
 
 static int S(int v)  { return MulDiv(v, (int)g_dpi, 96); }
 static int SS(int v) { return MulDiv(v, (int)g_sdpi, 96); }
@@ -2526,6 +2529,7 @@ static int HandleKey(WPARAM vk)
     return 0;
 }
 
+#include "keymap.h"
 #include "remote.h"
 
 /* Procédure de la fenêtre principale : création, mise en page, commandes, minuteurs et messages des
@@ -2907,7 +2911,7 @@ static int LayoutSettings(int W, int H, BOOL apply)
     int tabH = SS(30), x = m + SS(6), y0 = m + tabH + SS(14);
     int lw = W - 2 * x; if (lw > SS(680)) lw = SS(680);
     int labw = SS(170), cw = lw - labw - g, y = y0, need = 0, pg = 0;
-    HDWP d = apply ? BeginDeferWindowPos(80) : NULL;
+    HDWP d = apply ? BeginDeferWindowPos(100) : NULL;
 #define P(hw, X, Y, WW, HH) do { if (apply) d = DeferWindowPos(d, (hw), NULL, (X), (Y), (WW), (HH), SWP_NOZORDER | SWP_NOACTIVATE \
         | (pg == g_setPage || pg < 0 ? SWP_SHOWWINDOW : SWP_HIDEWINDOW)); if ((Y) + (HH) > need && (HH) < SS(200)) need = (Y) + (HH); } while (0)
 #define HDR(i) do { P(U.hdr[i], x, y, lw, hh); P(U.line[i], x, y + hh, lw, 2); y += hh + SS(10); } while (0)
@@ -3017,6 +3021,19 @@ static int LayoutSettings(int W, int H, BOOL apply)
       }
       need += g + rh + SS(12); }
 
+    PAGE(PAGE_KM);                                    /* Manette / télécommande : toute la largeur */
+    { int cx = m + SS(6), cwd = W - 2 * cx, k = need;
+      P(U.hdr[PAGE_KM], cx, y, cwd, hh); P(U.line[PAGE_KM], cx, y + hh, cwd, 2); y += hh + SS(8);
+      P(U.kmHelp, cx, y, cwd, lh * 3); y += lh * 3 + SS(6);
+      P(U.kmPad, cx, y, cwd, lh); y += lh + SS(4);
+      P(U.kmTest, cx, y, cwd, hh); y += hh + SS(6);
+      int btnY = closeY - SS(12) - rh, lvH = btnY - g - y; if (lvH < SS(80)) lvH = SS(80);
+      if (apply) d = DeferWindowPos(d, U.kmLv, NULL, cx, y, cwd, lvH, SWP_NOZORDER | SWP_NOACTIVATE | (g_setPage == PAGE_KM ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
+      HWND bt[3] = { U.kmSet, U.kmClr, U.kmRst };
+      for (int i = 0; i < 3; i++)
+          if (apply) d = DeferWindowPos(d, bt[i], NULL, cx + i * (SS(150) + sp), btnY, SS(150), rh, SWP_NOZORDER | SWP_NOACTIVATE | (g_setPage == PAGE_KM ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
+      need = max(k, y + SS(80) + g + rh + SS(12)); }
+
     pg = -1;
     if (apply) {
         d = DeferWindowPos(d, U.close, NULL, W - m - SS(120), closeY, SS(120), rh, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -3037,11 +3054,45 @@ static int LayoutSettings(int W, int H, BOOL apply)
     return need + SS(16) + rh + m;     /* hauteur minimale du contenu */
 }
 
+static void KmMsg(const wchar_t *t) { if (g_set) SetWindowTextW(U.kmTest, t); }
+
+/* Remplit l'onglet Manette / télécommande : manette branchée, touches de chaque action. */
+static void KmUI(void)
+{
+    if (!g_set) return;
+    wchar_t t[512], n[64];
+    if (g_padKind) swprintf(t, 512, TR(L"Manette détectée : %ls"), g_padKind == 1 ? TR(L"Xbox ou compatible") : TR(L"PlayStation ou autre"));
+    else wcscpy(t, TR(L"Aucune manette détectée"));
+    SetWindowTextW(U.kmPad, t);
+    if (!ListView_GetItemCount(U.kmLv)) {
+        for (int a = 1; a < KA_COUNT; a++) {
+            LVITEMW it; memset(&it, 0, sizeof it);
+            it.mask = LVIF_TEXT; it.iItem = a - 1; it.pszText = (LPWSTR)TR(KM_ACT[a].label);
+            ListView_InsertItem(U.kmLv, &it);
+        }
+        ListView_SetItemState(U.kmLv, 0, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+        ListView_SetColumnWidth(U.kmLv, 2, LVSCW_AUTOSIZE_USEHEADER);
+    }
+    for (int a = 1; a < KA_COUNT; a++) for (int c = 1; c <= 2; c++) {
+        t[0] = 0;
+        for (int i = 0; i < COUNT(KM_DEF) + g_nkm; i++) {       /* d'origine, puis choisies */
+            int u = i >= COUNT(KM_DEF);
+            const KmRow *r = u ? &g_km[i - COUNT(KM_DEF)] : &KM_DEF[i];
+            if (r->act != a || (r->id >> 16 == KM_PAD) != (c == 1) || (!u && KmUser(r->id) >= 0)) continue;
+            KmName(r->id, n, 64);
+            if (wcslen(t) + wcslen(n) + 4 < 512) { if (t[0]) wcscat(t, L",  "); wcscat(t, n); }
+        }
+        ListView_SetItemText(U.kmLv, a - 1, c, t);
+    }
+}
+
 /* Affiche l'onglet pg de la fenêtre Paramètres. */
 static void SettingsPage(int pg)
 {
-    if (pg < 0 || pg > 4 || !g_set) return;
+    if (pg < 0 || pg >= NPAGES || !g_set) return;
+    if (g_kmCap >= 0) KmCapture(-1);
     g_setPage = pg;
+    if (pg == PAGE_KM) { KmMsg(TR(L"Essai : appuyez sur une touche ou un bouton")); KmUI(); }
     TabCtrl_SetCurSel(U.tab, pg);
     RECT rc; GetClientRect(g_set, &rc);
     LayoutSettings(rc.right, rc.bottom, TRUE);
@@ -3148,19 +3199,22 @@ static void ApplySettingsFonts(void)
     g_sfont = MakeFont(g_sdpi, 10, FW_NORMAL);
     g_sfontBold = MakeFont(g_sdpi, 11, FW_SEMIBOLD);
     EnumChildWindows(g_set, SetFontProc, (LPARAM)g_sfont);
-    for (int i = 0; i < 5; i++) SendMessageW(U.hdr[i], WM_SETFONT, (WPARAM)g_sfontBold, TRUE);
+    for (int i = 0; i < NPAGES; i++) SendMessageW(U.hdr[i], WM_SETFONT, (WPARAM)g_sfontBold, TRUE);
     SendMessageW(U.tab, WM_SETFONT, (WPARAM)g_sfont, TRUE);
     ListView_SetColumnWidth(U.lv, 0, SS(220));
     ListView_SetColumnWidth(U.lv, 1, SS(56));
+    SendMessageW(U.kmTest, WM_SETFONT, (WPARAM)g_sfontBold, TRUE);
+    ListView_SetColumnWidth(U.kmLv, 0, SS(230));
+    ListView_SetColumnWidth(U.kmLv, 1, SS(170));
 }
 
 /* Crée tous les contrôles de la fenêtre Paramètres (tous onglets). */
 static void CreateSettingsControls(HWND h)
 {
-    static const wchar_t *hdrs[5] = { L"Source et enregistrements", L"Lecture", L"Interface", L"Moteur de lecture", L"Chaînes" };
-    static const wchar_t *tabs[5] = { L"Source", L"Lecture", L"Interface", L"Moteur", L"Chaînes" };
+    static const wchar_t *hdrs[NPAGES] = { L"Source et enregistrements", L"Lecture", L"Interface", L"Moteur de lecture", L"Chaînes", L"Manette / télécommande" };
+    static const wchar_t *tabs[NPAGES] = { L"Source", L"Lecture", L"Interface", L"Moteur", L"Chaînes", L"Manette / télécommande" };
     U.tab = Mk(h, WC_TABCONTROLW, NULL, WS_TABSTOP | TCS_FOCUSNEVER, 0, IDS_TAB);
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < NPAGES; i++) {
         TCITEMW ti; memset(&ti, 0, sizeof ti); ti.mask = TCIF_TEXT; ti.pszText = (LPWSTR)TR(tabs[i]);
         TabCtrl_InsertItem(U.tab, i, &ti);
     }
@@ -3171,7 +3225,7 @@ static void CreateSettingsControls(HWND h)
     U.timeFmt = Mk(h, WC_COMBOBOXW, NULL, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 0, IDS_TIMEFMT);
     { static const wchar_t *tf[3] = { L"Celui de Windows (automatique)", L"24 heures (20:30)", L"12 heures (8:30 PM)" };
       for (int i = 0; i < 3; i++) SendMessageW(U.timeFmt, CB_ADDSTRING, 0, (LPARAM)TR(tf[i])); }
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < NPAGES; i++) {
         U.hdr[i]  = Mk(h, WC_STATICW, TR(hdrs[i]), SS_LEFT | SS_NOPREFIX, 0, -1);
         U.line[i] = Mk(h, WC_STATICW, L"", SS_ETCHEDHORZ, 0, -1);
     }
@@ -3292,6 +3346,19 @@ static void CreateSettingsControls(HWND h)
     U.rename  = Mk(h, WC_BUTTONW, TR(L"Renommer (F2)"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_RENAME);
     U.orig    = Mk(h, WC_BUTTONW, TR(L"Nom d'origine"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_ORIGNAME);
     U.showall = Mk(h, WC_BUTTONW, TR(L"Tout afficher"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_SHOWALL);
+    U.kmHelp = Mk(h, WC_STATICW, TR(L"Appuyez sur un bouton de la manette ou une touche de la télécommande : il s'affiche ici, sans agir. Pour changer son rôle, choisissez une action puis « Affecter… ». Dans le guide et les listes, les flèches, OK et Retour gardent leur rôle."), SS_LEFT | SS_NOPREFIX, 0, -1);
+    U.kmPad  = Mk(h, WC_STATICW, L"", SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, 0, -1);
+    U.kmTest = Mk(h, WC_STATICW, TR(L"Essai : appuyez sur une touche ou un bouton"), SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, 0, -1);
+    U.kmLv   = Mk(h, WC_LISTVIEWW, NULL, LVS_REPORT | LVS_SHOWSELALWAYS | LVS_SINGLESEL | WS_TABSTOP, WS_EX_CLIENTEDGE, IDS_KMLV);
+    SetWindowTheme(U.kmLv, L"Explorer", NULL);
+    ListView_SetExtendedListViewStyle(U.kmLv, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_INFOTIP | LVS_EX_LABELTIP);
+    { LVCOLUMNW c; memset(&c, 0, sizeof c); c.mask = LVCF_TEXT | LVCF_WIDTH;
+      c.cx = 230; c.pszText = (LPWSTR)TR(L"Action");                  ListView_InsertColumn(U.kmLv, 0, &c);
+      c.cx = 170; c.pszText = (LPWSTR)TR(L"Manette");                 ListView_InsertColumn(U.kmLv, 1, &c);
+      c.cx = 300; c.pszText = (LPWSTR)TR(L"Télécommande / clavier");  ListView_InsertColumn(U.kmLv, 2, &c); }
+    U.kmSet  = Mk(h, WC_BUTTONW, TR(L"Affecter…"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_KMSET);
+    U.kmClr  = Mk(h, WC_BUTTONW, TR(L"Effacer"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_KMCLR);
+    U.kmRst  = Mk(h, WC_BUTTONW, TR(L"Tout rétablir"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_KMRST);
     U.hint    = Mk(h, WC_STATICW, TR(L"Réglages appliqués immédiatement · double-clic sur une chaîne pour la regarder"),
                    SS_LEFT | SS_ENDELLIPSIS | SS_NOPREFIX, 0, -1);
     U.close   = Mk(h, WC_BUTTONW, TR(L"Fermer"), BS_DEFPUSHBUTTON | WS_TABSTOP, 0, IDS_CLOSE);
@@ -3323,10 +3390,13 @@ static void MoveChannel(int dir)
 
 static void ReplaySoon(void) { if (g_cur >= 0) SetTimer(g_set, TMR_REPLAY, 700, NULL); }
 
+static void SettingsCommand(HWND h, int id, int code);
+
 /* Notifications de la fenêtre Paramètres : onglets, cases à cocher, renommage, double-clic. */
 static LRESULT SettingsNotify(NMHDR *nh)
 {
     if (nh->idFrom == IDS_TAB && nh->code == TCN_SELCHANGE) { SettingsPage(TabCtrl_GetCurSel(U.tab)); return 0; }
+    if (nh->idFrom == IDS_KMLV && nh->code == LVN_ITEMACTIVATE) { SettingsCommand(g_set, IDS_KMSET, BN_CLICKED); return 0; }
     if (nh->idFrom != IDS_LV) return 0;
     switch (nh->code) {
     case LVN_ITEMCHANGED: {
@@ -3615,6 +3685,19 @@ static void SettingsCommand(HWND h, int id, int code)
             SettingsCommand(h, IDS_MPCPATH, EN_KILLFOCUS);
         }
         break; }
+    case IDS_KMSET:
+        if (g_kmCap >= 0) { KmCapture(-1); KmMsg(TR(L"Essai : appuyez sur une touche ou un bouton")); }
+        else { int s = ListView_GetNextItem(U.kmLv, -1, LVNI_SELECTED); if (s >= 0) KmCapture(s + 1); }
+        break;
+    case IDS_KMCLR: {
+        int s = ListView_GetNextItem(U.kmLv, -1, LVNI_SELECTED);
+        if (g_kmCap >= 0) KmCapture(-1);
+        if (s >= 0) { KmClear(s + 1); KmSave(); KmUI(); }
+        break; }
+    case IDS_KMRST:
+        if (g_kmCap >= 0) KmCapture(-1);
+        if (g_nkm && MessageBoxW(h, TR(L"Remettre toutes les touches et tous les boutons d'origine ?"), APP_NAME, MB_YESNO | MB_ICONQUESTION) == IDYES) { g_nkm = 0; KmSave(); KmUI(); }
+        break;
     case IDS_UP:   MoveChannel(-1); break;
     case IDS_DOWN: MoveChannel(1); break;
     case IDS_RENAME: { int s = LvSel(); if (s >= 0) { SetFocus(U.lv); ListView_EditLabel(U.lv, s); } break; }
@@ -3665,7 +3748,7 @@ static LRESULT CALLBACK SettingsProc(HWND h, UINT msg, WPARAM w, LPARAM l)
             SetBkColor((HDC)w, GetSysColor(COLOR_BTNFACE));
             return (LRESULT)GetSysColorBrush(COLOR_BTNFACE);
         }
-        for (int i = 0; i < 5; i++) if ((HWND)l == U.hdr[i]) {
+        for (int i = 0; i < NPAGES + 1; i++) if ((HWND)l == (i < NPAGES ? U.hdr[i] : U.kmTest)) {
             SetTextColor((HDC)w, RGB(0, 95, 184));
             SetBkColor((HDC)w, GetSysColor(COLOR_BTNFACE));
             return (LRESULT)GetSysColorBrush(COLOR_BTNFACE);
@@ -3673,7 +3756,9 @@ static LRESULT CALLBACK SettingsProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         break;
     case WM_COMMAND: SettingsCommand(h, LOWORD(w), HIWORD(w)); return 0;
     case WM_NOTIFY:  return SettingsNotify((NMHDR *)l);
+    case WM_APPCOMMAND: if (RemoteAppCommand(l)) return TRUE; break;   /* télécommande */
     case WM_TIMER:
+        if (w == TMR_KM) { KmCapture(-1); KmMsg(TR(L"Rien reçu : affectation annulée.")); return 0; }
         if (w == TMR_REPLAY) { KillTimer(h, TMR_REPLAY); if (g_cur >= 0 && !g_userStopped) { g_tsWhy = "réglage de lecture modifié (cache, décodage…)"; RequestPlayCur(); } }
         return 0;
     case WM_DESTROY: {
@@ -3683,6 +3768,7 @@ static LRESULT CALLBACK SettingsProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         GetWindowTextW(U.vlcdir, C.vlcdir, MAX_PATH); TrimW(C.vlcdir);
         SettingsCommand(h, IDS_RECDIR, EN_KILLFOCUS);
         SaveConfig();
+        g_kmCap = -1;
         g_set = NULL;
         if (g_main && !g_quitting) SetFocus(g_main);
         return 0; }
@@ -3756,6 +3842,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmd, int show)
     { wchar_t *s = wcsrchr(g_exedir, L'\\'); if (s) *s = 0; }
     InitIniPath();
     LoadConfig();
+    KmLoad();
     g_lang = C.lang;
     wcscpy(g_gdInfo, TR(L"Guide TV : en attente"));
 
@@ -3852,7 +3939,8 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmd, int show)
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0) > 0) {
         if (msg.message == WM_KEYDOWN && g_main && GetAncestor(msg.hwnd, GA_ROOT) == g_main
-            && HandleKey(msg.wParam)) continue;
+            && (KmKey(msg.wParam, (msg.lParam >> 30) & 1) || HandleKey(msg.wParam))) continue;
+        if (msg.message == WM_KEYDOWN && g_set && GetAncestor(msg.hwnd, GA_ROOT) == g_set && KmSettingsKey(&msg)) continue;
         if (msg.message == WM_MOUSEWHEEL && g_main && GetAncestor(msg.hwnd, GA_ROOT) == g_main) {
             POINT pt = { GET_X_LPARAM(msg.lParam), GET_Y_LPARAM(msg.lParam) };
             HWND u = WindowFromPoint(pt);
@@ -3864,7 +3952,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmd, int show)
         if (g_set && msg.message == WM_KEYDOWN && GetKeyState(VK_CONTROL) < 0 && GetAncestor(msg.hwnd, GA_ROOT) == g_set
             && (msg.wParam == VK_TAB || msg.wParam == VK_NEXT || msg.wParam == VK_PRIOR)) {   /* onglet suivant / précédent */
             int back = msg.wParam == VK_PRIOR || (msg.wParam == VK_TAB && GetKeyState(VK_SHIFT) < 0);
-            SettingsPage((g_setPage + (back ? 4 : 1)) % 5);
+            SettingsPage((g_setPage + (back ? NPAGES - 1 : 1)) % NPAGES);
             continue;
         }
         if (g_set && IsDialogMessageW(g_set, &msg)) continue;

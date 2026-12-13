@@ -183,6 +183,27 @@ void app_show_keys(void);
 enum { PAD_UP = 1, PAD_DOWN = 2, PAD_LEFT = 4, PAD_RIGHT = 8, PAD_START = 0x10, PAD_BACK = 0x20, PAD_L3 = 0x40, PAD_R3 = 0x80,
        PAD_LB = 0x100, PAD_RB = 0x200, PAD_LT = 0x400, PAD_RT = 0x800, PAD_A = 0x1000, PAD_B = 0x2000, PAD_X = 0x4000, PAD_Y = 0x8000 };
 void pad_init(void);
+const char *pad_name(void);                     /* manette branchée (son nom), ou NULL */
+/* ---- keymap.c : rôle des touches et des boutons ------------------------- */
+enum { KA_NONE, KA_OK, KA_CHUP, KA_CHDOWN, KA_LAST, KA_VOLUP, KA_VOLDOWN, KA_MUTE, KA_PAUSE, KA_STOP, KA_LIVE, KA_GUIDE, KA_RECS,
+       KA_RECORD, KA_INFO, KA_PIP, KA_SWAP, KA_AUDIO, KA_SUBS, KA_FULL, KA_BACK, KA_LIST, KA_SETTINGS, KA_SIZE, KA_COUNT };
+#define KM_PAD  0x80000000u                      /* | numéro du bouton (bit de PAD_*) */
+#define KM_CODE 0x40000000u                      /* | code d'une touche sans nom ; sinon : touche GDK en minuscule */
+int km_user(guint id);
+int km_act(guint id);
+guint km_key_id(guint kv, guint code);
+void km_set(guint id, int act);
+void km_clear(int act);
+void km_reset(void);
+gboolean km_changed(void);
+gboolean km_repeats(int act);
+const char *km_label(int act);
+char *km_name(guint id);
+char *km_list(int act, gboolean pad);
+void km_load(GKeyFile *k);
+void km_save(GKeyFile *k);
+gboolean settings_km_input(GtkWindow *w, guint id);   /* onglet des Paramètres affiché : essai, affectation */
+void settings_km_refresh(void);                  /* manette branchée ou retirée */
 void app_pad(int b, gboolean rep);             /* bouton enfoncé (rep : maintenu) ; main.c */
 /* Fenêtre qui traite elle-même les touches (guide, lecteur d'enregistrements) : la manette les lui envoie. */
 typedef gboolean (*WinKeyFn)(GtkEventControllerKey *c, guint kv, guint code, GdkModifierType st, gpointer ud);

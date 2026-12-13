@@ -224,3 +224,32 @@ if command -v xdotool >/dev/null; then
   grep -q "fenêtre ajustée : image .*(1.778)" "$OUT/fit.log" || { echo "ÉCHEC fenêtre : pas aux proportions de l'image"; exit 1; }
   echo "Essai du redimensionnement par le coin de l'image réussi."
 fi
+
+# ---- ⚙ Paramètres › Manette / télécommande : essai d'un bouton, d'une touche, puis affectation (settings_ui.c, keymap.c)
+if command -v xdotool >/dev/null && command -v openbox >/dev/null && sudo -n test -w /dev/uinput 2>/dev/null; then
+  sudo -n python3 "$HERE/virtual_pad.py" 13 x 4 l3 6 l3 > "$OUT/km_dev.log" 2>&1 &
+  xvfb-run -a -s "-screen 0 1280x800x24" sh -c '
+    openbox > /dev/null 2>&1 &
+    wm=$!
+    sleep 1
+    "$0" > "$1" 2>&1 &
+    pid=$!
+    sleep 8
+    xdotool key p; sleep 2
+    xdotool key ctrl+Next; sleep 1
+    xdotool key m; sleep 3                                   # à 14-15 s : bouton X
+    eval "$(xdotool getactivewindow getwindowgeometry --shell)"
+    xdotool mousemove $((X + WIDTH / 3)) $((Y + HEIGHT / 2)) click --repeat 2 --delay 80 1
+    sleep 4                                                  # vers 19 s : L3, affecté
+    ffmpeg -loglevel error -y -f x11grab -video_size 1280x800 -i "$DISPLAY" -frames:v 1 "$2" || true
+    xdotool key --clearmodifiers alt+F4; sleep 5             # vers 26 s : L3 dans la fenêtre principale
+    kill $pid; wait $pid || true
+    kill $wm
+  ' "$BIN" "$OUT/km.log" "$OUT/km.png"
+  cat "$OUT/km_dev.log" "$OUT/km.log"; grep -A3 "^\[keys\]" "$XDG_CONFIG_HOME/homerun-player/settings.ini" || true
+  grep -q "touches : Reçu : M → Couper le son" "$OUT/km.log" || { echo "ÉCHEC touches : essai du clavier"; exit 1; }
+  grep -q "touches : Reçu : X / □ → Enregistrer / arrêter" "$OUT/km.log" || { echo "ÉCHEC touches : essai de la manette"; exit 1; }
+  grep -q "touches : L3 : « .* » (avant : « Couper le son »)" "$OUT/km.log" || { echo "ÉCHEC touches : affectation"; exit 1; }
+  grep -q "^80000006=" "$XDG_CONFIG_HOME/homerun-player/settings.ini" || { echo "ÉCHEC touches : affectation non enregistrée"; exit 1; }
+  echo "Essai de l'onglet Manette / télécommande réussi."
+fi
