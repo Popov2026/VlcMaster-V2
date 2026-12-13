@@ -24,7 +24,7 @@ class LocalFileTest {
     }
 
     @Test fun load() {
-        val f = File.createTempFile("pl", ".m3u")
+        val f = File.createTempFile("playlist", ".m3u")
         f.writeText("#EXTM3U\n#EXTINF:-1,Une\nhttp://h/1.ts\n#EXTINF:-1,Deux\nhttp://h/2.ts\n")
         assertEquals(listOf("Une", "Deux"), Playlist.loadFull(f.absolutePath.let { if (it.startsWith("/")) it else "file://$it" }).channels.map { it.name })
         f.delete()
