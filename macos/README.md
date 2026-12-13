@@ -130,6 +130,25 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
 Raccourcis avec ⌘ dans le menu « Télévision » (⌘1 … ⌘5 playlists, ⌘G guide, ⌘E enregistrements, ⌘R enregistrer, ⌘L langue,
 ⌃⌘F plein écran, ⌥⌘P fenêtre flottante, ⇧⌘T tuner, ⇧⌘R recharger la playlist, ⌘, paramètres).
 
+## Télécommande USB et manette
+
+Entrée (touche OK d'une télécommande USB) ouvre la liste des chaînes, même en plein écran : ↑ ↓ choisissent, Entrée regarde, Échap
+annule. Les touches multimédias (lecture / pause, piste suivante / précédente = chaîne) passent par le centre de contrôle de macOS
+(MediaPlayer). Manettes (Xbox, PlayStation, Switch Pro…) par GameController (`Sources/App/Remote.swift`), appli au premier plan :
+
+| Bouton | Action |
+|---|---|
+| Croix ou manche gauche | ← → : chaîne précédente / suivante · ↑ ↓ : volume |
+| A (✕ sur PlayStation) | Pause / lecture ; OK dans une liste ou le guide |
+| B (○) | Retour : ferme la liste ou la fenêtre, quitte le plein écran |
+| X (□) | Enregistrer / arrêter ; dans le guide : programmer l'émission |
+| Y (△) | Ouvrir / fermer le guide TV |
+| LB · RB | Chaîne précédente / suivante ; 8 lignes d'un coup dans une liste |
+| LT · RT | Image dans l'image · piste audio suivante |
+| Start (Menu) | Ouvrir la liste des chaînes |
+| Back (View) | Incrustation : chaîne, émission |
+| Manche gauche · droit (clic) | Muet · plein écran |
+
 ## Fichiers
 
 | Fichier | Rôle | Équivalent Windows |
@@ -233,3 +252,4 @@ Développé **sans Mac** : seule la CI compile et teste. Rien n'a été lancé s
 - Enregistrements programmés : seulement si l'appli est ouverte (pas d'agent en arrière-plan).
 - La mise à jour du firmware du tuner se fait depuis sa page web (bouton « Page du tuner »), comme sous Android.
 - Appli non signée/notarisée par Apple : avertissement Gatekeeper au premier lancement.
+- Manette et touches multimédias : compilées, jamais essayées sur un vrai Mac avec un vrai appareil.

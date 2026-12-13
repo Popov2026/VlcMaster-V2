@@ -157,6 +157,7 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
 | R | Enregistrer la chaîne / arrêter l'enregistrement |
 | E | Fenêtre Enregistrements |
 | 0-9 | Aller à la chaîne n° (validation auto ou Entrée) |
+| Entrée | Ouvrir la liste des chaînes pour choisir aux flèches |
 | ↑ / ↓, molette sur l'image | Volume |
 | Espace | Pause / lecture (avec la pause en différé : l'émission reprend là où elle s'était arrêtée) |
 | D | Retour au direct (pause en différé) |
@@ -176,6 +177,35 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
 | A | Premier plan / arrière-plan |
 | Clic droit sur l'image | Menu (format d'image, désentrelacement…) |
 | Clic droit sur une chaîne | Regarder / renommer / masquer |
+
+## 🎮 Télécommande USB et manette
+
+**Télécommande USB** : celles qui se vendent pour PC (clé USB 2,4 GHz, ou « Media Center ») se présentent comme un clavier, rien à
+installer ni à régler.
+
+- **OK** (Entrée) ouvre la **liste des chaînes**, même en plein écran : ↑ ↓ choisissent (← → : 8 chaînes d'un coup), OK regarde,
+  Retour annule ; la liste se referme seule après 12 s.
+- Flèches, chiffres, CH+ / CH−, lecture, pause, stop, piste suivante / précédente, retour fonctionnent ; enregistrer, guide, info et
+  les touches de couleur aussi, si la télécommande les envoie : rouge = enregistrer, vert = PIP, jaune = langue, bleu = guide.
+- Les touches volume et muet règlent le son de Windows ; ↑ ↓ celui de l'appli.
+- La touche Marche/Arrêt met souvent le PC en veille, ce qui coupe un enregistrement : elle se désactive dans les options
+  d'alimentation de Windows.
+
+**Manette** : Xbox et compatibles (XInput), PlayStation et autres. Elle est reconnue dès qu'elle est branchée, et n'agit que si HomeRun
+Player est au premier plan.
+
+| Bouton | Action |
+|---|---|
+| Croix ou manche gauche | ← → : chaîne précédente / suivante · ↑ ↓ : volume |
+| A (✕ sur PlayStation) | Pause / lecture ; OK dans une liste ou le guide |
+| B (○) | Retour : ferme la liste ou la fenêtre, quitte le plein écran |
+| X (□) | Enregistrer / arrêter ; dans le guide : programmer l'émission |
+| Y (△) | Ouvrir / fermer le guide TV |
+| LB · RB | Chaîne précédente / suivante ; 8 lignes d'un coup dans une liste |
+| LT · RT | Image dans l'image · piste audio suivante |
+| Start (Menu) | Ouvrir la liste des chaînes |
+| Back (View) | Incrustation : chaîne, émission |
+| Manche gauche · droit (clic) | Muet · plein écran |
 
 ## 🚀 Installation
 

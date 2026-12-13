@@ -132,6 +132,30 @@ Différences avec Windows : pas de touche A (premier plan) — GTK 4 ne permet p
 des autres (sous GNOME : Alt+Espace › « Toujours au premier plan ») ; pas de moteur MPC-HC / MPC-BE ni de
 bouton « Télécharger VLC » (libVLC vient des paquets de la distribution).
 
+## Télécommande USB et manette
+
+Une télécommande USB pour PC se présente comme un clavier. **OK** (Entrée) ouvre la liste des chaînes, même en plein écran : ↑ ↓
+choisissent, OK regarde, Échap ou Retour annule. Touches multimédias prises en compte : lecture / pause, stop, piste ou chaîne
+suivante / précédente, enregistrer, guide, info, retour, couleurs (rouge = enregistrer, vert = PIP, jaune = langue, bleu = guide). Sous
+X11, celles dont le code dépasse 255 (CH±, OK, guide, info) n'arrivent pas aux applis : il faut Wayland.
+
+Les manettes (Xbox, PlayStation, Nintendo…) sont lues directement dans `/dev/input/event*` (`src/pad.c`), sans bibliothèque ; le système
+en donne l'accès à l'utilisateur de la session. Seule la fenêtre active réagit. Dans un menu ou un dialogue, la croix déplace le choix, A
+valide, B ferme.
+
+| Bouton | Action |
+|---|---|
+| Croix ou manche gauche | ← → : chaîne précédente / suivante · ↑ ↓ : volume |
+| A (✕ sur PlayStation) | Pause / lecture ; OK dans une liste ou le guide |
+| B (○) | Retour : ferme la liste ou la fenêtre, quitte le plein écran |
+| X (□) | Enregistrer / arrêter ; dans le guide : programmer l'émission |
+| Y (△) | Ouvrir / fermer le guide TV |
+| LB · RB | Chaîne précédente / suivante ; 8 lignes d'un coup dans une liste |
+| LT · RT | Image dans l'image · piste audio suivante |
+| Start (Menu) | Ouvrir la liste des chaînes |
+| Back (View) | Incrustation : chaîne, émission |
+| Manche gauche · droit (clic) | Muet · plein écran |
+
 ## Compiler
 
 Debian 13 / Ubuntu 24.04 ou plus récent (GTK ≥ 4.14) :
@@ -227,7 +251,8 @@ mettre la constante à jour.
 - Décodage matériel : avec le rendu en mémoire, VA-API n'est utilisé que si libVLC sait recopier l'image ;
   sinon décodage logiciel. Désactiver « Décodage matériel » si l'image est verte ou saccadée.
 - Enregistrements (programmés ou non) : ils s'arrêtent si l'appli est fermée (confirmation demandée).
-- Pas de télécommande infrarouge / LIRC ; touches multimédia : lecture / pause et stop seulement.
+- Pas de télécommande infrarouge / LIRC. Manette et télécommande USB : essayées avec une manette virtuelle (uinput), pas avec un
+  vrai appareil.
 - Bordure fine et tailles prédéfinies : dépendent du gestionnaire de fenêtres (sous Wayland, la position n'est
   pas choisie par l'appli) ; non essayées sur un vrai bureau.
 - Son AC-4 : relais essayé en intégration continue seulement (chaîne sans son lisible simulée) ; aucune vraie

@@ -129,6 +129,29 @@ Differences from Windows: no A key (on top) — GTK 4 cannot keep a window above
 Alt+Space › "Always on Top"); no MPC-HC / MPC-BE engine and no "Download VLC" button (libVLC comes from the
 distribution's packages).
 
+## USB remote and gamepad
+
+A USB remote for PCs acts as a keyboard. **OK** (Enter) opens the channel list, even in full screen: ↑ ↓ choose, OK watches, Esc or
+Backspace cancels. Media keys handled: play / pause, stop, next / previous track or channel, record, guide, info, back, colours (red =
+record, green = PiP, yellow = language, blue = guide). On X11, keys whose code is above 255 (CH±, OK, guide, info) never reach
+applications: Wayland is needed.
+
+Gamepads (Xbox, PlayStation, Nintendo…) are read straight from `/dev/input/event*` (`src/pad.c`), with no library; the system gives the
+logged-in user access to them. Only the active window reacts. In a menu or dialog, the D-pad moves the selection, A confirms, B closes.
+
+| Button | Action |
+|---|---|
+| D-pad or left stick | ← → : previous / next channel · ↑ ↓ : volume |
+| A (✕ on PlayStation) | Pause / play; OK in a list or in the guide |
+| B (○) | Back: closes the list or window, leaves full screen |
+| X (□) | Record / stop; in the guide: schedule the programme |
+| Y (△) | Open / close the TV guide |
+| LB · RB | Previous / next channel; 8 rows at a time in a list |
+| LT · RT | Picture-in-picture · next audio track |
+| Start (Menu) | Open the channel list |
+| Back (View) | On-screen display: channel, programme |
+| Left · right stick (click) | Mute · full screen |
+
 ## Building
 
 Debian 13 / Ubuntu 24.04 or newer (GTK ≥ 4.14):
@@ -222,7 +245,7 @@ to the `ffmpeg-ac4-2` pre-release.  The published archive must be the one whose 
 - Hardware decoding: with in-memory rendering, VA-API is only used if libVLC can copy the picture back;
   otherwise software decoding. Turn off "Hardware decoding" if the picture is green or jerky.
 - Recordings (scheduled or not) stop if the app is closed (confirmation asked).
-- No infrared remote / LIRC; media keys: play / pause and stop only.
+- No infrared remote / LIRC. Gamepad and USB remote: tried with a virtual gamepad (uinput), not with a real device.
 - Thin border and preset sizes depend on the window manager (on Wayland, the app does not choose the position);
   not tried on a real desktop.
 - AC-4 sound: relay tried in continuous integration only (simulated channel with no playable sound); no real
