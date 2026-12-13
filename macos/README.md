@@ -246,10 +246,12 @@ macOS demande aussi l'accès au **réseau local** (nécessaire pour joindre le t
 
 ## Limites et points non vérifiés
 
-Développé **sans Mac** : seule la CI compile et teste. Rien n'a été lancé sur un vrai Mac.
+Développé **sans Mac** : la CI compile et teste. L'appli a été lancée sur le Mac virtuel de GitHub (macOS 15, 3.18) : liste et programmes,
+touches, dernière chaîne, arrêt, encart rouvert, bordure fine et souris vérifiés ; **l'image n'a pas pu l'être** (pas d'OpenGL accéléré
+sur cette machine). Jamais essayée sur un Mac personnel.
 
-- Non testés (aucun Mac) : l'interface elle-même, la lecture VLCKit (image, son, décodage matériel
-  VideoToolbox, désentrelacement), le plein écran, le clavier, le PIP, la fenêtre flottante, l'animation de lancement, la lecture des
+- Non testés (aucun Mac) : la lecture VLCKit (image, son, décodage matériel
+  VideoToolbox, désentrelacement), le plein écran, l'image du PIP, la fenêtre flottante, l'animation de lancement, la lecture des
   enregistrements et la reprise, la mise en veille empêchée, la demande d'accès au réseau local,
   l'installation du `.dmg` non signé.
 - Testé en CI (après le premier push) : compilation universelle, logique du cœur, logique du scan et du guide
@@ -261,5 +263,5 @@ Développé **sans Mac** : seule la CI compile et teste. Rien n'a été lancé s
 - Enregistrements programmés : seulement si l'appli est ouverte (pas d'agent en arrière-plan).
 - La mise à jour du firmware du tuner se fait depuis sa page web (bouton « Page du tuner »), comme sous Android.
 - Appli non signée/notarisée par Apple : avertissement Gatekeeper au premier lancement.
-- Redimensionnement par les coins de l'image : compilé, jamais essayé sur un vrai Mac.
+- Redimensionnement par le bord droit : vérifié sur le Mac virtuel ; par les coins de l'image : jamais essayé.
 - Manette et touches multimédias : compilées, jamais essayées sur un vrai Mac avec un vrai appareil.

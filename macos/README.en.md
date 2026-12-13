@@ -244,10 +244,12 @@ macOS also asks for **local network** access (needed to reach the tuner).
 
 ## Limits and unchecked points
 
-Developed **without a Mac**: only CI builds and tests. Nothing has been run on a real Mac.
+Developed **without a Mac**: CI builds and tests. The app was run on GitHub's virtual Mac (macOS 15, 3.18): list and
+programmes, keys, last channel, stop, reopened inset, thin border and mouse checked; **the picture could not be** (no accelerated
+OpenGL on that machine). Never tried on a personal Mac.
 
-- Not tested (no Mac): the interface itself, VLCKit playback (picture, sound, VideoToolbox hardware
-  decoding, deinterlacing), full screen, the keyboard, PIP, the floating window, the launch animation, playing
+- Not tested (no Mac): VLCKit playback (picture, sound, VideoToolbox hardware
+  decoding, deinterlacing), full screen, the PIP picture, the floating window, the launch animation, playing
   recordings and resuming, sleep prevention, the local network access request, installing the unsigned `.dmg`.
 - Tested in CI (after the first push): universal build, core logic, scan and guide logic against the fake tuner.
   Real scan deliberately never run.
@@ -258,5 +260,5 @@ Developed **without a Mac**: only CI builds and tests. Nothing has been run on a
 - Scheduled recordings: only if the app is open (no background agent).
 - The tuner's firmware update is done from its web page ("Tuner page" button), as on Android.
 - App not signed/notarized by Apple: Gatekeeper warning on first launch.
-- Resizing from the corners of the picture: compiled, never tried on a real Mac.
+- Resizing from the right edge: checked on the virtual Mac; from the corners of the picture: never tried.
 - Gamepad and media keys: compiled, never tried on a real Mac with a real device.
