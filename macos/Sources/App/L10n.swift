@@ -123,6 +123,11 @@ enum Prefs {
     }
     static var topmost: Bool { get { b("topmost", false) } set { d.set(newValue, forKey: "topmost") } }
     static var thinBorder: Bool { get { b("thin_border", false) } set { d.set(newValue, forKey: "thin_border") } }
+    /** En bordure fine, barre de commandes masquée (elle revient en approchant la souris du bas). */
+    static var thinBar: Bool { get { b("thin_hide_bar", true) } set { d.set(newValue, forKey: "thin_hide_bar") } }
+    /** Encart resté ouvert à la fermeture, et sa chaîne : rouvert au démarrage. */
+    static var pipOn: Bool { get { b("pip_open", false) } set { d.set(newValue, forKey: "pip_open") } }
+    static var pipLast: String { get { s("pip_channel", "") } set { d.set(newValue, forKey: "pip_channel") } }
     /** PIP : coin (0 bas droite, 1 bas gauche, 2 haut gauche, 3 haut droite) et taille (% de la largeur). */
     static var pipCorner: Int { get { min(3, max(0, i("pip_corner", 0))) } set { d.set(newValue, forKey: "pip_corner") } }
     static var pipSize: Int { get { min(50, max(15, i("pip_size", 30))) } set { d.set(min(50, max(15, newValue)), forKey: "pip_size") } }
