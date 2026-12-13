@@ -253,3 +253,72 @@ if command -v xdotool >/dev/null && command -v openbox >/dev/null && sudo -n tes
   grep -q "^80000006=" "$XDG_CONFIG_HOME/homerun-player/settings.ini" || { echo "ÉCHEC touches : affectation non enregistrée"; exit 1; }
   echo "Essai de l'onglet Manette / télécommande réussi."
 fi
+
+# ---- liste : avancement des émissions (guide XMLTV local), encart rouvert au démarrage et ses repères ; barre en icônes ;
+#      bordure fine : barre au survol, bord droit tiré à la souris, fenêtre déplacée en glissant l'image
+if command -v xdotool >/dev/null && command -v openbox >/dev/null; then
+  python3 - "$OUT/guide.xml" <<'EOF'
+import sys, time
+now = time.time()
+f = lambda t: time.strftime("%Y%m%d%H%M%S +0000", time.gmtime(t))
+n = ["TF1", "France 2", "France 3", "France 5", "M6", "Arte"]
+x = ['<?xml version="1.0" encoding="UTF-8"?><tv>']
+x += [f'<channel id="{i}"><display-name>{c}</display-name></channel>' for i, c in enumerate(n)]
+x += [f'<programme start="{f(now - 1800 + k * 3600)}" stop="{f(now + 1800 + k * 3600)}" channel="{i}"><title>Émission {k} de {c}</title></programme>'
+      for i, c in enumerate(n) for k in range(8)]
+open(sys.argv[1], "w", encoding="utf-8").write("".join(x) + "</tv>")
+EOF
+  cat > "$XDG_CONFIG_HOME/homerun-player/settings.ini" <<EOF
+[main]
+playlist_url=http://127.0.0.1:$PORT/lineup.m3u
+last_channel=http://127.0.0.1:$PORT/stream/2.ts
+check_updates=false
+lang=fr
+pl1_epg=$OUT/guide.xml
+pip_open=true
+pip_channel=http://127.0.0.1:$PORT/stream/3.ts
+thin_border=true
+win_w=700
+win_h=420
+EOF
+  xvfb-run -a -s "-screen 0 1280x800x24" sh -c '
+    openbox > /dev/null 2>&1 &
+    wm=$!
+    sleep 1
+    "$0" > "$1" 2>&1 &
+    pid=$!
+    sleep 12
+    geo() { eval "$(xdotool getactivewindow getwindowgeometry --shell)"; echo "fenêtre $1 : $X,$Y ${WIDTH}x${HEIGHT}"; }
+    shot() { ffmpeg -loglevel error -y -f x11grab -video_size 1280x800 -i "$DISPLAY" -frames:v 1 "$1" || true; }
+    # tire de ($1, $2) vers la droite de $3 et le bas de $4
+    drag() { xdotool mousemove $1 $2; sleep 0.3; xdotool mousedown 1; sleep 0.2
+             for k in 1 2 3 4 5 6 7 8; do xdotool mousemove $(($1 + $3 * k / 8)) $(($2 + $4 * k / 8)); sleep 0.1; done
+             xdotool mouseup 1; sleep 1.2; }
+    geo "au départ"
+    xdotool mousemove $((X + WIDTH - 60)) $((Y + HEIGHT - 60)); sleep 0.3; xdotool mousemove $((X + WIDTH - 70)) $((Y + HEIGHT - 30)); sleep 1
+    shot "$2"
+    xdotool mousemove $((X + WIDTH - 100)) $((Y + 100)); sleep 4
+    drag $((X + WIDTH - 2)) $((Y + HEIGHT / 2)) 200 0
+    geo "tirée par le bord droit"
+    drag $((X + WIDTH - 200)) $((Y + HEIGHT / 2)) 60 80
+    geo "déplacée"
+    shot "$3"
+    kill $pid; wait $pid || true
+    kill $wm
+  ' "$BIN" "$OUT/par.log" "$OUT/par1.png" "$OUT/par2.png" | tee "$OUT/par_geo.txt"
+  cat "$OUT/par.log"
+  grep -q "liste : avancement affiché sur [1-9]" "$OUT/par.log" || { echo "ÉCHEC liste : avancement des émissions"; exit 1; }
+  grep -q "encart rouvert : France 3" "$OUT/par.log" || { echo "ÉCHEC encart : non rouvert au démarrage"; exit 1; }
+  grep -q "repère « ♪ TV » : " "$OUT/par.log" || { echo "ÉCHEC liste : repère TV"; exit 1; }
+  grep -q "repère « PIP » : France 3" "$OUT/par.log" || { echo "ÉCHEC liste : repère PIP"; exit 1; }
+  grep -q "barre de commandes affichée au survol" "$OUT/par.log" || { echo "ÉCHEC bordure fine : barre au survol"; exit 1; }
+  grep -q "barre de commandes : icônes" "$OUT/par.log" || { echo "ÉCHEC barre : pas en icônes"; exit 1; }
+  grep -q "fenêtre tirée par un bord (4)" "$OUT/par.log" || { echo "ÉCHEC bordure fine : bord droit"; exit 1; }
+  grep -q "bordure fine : déplacement" "$OUT/par.log" || { echo "ÉCHEC bordure fine : déplacement"; exit 1; }
+  python3 - "$OUT/par_geo.txt" <<'EOF' || { echo "ÉCHEC bordure fine : la fenêtre n'a pas suivi la souris"; exit 1; }
+import re, sys
+g = [tuple(map(int, m)) for m in re.findall(r": (-?\d+),(-?\d+) (\d+)x(\d+)", open(sys.argv[1], encoding="utf-8").read())]
+sys.exit(not (len(g) == 3 and g[1][2] > g[0][2] + 100 and g[2][0] > g[1][0] + 20 and g[2][1] > g[1][1] + 20))
+EOF
+  echo "Essai de la liste, de l'encart rouvert et de la bordure fine réussi."
+fi

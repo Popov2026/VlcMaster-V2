@@ -7,12 +7,13 @@
 enum { KM_PAD = 1, KM_KEY, KM_APP, KM_HID, KM_MCE };                 /* manette, clavier, multimédia, HID, Media Center */
 #define KMID(f, c) (((unsigned)(f) << 16) | (unsigned)(c))
 
-enum { KA_NONE, KA_OK, KA_CHUP, KA_CHDOWN, KA_VOLUP, KA_VOLDOWN, KA_MUTE, KA_PAUSE, KA_STOP, KA_LIVE, KA_FWD, KA_REW,
+enum { KA_NONE, KA_OK, KA_CHUP, KA_CHDOWN, KA_LAST, KA_VOLUP, KA_VOLDOWN, KA_MUTE, KA_PAUSE, KA_STOP, KA_LIVE, KA_FWD, KA_REW,
        KA_GUIDE, KA_RECS, KA_RECORD, KA_INFO, KA_PIP, KA_SWAP, KA_AUDIO, KA_SUBS, KA_FULL, KA_BACK, KA_LIST, KA_SETTINGS,
        KA_SIZE, KA_COUNT };
 static const struct { const wchar_t *id, *label; } KM_ACT[KA_COUNT] = {
     { L"none", L"non affecté" },                     { L"ok", L"OK : liste des chaînes, valider" },
     { L"chup", L"Chaîne suivante" },                 { L"chdown", L"Chaîne précédente" },
+    { L"last", L"Dernière chaîne regardée" },
     { L"volup", L"Volume +" },                       { L"voldown", L"Volume −" },
     { L"mute", L"Couper le son" },                   { L"pause", L"Lecture / pause" },
     { L"stop", L"Arrêter la lecture" },              { L"live", L"Retour au direct" },
@@ -40,7 +41,7 @@ static const KmRow KM_DEF[] = {
     { KMID(KM_KEY, 'S'), KA_STOP }, { KMID(KM_KEY, 'D'), KA_LIVE }, { KMID(KM_KEY, 'G'), KA_GUIDE }, { KMID(KM_KEY, 'E'), KA_RECS },
     { KMID(KM_KEY, 'R'), KA_RECORD }, { KMID(KM_KEY, 'I'), KA_INFO }, { KMID(KM_KEY, 'X'), KA_PIP }, { KMID(KM_KEY, 'W'), KA_SWAP },
     { KMID(KM_KEY, 'V'), KA_AUDIO }, { KMID(KM_KEY, 'U'), KA_SUBS }, { KMID(KM_KEY, 'F'), KA_FULL }, { KMID(KM_KEY, VK_F11), KA_FULL },
-    { KMID(KM_KEY, VK_ESCAPE), KA_BACK }, { KMID(KM_KEY, VK_BACK), KA_BACK }, { KMID(KM_KEY, 'L'), KA_LIST },
+    { KMID(KM_KEY, VK_ESCAPE), KA_BACK }, { KMID(KM_KEY, VK_BACK), KA_LAST }, { KMID(KM_KEY, 'L'), KA_LIST },
     { KMID(KM_KEY, 'P'), KA_SETTINGS }, { KMID(KM_KEY, VK_F2), KA_SETTINGS }, { KMID(KM_KEY, 'T'), KA_SIZE },
     /* multimédia (RemoteAppCommand) */
     { KMID(KM_APP, APPCOMMAND_MEDIA_PLAY_PAUSE), KA_PAUSE }, { KMID(KM_APP, APPCOMMAND_MEDIA_PLAY), KA_PAUSE },
@@ -173,6 +174,7 @@ static void KmRun(int act, int rep)
     case KA_OK: HandleKey(VK_RETURN); break;
     case KA_CHUP: Zap(1); break;
     case KA_CHDOWN: Zap(-1); break;
+    case KA_LAST: PlayLast(); break;
     case KA_VOLUP: SetVolume(C.volume + 5); break;
     case KA_VOLDOWN: SetVolume(C.volume - 5); break;
     case KA_MUTE: ToggleMute(); break;

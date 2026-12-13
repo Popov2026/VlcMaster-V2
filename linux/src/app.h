@@ -57,6 +57,9 @@ typedef struct {
     gboolean timeshift;                          /* pause en différé (timeshift.c) */
     gboolean autoplay;                           /* lancer la lecture au démarrage (dernière chaîne ou première de la liste) */
     gboolean thin;                               /* bordure fine : fenêtre sans barre de titre (B) */
+    gboolean thin_bar;                           /* en bordure fine, barre de commandes masquée (survol du bas) */
+    gboolean pip_on;                             /* encart ouvert : rouvert au démarrage sur pip_last */
+    char *pip_last;
     int hud_secs;                                /* durée du HUD en secondes, 0 = jamais */
     int audio_delay;                             /* synchro audio en ms (−10000…10000) */
     int pip_size;                                /* largeur du PIP en % de l'image (15…50) */
