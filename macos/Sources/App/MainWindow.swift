@@ -115,6 +115,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     private var volume = Prefs.volume
     private var muted = Prefs.muted
     private var digits = ""
+    /** Choix d'une chaîne aux flèches, ouvert par OK : la liste est affichée le temps du choix. */
+    private var nav = false
+    private var navTimer: Timer?
+    private var navShowedList = false
     private var floatPanel: NSPanel?
     private var fullScreen = false
     private var ac4Timer: Timer?
@@ -693,6 +697,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         main.rebuildIfNeeded()
         playMain(ch.url)
         Prefs.lastChannel = ch.url
+        MediaKeys.update(title: ch.label, playing: true)
         selectCurrentRow()
         updateTitle()
         updateRecBadge()
@@ -808,7 +813,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     }
 
     private func selectCurrentRow() {
-        guard let c = current, let i = channels.firstIndex(where: { $0.url == c.url }) else { return }
+        guard !nav, let c = current, let i = channels.firstIndex(where: { $0.url == c.url }) else { return }
         table.selectRowIndexes(IndexSet(integer: i), byExtendingSelection: false)
         table.scrollRowToVisible(i)
     }
@@ -847,7 +852,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
     /** Espace : pause / lecture ; avec le différé, l'émission reprend là où elle s'était arrêtée. */
     @objc func togglePause() {
-        guard current != nil else { return }
+        guard let cur = current else { return }
+        MediaKeys.update(title: cur.label, playing: !main.isPlaying)
         if tsOn {
             if tsClock.paused { tsClock.resume() } else { tsClock.pause() }
             updateTsBadge()
@@ -1314,12 +1320,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
     func windowWillEnterFullScreen(_ notification: Notification) {
         fullScreen = true
+        navClose()
         listBox.isHidden = true
         bar.isHidden = true
     }
 
     func windowDidExitFullScreen(_ notification: Notification) {
         fullScreen = false
+        navClose()
         listBox.isHidden = !Prefs.showList
         bar.isHidden = false
         applyThin()
@@ -1503,12 +1511,94 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         }
     }
 
+    // MARK: télécommande, manette
+
+    private func navOpen() {
+        guard !channels.isEmpty else { return }
+        nav = true
+        if listBox.isHidden { listBox.isHidden = false; navShowedList = true }
+        navSelect(current.flatMap { c in channels.firstIndex { $0.url == c.url } } ?? 0)
+    }
+
+    private func navClose() {
+        guard nav else { return }
+        nav = false
+        navTimer?.invalidate()
+        navTimer = nil
+        if navShowedList { listBox.isHidden = true; navShowedList = false }
+        selectCurrentRow()
+    }
+
+    private func navSelect(_ i: Int) {
+        table.selectRowIndexes(IndexSet(integer: i), byExtendingSelection: false)
+        table.scrollRowToVisible(i)
+        navTimer?.invalidate()
+        navTimer = Timer.scheduledTimer(withTimeInterval: 12, repeats: false) { [weak self] _ in self?.navClose() }
+    }
+
+    /** Touches pendant le choix : ↑/↓ une chaîne (la liste boucle), ←/→ et Page 8 chaînes, OK regarde, Échap annule. */
+    private func navKey(_ code: UInt16) -> Bool {
+        guard !channels.isEmpty else { navClose(); return false }
+        let n = channels.count, s = max(table.selectedRow, 0)
+        switch code {
+        case 126: navSelect((s + n - 1) % n)
+        case 125: navSelect((s + 1) % n)
+        case 123, 116: navSelect(max(s - 8, 0))
+        case 124, 121: navSelect(min(s + 8, n - 1))
+        case 36, 76:
+            navClose()
+            if s < n, channels[s].url != current?.url || !main.isPlaying { play(channels[s]) }
+        case 53, 51: navClose()
+        default: return false
+        }
+        return true
+    }
+
+    /** Manette : enregistrement immédiat jusqu'à la fin de l'émission (sinon sans limite), ou arrêt. */
+    private func padRecord() {
+        guard let ch = current else { return }
+        if Recorder.shared.active.contains(where: { $0.url == ch.url }) { recordClicked(); return }
+        let p = guide.at(ch)
+        startRecording(ch, title: p?.title, endAt: p.map { $0.end + Prefs.recPost } ?? 0)
+    }
+
+    private func padPip() {
+        if pip != nil { closePip(); return }
+        guard let c = current, let i = channels.firstIndex(where: { $0.url == c.url }), channels.count > 1 else { return }
+        openPip(channels[(i + 1) % channels.count])
+    }
+
+    func pad(_ b: PadButton, repeated: Bool) {
+        if nav {
+            if b == .menu { navClose(); return }
+            if let k = b.key, navKey(k.code) { return }
+        }
+        if repeated && b != .up && b != .down { return }          // bouton maintenu : le volume, pas le zapping
+        switch b {
+        case .up: changeVolume(5)
+        case .down: changeVolume(-5)
+        case .left, .lb: zap(-1)
+        case .right, .rb: zap(1)
+        case .a: togglePause()
+        case .b: if fullScreen { toggleFullScreen() }
+        case .x: padRecord()
+        case .y: openGuide()
+        case .lt: padPip()
+        case .rt: cycleAudio()
+        case .menu: navOpen()
+        case .options: showInfo()
+        case .l3: toggleMute()
+        case .r3: toggleFullScreen()
+        }
+    }
+
     // MARK: clavier
 
     /** Touches simples (sans ⌘) ; renvoie true si la touche est traitée. */
     private func handleKey(_ e: NSEvent) -> Bool {
         let mods = e.modifierFlags.intersection([.command, .control, .option])
         if !mods.isEmpty { return false }
+        if nav, digits.isEmpty, navKey(e.keyCode) { return true }
         switch e.keyCode {
         case 126, 116: zap(-1); return true          // ↑, Page préc.
         case 125, 121: zap(1); return true           // ↓, Page suiv.
@@ -1518,8 +1608,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
             if fullScreen { toggleFullScreen(); return true }
             return false
         case 36, 76:                                 // Entrée
-            if !digits.isEmpty { digitsTimeout(); return true }
-            return false
+            if digits.isEmpty { navOpen() } else { navClose(); digitsTimeout() }
+            return true
         default: break
         }
         guard let c = e.charactersIgnoringModifiers?.lowercased(), c.count == 1 else { return false }

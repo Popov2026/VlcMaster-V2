@@ -37,6 +37,8 @@ static struct {
     int *grp_cnt, ngrp;       /* ngrp = 0 : pas de filtre */
     GtkWidget *grp_dd, *pl_dd;
     gboolean grp_lock, pl_lock;
+    gboolean nav;             /* choix d'une chaîne aux flèches (OK de la télécommande) */
+    guint nav_id;
     int pl_map[NPL];          /* ligne du menu des playlists → playlist */
     char *guide_key;          /* source du guide affiché : « X:adresse XMLTV », « H:tuner » ou "" */
     /* chaîne IPTV muette : média ouvert (Opening) et chaîne jamais lue depuis qu'on l'a choisie */
@@ -368,9 +370,14 @@ static void build_list(void);
 static void ts_badge_update(void);
 static void fill_pl_dd(void);
 
+static void select_pos(int pos);
 static void select_row(int idx)
 {
-    int pos = idx >= 0 ? vis_pos(idx) : -1;
+    if (!ui.nav) select_pos(idx >= 0 ? vis_pos(idx) : -1);   /* choix aux flèches en cours : on n'y touche pas */
+}
+
+static void select_pos(int pos)
+{
     GtkListBoxRow *r = pos >= 0 ? gtk_list_box_get_row_at_index(GTK_LIST_BOX(ui.list), pos) : NULL;
     ui.selecting = TRUE;
     if (r) {
@@ -1379,7 +1386,7 @@ static GtkWidget *bar_sw;          /* zone défilante de la barre de commandes *
 static void apply_visibility(void)
 {
     gboolean fs = gtk_window_is_fullscreen(app.win);
-    gtk_widget_set_visible(ui.side, cfg.panel && !fs && !ui.ui_hidden);
+    gtk_widget_set_visible(ui.side, (cfg.panel && !fs && !ui.ui_hidden) || ui.nav);
     gtk_widget_set_visible(bar_sw, (!fs && !ui.ui_hidden) || ui.peek);
 }
 
@@ -1515,16 +1522,97 @@ static void apply_size(int idx)
 
 static void act_size(gpointer p) { apply_size(GPOINTER_TO_INT(p) - 1); }
 
+/* Touches de télécommande sans nom dans GDK (codes evdev du noyau, XF86…) */
+#define GDK_KEY_OK_          0x10081160
+#define GDK_KEY_Info_        0x10081166
+#define GDK_KEY_Guide_       0x1008116a
+#define GDK_KEY_ChannelUp_   0x10081192
+#define GDK_KEY_ChannelDown_ 0x10081193
+
 static void act_guide(gpointer p) { (void)p; guide_window_show(); }
 static void act_lang(gpointer p) { (void)p; tracks_menu(ui.btn_lang, app_sound_player()); }
 static void act_rec(gpointer p) { (void)p; if (app.cur >= 0) rec_menu(ui.btn_rec, app.cur); }
 static void act_pip(gpointer p) { (void)p; pip_menu(ui.btn_pip); }
 static void act_full(gpointer p) { (void)p; toggle_fullscreen(); }
 
+/* ---- télécommande : choix d'une chaîne dans la liste, aux flèches ------- */
+/* OK ouvre le choix : ↑/↓ déplacent la sélection sans changer de chaîne, OK regarde, Retour annule.  En plein
+   écran (ou liste masquée) la liste s'affiche le temps du choix. */
+static void nav_close(void)
+{
+    if (!ui.nav) return;
+    ui.nav = FALSE;
+    if (ui.nav_id) { g_source_remove(ui.nav_id); ui.nav_id = 0; }
+    select_row(app.cur);
+    apply_visibility();
+}
+
+static gboolean nav_timeout(gpointer p) { (void)p; ui.nav_id = 0; nav_close(); return G_SOURCE_REMOVE; }
+
+static void nav_rearm(void)
+{
+    if (ui.nav_id) g_source_remove(ui.nav_id);
+    ui.nav_id = g_timeout_add_seconds(12, nav_timeout, NULL);
+}
+
+static void nav_open(void)
+{
+    if (!ui.nvis) return;
+    int p = vis_pos(app.cur);
+    ui.nav = TRUE;
+    apply_visibility();
+    select_pos(MAX(p, 0));
+    nav_rearm();
+    if (hr_debug) g_message("choix de chaîne : ouvert");
+}
+
+static gboolean nav_key(guint k)
+{
+    GtkListBoxRow *r = gtk_list_box_get_selected_row(GTK_LIST_BOX(ui.list));
+    int s = r ? gtk_list_box_row_get_index(r) : 0, d = 0;
+    switch (k) {
+    case GDK_KEY_Up: d = -1; break;
+    case GDK_KEY_Down: d = 1; break;
+    case GDK_KEY_Left: case GDK_KEY_Page_Up: d = -8; break;
+    case GDK_KEY_Right: case GDK_KEY_Page_Down: d = 8; break;
+    case GDK_KEY_Return: case GDK_KEY_KP_Enter: case GDK_KEY_OK_: {
+        int i = r && s < ui.nvis ? ui.vis[s] : -1;
+        nav_close();
+        if (hr_debug) g_message("choix de chaîne : %d", s + 1);
+        if (i >= 0 && (i != app.cur || !ui.playing)) app_play(i);
+        return TRUE;
+    }
+    case GDK_KEY_Escape: case GDK_KEY_BackSpace: case GDK_KEY_Back: nav_close(); return TRUE;
+    default: return FALSE;
+    }
+    if (d == 1 && s >= ui.nvis - 1) s = 0;                /* la liste boucle, une chaîne à la fois */
+    else if (d == -1 && s <= 0) s = ui.nvis - 1;
+    else s = CLAMP(s + d, 0, ui.nvis - 1);
+    select_pos(s);
+    nav_rearm();
+    return TRUE;
+}
+
+static void toggle_guide(void)
+{
+    GtkWindow *g = guide_window_get();
+    nav_close();
+    if (g && gtk_window_is_active(g)) gtk_window_close(g); else guide_window_show();
+}
+
+static void cycle_audio(void)
+{
+    char *s = tracks_cycle_audio(app_sound_player());
+    app_flash(s ? s : T(S_trk_none));
+    g_free(s);
+}
+
 static gboolean on_key(GtkEventControllerKey *c, guint kv, guint code, GdkModifierType st, gpointer ud)
 {
     (void)c; (void)code; (void)ud;
     if (menu_any_open()) return FALSE;
+    GtkWidget *foc = gtk_window_get_focus(app.win);
+    if (foc && gtk_widget_get_ancestor(foc, GTK_TYPE_POPOVER)) return FALSE;   /* menu déroulant (groupe, playlist) */
     if ((st & GDK_CONTROL_MASK) && !(st & (GDK_ALT_MASK | GDK_SUPER_MASK)) &&
         ((kv >= GDK_KEY_1 && kv <= GDK_KEY_5) || (kv >= GDK_KEY_KP_1 && kv <= GDK_KEY_KP_5) || (code >= 10 && code <= 14))) {
         /* rangée des chiffres par sa position (clavier AZERTY : Ctrl+& …), ou pavé numérique */
@@ -1544,41 +1632,41 @@ static gboolean on_key(GtkEventControllerKey *c, guint kv, guint code, GdkModifi
         ui.digits_id = g_timeout_add(1500, digits_cb, NULL);
         return TRUE;
     }
+    if (ui.nav && !ui.digits_id && nav_key(k)) return TRUE;
     switch (k) {
     case GDK_KEY_Left: case GDK_KEY_Page_Down: case GDK_KEY_KP_Subtract: zap(-1); return TRUE;
     case GDK_KEY_Right: case GDK_KEY_Page_Up: case GDK_KEY_KP_Add: zap(1); return TRUE;
     case GDK_KEY_Up: change_volume(5); return TRUE;
     case GDK_KEY_Down: change_volume(-5); return TRUE;
-    case GDK_KEY_Return: case GDK_KEY_KP_Enter:
-        if (ui.digits_id) { g_source_remove(ui.digits_id); ui.digits_id = 0; on_play_digits(); return TRUE; }
-        return FALSE;
+    case GDK_KEY_Return: case GDK_KEY_KP_Enter: case GDK_KEY_OK_:
+        if (ui.digits_id) { g_source_remove(ui.digits_id); ui.digits_id = 0; nav_close(); on_play_digits(); }
+        else nav_open();
+        return TRUE;
     case GDK_KEY_BackSpace: if (app.last >= 0) app_play(app.last); return TRUE;
     case GDK_KEY_F11: case GDK_KEY_f: toggle_fullscreen(); return TRUE;
-    case GDK_KEY_Escape:
+    case GDK_KEY_Escape: case GDK_KEY_Back:
         if (gtk_window_is_fullscreen(app.win)) { gtk_window_unfullscreen(app.win); return TRUE; }
         if (ui.ui_hidden) { ui.ui_hidden = FALSE; apply_visibility(); return TRUE; }
         return FALSE;
     case GDK_KEY_h: ui.ui_hidden = !ui.ui_hidden; ui.peek = FALSE; apply_visibility(); return TRUE;
-    case GDK_KEY_i: show_hud_for(cfg.hud_secs > 0 ? cfg.hud_secs : 3); return TRUE;
+    case GDK_KEY_i: case GDK_KEY_Info_: show_hud_for(cfg.hud_secs > 0 ? cfg.hud_secs : 3); return TRUE;
     case GDK_KEY_space: case GDK_KEY_AudioPlay: case GDK_KEY_AudioPause: toggle_pause(); return TRUE;
     case GDK_KEY_d: ts_live(); return TRUE;
     case GDK_KEY_g: guide_window_show(); return TRUE;
+    case GDK_KEY_Guide_: case GDK_KEY_Blue: toggle_guide(); return TRUE;
     case GDK_KEY_e: recordings_window_show(); return TRUE;
-    case GDK_KEY_r: act_rec(NULL); return TRUE;
+    case GDK_KEY_r: case GDK_KEY_AudioRecord: case GDK_KEY_Red: act_rec(NULL); return TRUE;
     case GDK_KEY_l: toggle_panel(); return TRUE;
-    case GDK_KEY_v: {
-        char *s = tracks_cycle_audio(app_sound_player());
-        app_flash(s ? s : T(S_trk_none));
-        g_free(s);
-        return TRUE;
-    }
-    case GDK_KEY_u: {
+    case GDK_KEY_AudioNext: case GDK_KEY_ChannelUp_: zap(1); return TRUE;
+    case GDK_KEY_AudioPrev: case GDK_KEY_ChannelDown_: zap(-1); return TRUE;
+    case GDK_KEY_v: case GDK_KEY_Yellow: case GDK_KEY_AudioCycleTrack: cycle_audio(); return TRUE;
+    case GDK_KEY_u: case GDK_KEY_Subtitle: {
         char *s = tracks_cycle_spu(app_sound_player());
         app_flash(s ? s : T(S_trk_none));
         g_free(s);
         return TRUE;
     }
-    case GDK_KEY_x: act_pip(NULL); return TRUE;
+    case GDK_KEY_x: case GDK_KEY_Green: act_pip(NULL); return TRUE;
     case GDK_KEY_w: pip_swap(NULL); return TRUE;
     case GDK_KEY_Tab: if (app.pip_idx >= 0) set_sound(!app.sound_on_pip); return TRUE;
     case GDK_KEY_m: toggle_mute(); return TRUE;
@@ -1588,6 +1676,100 @@ static gboolean on_key(GtkEventControllerKey *c, guint kv, guint code, GdkModifi
     case GDK_KEY_t: apply_size(cfg.size_idx + 1); return TRUE;
     case GDK_KEY_question: case GDK_KEY_F1: app_show_keys(); return TRUE;
     default: return FALSE;
+    }
+}
+
+/* ---- manette (pad.c) ----------------------------------------------------- */
+static void win_key_free(gpointer p) { g_free(p); }
+void app_win_key(GtkWidget *win, WinKeyFn fn, gpointer ud)
+{
+    WinKey *k = g_new(WinKey, 1);
+    k->fn = fn;
+    k->ud = ud;
+    g_object_set_data_full(G_OBJECT(win), "hr-key", k, win_key_free);
+}
+
+/* Fenêtre active de l'appli, NULL si une autre appli est devant (la manette ne fait alors rien ici). */
+static GtkWindow *active_window(void)
+{
+    GListModel *m = gtk_window_get_toplevels();
+    GtkWindow *a = NULL;
+    for (guint i = 0; i < g_list_model_get_n_items(m) && !a; i++) {
+        GtkWindow *w = g_list_model_get_item(m, i);
+        if (gtk_window_is_active(w)) a = w;
+        g_object_unref(w);
+    }
+    if (!a && g_getenv("HR_PAD_BG")) a = guide_window_get() ? guide_window_get() : app.win;   /* essais */
+    return a;
+}
+
+static guint pad_key(int b)
+{
+    switch (b) {
+    case PAD_UP: return GDK_KEY_Up;
+    case PAD_DOWN: return GDK_KEY_Down;
+    case PAD_LEFT: return GDK_KEY_Left;
+    case PAD_RIGHT: return GDK_KEY_Right;
+    case PAD_LB: return GDK_KEY_Page_Up;
+    case PAD_RB: return GDK_KEY_Page_Down;
+    case PAD_A: return GDK_KEY_Return;
+    case PAD_B: return GDK_KEY_Escape;
+    default: return 0;
+    }
+}
+
+/* Menu ou fenêtre ordinaire : la croix déplace le focus, A valide, B ferme. */
+static void pad_focus(GtkWindow *w, GtkWidget *pop, int b)
+{
+    GtkWidget *in = pop ? pop : GTK_WIDGET(w), *f = gtk_window_get_focus(w);
+    switch (b) {
+    case PAD_UP: if (!gtk_widget_child_focus(in, GTK_DIR_UP)) gtk_widget_child_focus(in, GTK_DIR_TAB_BACKWARD); break;
+    case PAD_DOWN: if (!gtk_widget_child_focus(in, GTK_DIR_DOWN)) gtk_widget_child_focus(in, GTK_DIR_TAB_FORWARD); break;
+    case PAD_LEFT: gtk_widget_child_focus(in, GTK_DIR_LEFT); break;
+    case PAD_RIGHT: gtk_widget_child_focus(in, GTK_DIR_RIGHT); break;
+    case PAD_LB: gtk_widget_child_focus(in, GTK_DIR_TAB_BACKWARD); break;
+    case PAD_RB: gtk_widget_child_focus(in, GTK_DIR_TAB_FORWARD); break;
+    case PAD_A: if (f) gtk_widget_activate(f); break;
+    case PAD_B: if (pop) gtk_popover_popdown(GTK_POPOVER(pop)); else gtk_window_close(w); break;
+    }
+}
+
+void app_pad(int b, gboolean rep)
+{
+    GtkWindow *w = active_window();
+    if (!w) return;
+    if (hr_debug && !rep) g_message("manette : bouton %#x", b);
+    GtkWidget *f = gtk_window_get_focus(w), *pop = f ? gtk_widget_get_ancestor(f, GTK_TYPE_POPOVER) : NULL;
+    if (pop && gtk_widget_get_mapped(pop)) { pad_focus(w, pop, b); return; }
+    if (w != app.win) {
+        WinKey *k = g_object_get_data(G_OBJECT(w), "hr-key");
+        gboolean guide = w == guide_window_get();
+        if (guide && (b == PAD_Y || b == PAD_B)) { gtk_window_close(w); return; }
+        guint kv = guide && b == PAD_X ? GDK_KEY_r : !guide && b == PAD_A ? GDK_KEY_space : pad_key(b);
+        if (!k) pad_focus(w, NULL, b);
+        else if (kv) k->fn(NULL, kv, 0, 0, k->ud);
+        return;
+    }
+    if (ui.nav) {
+        guint kv = b == PAD_START ? GDK_KEY_Escape : pad_key(b);
+        if (kv) { nav_key(kv); return; }
+    }
+    if (rep && !(b & (PAD_UP | PAD_DOWN))) return;        /* bouton maintenu : le volume, pas le zapping */
+    switch (b) {
+    case PAD_UP: change_volume(5); break;
+    case PAD_DOWN: change_volume(-5); break;
+    case PAD_LEFT: case PAD_LB: zap(-1); break;
+    case PAD_RIGHT: case PAD_RB: zap(1); break;
+    case PAD_A: toggle_pause(); break;
+    case PAD_B: if (gtk_window_is_fullscreen(app.win)) gtk_window_unfullscreen(app.win); break;
+    case PAD_X: act_rec(NULL); break;
+    case PAD_Y: toggle_guide(); break;
+    case PAD_LT: act_pip(NULL); break;
+    case PAD_RT: cycle_audio(); break;
+    case PAD_START: nav_open(); break;
+    case PAD_BACK: show_hud_for(cfg.hud_secs > 0 ? cfg.hud_secs : 3); break;
+    case PAD_L3: toggle_mute(); break;
+    case PAD_R3: toggle_fullscreen(); break;
     }
 }
 
@@ -2011,6 +2193,7 @@ static void build_ui(void)
     ui.pvo = video_new(GTK_PICTURE(ui.pip_pic), GTK_ASPECT_FRAME(ui.pip_frame), 360);
     apply_visibility();
     g_timeout_add(300, pip_size_cb, NULL);
+    pad_init();
 }
 
 /* ======================================================================= */

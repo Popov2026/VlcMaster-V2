@@ -68,6 +68,7 @@
 #include <uxtheme.h>
 #include <shellapi.h>
 #include <shlobj.h>
+#include <mmsystem.h>
 #include <mmdeviceapi.h>
 #include <audiopolicy.h>
 #include <bcrypt.h>
@@ -91,7 +92,7 @@
 /* Identifiants                                                        */
 /* ------------------------------------------------------------------ */
 enum { WM_APP_VLCREADY = WM_APP + 1, WM_APP_VLCEVENT, WM_APP_PLAYLIST, WM_APP_WORKERDONE, WM_APP_GUIDE, WM_APP_REC, WM_APP_PIPEVENT, WM_APP_TUNER, WM_APP_SCAN, WM_APP_UPD, WM_APP_DISC, WM_APP_AC4DL };
-enum { TMR_FS = 1, TMR_DIGITS, TMR_RETRY, TMR_REPLAY, TMR_FORCEQUIT, TMR_FLASH, TMR_SIZE, TMR_HUD, TMR_GUIDE, TMR_MINUTE, TMR_REC, TMR_MPC, TMR_PIPRETRY, TMR_TRACKS, TMR_UPDCHECK, TMR_SCHED, TMR_TS, TMR_AC4 };
+enum { TMR_FS = 1, TMR_DIGITS, TMR_RETRY, TMR_REPLAY, TMR_FORCEQUIT, TMR_FLASH, TMR_SIZE, TMR_HUD, TMR_GUIDE, TMR_MINUTE, TMR_REC, TMR_MPC, TMR_PIPRETRY, TMR_TRACKS, TMR_UPDCHECK, TMR_SCHED, TMR_TS, TMR_AC4, TMR_NAV, TMR_PAD };
 
 enum {
     IDC_HOST = 100, IDC_LIST, IDC_PREV, IDC_NEXT, IDC_PAUSE, IDC_STOP, IDC_VOL,
@@ -211,6 +212,7 @@ static UINT  g_dpi = 96;
 
 static Channel *g_ch;  static int g_nch;
 static int     *g_vis; static int g_nvis;
+static int      g_nav;                         /* choix d'une chaîne aux flèches (remote.h) */
 static int      g_cur = -1;
 static LONG     g_plGen;
 
@@ -1056,6 +1058,7 @@ static void RecRowsUpdate(void);
 static void FmtDur(long long s, wchar_t *o, int cap);
 static HWND g_rw;                               /* fenêtre Enregistrements (record.h) */
 static void PlayActive(int ch);
+static int  RemoteAppCommand(LPARAM l);        /* télécommande (remote.h) */
 static void PipResume(void);
 static void PipOff(void);
 static void TunerRefresh(void);
@@ -1874,7 +1877,7 @@ static void LayoutMain(void)
     int W = rc.right - 2 * b, H = rc.bottom - 2 * b;
     int showBar = !AutoBar() || g_fsBar;
     int barH = showBar ? S(46) : 0;
-    int listW = (C.showlist && !g_full) ? S(240) : 0;
+    int listW = ((C.showlist && !g_full) || g_nav) ? S(240) : 0;
     if (listW > W / 2) listW = W / 2;
 
     int banH = (g_bannerOn && !g_full) ? S(38) : 0;     /* bandeau de mise à jour */
@@ -2442,6 +2445,10 @@ static LRESULT CALLBACK HostProc(HWND h, UINT msg, WPARAM w, LPARAM l)
     return DefWindowProcW(h, msg, w, l);
 }
 
+static int  NavKey(WPARAM vk);
+static void NavOpen(void);
+static void NavClose(void);
+
 /* Valide le numéro de chaîne saisi au clavier. */
 static void CommitDigits(void)
 {
@@ -2462,6 +2469,8 @@ static int HandleKey(WPARAM vk)
         return 1;
     }
     if (GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_MENU) < 0) return 0;
+    if (SendMessageW(g_plCombo, CB_GETDROPPEDSTATE, 0, 0) || SendMessageW(g_grpCombo, CB_GETDROPPEDSTATE, 0, 0)) return 0;   /* menu déroulé : ses touches */
+    if (g_nav && !g_digits[0] && NavKey(vk)) return 1;
     if ((vk >= '0' && vk <= '9') || (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9)) {
         size_t n = wcslen(g_digits);
         if (n < 5) { g_digits[n] = (wchar_t)(L'0' + (vk >= VK_NUMPAD0 ? vk - VK_NUMPAD0 : vk - '0')); g_digits[n+1] = 0; }
@@ -2484,9 +2493,9 @@ static int HandleKey(WPARAM vk)
     case VK_UP:    SetVolume(C.volume + 5); return 1;
     case VK_DOWN:  SetVolume(C.volume - 5); return 1;
     case VK_SPACE: TogglePause(); return 1;
-    case VK_RETURN: if (g_digits[0]) { CommitDigits(); return 1; } return 0;
+    case VK_RETURN: if (g_digits[0]) { NavClose(); CommitDigits(); } else NavOpen(); return 1;
     case 'F': case VK_F11: SetFullscreen(!g_full); return 1;
-    case VK_ESCAPE: if (g_full) { SetFullscreen(0); return 1; } return 0;
+    case VK_BACK: case VK_ESCAPE: if (g_full) { SetFullscreen(0); return 1; } return 0;
     case 'M': ToggleMute(); return 1;
     case 'S': StopPlayback(); return 1;
     case 'L': C.showlist = !C.showlist; LayoutMain(); SettingsSync(); return 1;
@@ -2500,6 +2509,8 @@ static int HandleKey(WPARAM vk)
     }
     return 0;
 }
+
+#include "remote.h"
 
 /* Procédure de la fenêtre principale : création, mise en page, commandes, minuteurs et messages des
    threads. */
@@ -2711,6 +2722,8 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         if (w == IDC_LIST) { DrawChannelItem((DRAWITEMSTRUCT *)l); return TRUE; }
         break;
 
+    case WM_APPCOMMAND: if (RemoteAppCommand(l)) return TRUE; break;
+    case WM_INPUT: RemoteRawInput(l); break;             /* DefWindowProc libère l'entrée */
     case WM_CONTEXTMENU:
         if ((HWND)w == g_list) {
             POINT p = { GET_X_LPARAM(l), GET_Y_LPARAM(l) }, c = p;
@@ -2745,6 +2758,8 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         switch (w) {
         case TMR_FS: FsTick(); break;
         case TMR_DIGITS: CommitDigits(); break;
+        case TMR_NAV: NavClose(); break;
+        case TMR_PAD: PadTick(); break;
         case TMR_RETRY: KillTimer(h, TMR_RETRY); g_retries++; g_mediaUp = 0;
             g_tsWhy = "nouvelle tentative automatique après une coupure du flux (libVLC : fin ou erreur)"; RequestPlayCur(); break;
         case TMR_FLASH: KillTimer(h, TMR_FLASH); UpdateStatus(); break;
@@ -3806,6 +3821,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmd, int show)
         SetWindowPlacement(h, &wp);
     } else ShowWindow(h, show);
     UpdateWindow(h);
+    RemoteRawInit(h); PadInit();      /* télécommande, manette */
     SplashStart(hi, h);               /* animation de lancement (2 s, fondu) */
 
     g_engine = C.engine;

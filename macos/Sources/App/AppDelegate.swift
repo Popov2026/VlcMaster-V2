@@ -28,6 +28,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = Recorder.shared
         mainWC = MainWindowController()
         mainWC.showWindow(nil)
+        Gamepad.shared.start()
+        MediaKeys.start(mainWC)
         // option son AC-4 active mais ffmpeg absent ou ancien (ffmpeg-ac4-1, sans filtres de conversion) : téléchargement
         if Prefs.ac4 && !Ac4Manager.shared.installed {
             Ac4Manager.shared.log.write("option active mais ffmpeg AC-4 absent : téléchargement automatique")
@@ -85,6 +87,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mainWC.refreshTimes()
         guideWC?.refreshTimes()
         recsWC?.reload()
+    }
+
+    /** Manette dans une autre fenêtre : touches sans équivalent au clavier ; false = touche ordinaire. */
+    func padInWindow(_ w: NSWindow, _ b: PadButton) -> Bool {
+        if w === guideWC?.window {
+            if b == .y || b == .b { w.performClose(nil); return true }
+            return false
+        }
+        if w === recsWC?.window {
+            if b == .a { recsWC?.playSelected(); return true }
+            if b == .b { w.performClose(nil); return true }
+            return false
+        }
+        if let p = recPlayers.first(where: { $0.window === w }) {
+            if b == .a { p.togglePause(); return true }
+            if b == .b && !w.styleMask.contains(.fullScreen) { w.performClose(nil); return true }
+            return false
+        }
+        if b == .b && w.styleMask.contains(.closable) { w.performClose(nil); return true }
+        return false
     }
 
     func showRecordings() {

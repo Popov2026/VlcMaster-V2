@@ -284,8 +284,11 @@ static gboolean on_key(GtkEventControllerKey *c, guint kv, guint code, GdkModifi
         if (gc && G.sel_prog >= 0) details();
         else if (G.sel_row >= 0) app_play(G.sel_row);
         return TRUE;
+    case GDK_KEY_Back: case GDK_KEY_Blue: case 0x1008116a:   /* télécommande : retour, guide */
+        gtk_window_close(GTK_WINDOW(G.win));
+        return TRUE;
     case GDK_KEY_F5: app_refresh_guide(TRUE); return TRUE;
-    case GDK_KEY_r: case GDK_KEY_R:              /* programmer / déprogrammer l'émission choisie */
+    case GDK_KEY_r: case GDK_KEY_R: case GDK_KEY_Red: case GDK_KEY_AudioRecord:              /* programmer / déprogrammer l'émission choisie */
         if (gc && G.sel_prog >= 0 && G.sel_prog < gc->n) { sched_toggle(G.sel_row, &gc->p[G.sel_prog]); gtk_widget_queue_draw(G.area); }
         return TRUE;
     default: return FALSE;
@@ -489,6 +492,7 @@ void guide_window_show(void)
     gtk_widget_add_controller(G.area, GTK_EVENT_CONTROLLER(rg));
     GtkEventController *k = gtk_event_controller_key_new();
     g_signal_connect(k, "key-pressed", G_CALLBACK(on_key), NULL);
+    app_win_key(G.win, on_key, NULL);
     gtk_widget_add_controller(G.win, k);
 
     compute_range();

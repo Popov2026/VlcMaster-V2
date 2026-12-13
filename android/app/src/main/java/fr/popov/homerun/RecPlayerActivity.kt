@@ -133,6 +133,9 @@ class RecPlayerActivity : AppCompatActivity() {
         when (k) {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> if (bar.visibility != View.VISIBLE || !bar.hasFocus()) { seekBy(-10_000); return true }
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> if (bar.visibility != View.VISIBLE || !bar.hasFocus()) { seekBy(30_000); return true }
+            KeyEvent.KEYCODE_BUTTON_A -> if (bar.visibility != View.VISIBLE || !bar.hasFocus()) { togglePlay(); return true }
+            KeyEvent.KEYCODE_BUTTON_L1 -> { seekBy(-60_000); return true }
+            KeyEvent.KEYCODE_BUTTON_R1 -> { seekBy(60_000); return true }
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_SPACE -> { togglePlay(); return true }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (bar.visibility != View.VISIBLE) { showBar(); btnPlay.requestFocus(); return true }
             KeyEvent.KEYCODE_V, KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK -> { Tracks.cycleAudio(this, mp); return true }

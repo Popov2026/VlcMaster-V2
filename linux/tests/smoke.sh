@@ -176,3 +176,23 @@ grep -q "différé : premières données du tuner" "$OUT/ts.log" || { echo "ÉCH
 grep -q "/stream/2.ts pour HomeRunPlayer-Linux" "$OUT/fake_tuner.log.ts" || { echo "ÉCHEC différé : flux non demandé par le serveur local"; exit 1; }
 grep -q "images affichées" "$OUT/ts.log" || { echo "ÉCHEC différé : aucune image affichée"; exit 1; }
 echo "Essai de la pause en différé réussi."
+
+# ---- manette (pad.c) : manette Xbox virtuelle (uinput) → liste des chaînes au bouton Start, croix, A ; guide
+sudo -n modprobe uinput 2>/dev/null || true
+if sudo -n test -w /dev/uinput 2>/dev/null; then
+  sed -i -e '/^timeshift=/d' "$XDG_CONFIG_HOME/homerun-player/settings.ini"
+  : > "$OUT/fake_tuner.log.pad"
+  tail -f -n 0 "$OUT/fake_tuner.log" > "$OUT/fake_tuner.log.pad" &
+  TAIL=$!
+  sudo -n python3 "$HERE/virtual_pad.py" 8 start down down down a right y y back > "$OUT/pad_dev.log" 2>&1 &
+  HR_PAD_BG=1 run "$OUT/pad.log" "$OUT/pad.png" 24
+  kill $TAIL 2>/dev/null || true
+  cat "$OUT/pad_dev.log" "$OUT/pad.log" "$OUT/fake_tuner.log.pad"
+  grep -q "manette : /dev/input/event.* (045e:028e)" "$OUT/pad.log" || { echo "ÉCHEC manette : non détectée"; exit 1; }
+  grep -q "choix de chaîne : ouvert" "$OUT/pad.log" || { echo "ÉCHEC manette : liste non ouverte"; exit 1; }
+  grep -q "choix de chaîne : 4$" "$OUT/pad.log" || { echo "ÉCHEC manette : sélection aux flèches"; exit 1; }
+  test "$(grep -o '/stream/[0-9]*.ts' "$OUT/fake_tuner.log.pad" | uniq | wc -l)" -ge 3 || { echo "ÉCHEC manette : chaînes non lues"; exit 1; }
+  echo "Essai de la manette réussi."
+else
+  echo "Essai de la manette sauté : /dev/uinput indisponible."
+fi

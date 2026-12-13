@@ -184,6 +184,7 @@ final class RecordingsWindowController: NSWindowController, NSTableViewDataSourc
     }
 
     @objc private func play() { open(resume: true) }
+    func playSelected() { play() }               // manette
     @objc private func playFromStart() { open(resume: false) }
 
     private func open(resume: Bool) {
@@ -304,7 +305,7 @@ final class RecPlayerWindowController: NSWindowController, NSWindowDelegate {
         Prefs.setPosition(file.path, (len > 0 && t > len - 30_000) ? 0 : t)
     }
 
-    @objc private func togglePause() { player.togglePause() }
+    @objc func togglePause() { player.togglePause() }
     @objc private func back() { player.seek(byMs: -30_000) }
     @objc private func fwd() { player.seek(byMs: 30_000) }
     @objc private func seek() { player.position = Float(slider.doubleValue) }
