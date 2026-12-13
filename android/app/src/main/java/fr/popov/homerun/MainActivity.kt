@@ -1038,10 +1038,10 @@ class MainActivity : AppCompatActivity() {
         if (panel.visibility == View.VISIBLE) panel.visibility = View.GONE else showUi(true)
     }
 
-    /** Masque l'interface après 10 s sans action. */
+    /** Masque l'interface après 10 s sans action (pas tant qu'aucune chaîne n'est choisie : l'écran serait noir). */
     private fun bumpUi() {
         h.removeCallbacks(hideUiRun)
-        if (uiVisible && channels.isNotEmpty()) h.postDelayed(hideUiRun, 10_000)
+        if (uiVisible && channels.isNotEmpty() && curCh != null) h.postDelayed(hideUiRun, 10_000)
     }
 
     private val hideHudRun = Runnable { hud.visibility = View.GONE }

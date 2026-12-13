@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -10,13 +11,16 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <!-- Reçoit les gestes (tap, glisser) et le focus quand l'interface est masquée. -->
+    <!-- Reçoit les gestes (tap, glisser) et le focus quand l'interface est masquée ; sans la surbrillance
+         du système, qui voilait toute l'image en gris à la télécommande. -->
     <View
         android:id="@+id/touch"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:focusable="true"
-        android:focusableInTouchMode="false" />
+        android:focusableInTouchMode="false"
+        android:defaultFocusHighlightEnabled="false"
+        tools:targetApi="26" />
 
     <!-- Image dans l'image : seconde chaîne (TextureView pour se superposer à l'image principale). -->
     <FrameLayout
