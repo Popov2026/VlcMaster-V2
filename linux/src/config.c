@@ -76,6 +76,7 @@ void cfg_load(void)
     cfg.thin = get_b(k, "thin_border", FALSE);
     cfg.thin_bar = get_b(k, "thin_hide_bar", TRUE);
     cfg.pip_on = get_b(k, "pip_open", FALSE);
+    cfg.pip_side = get_b(k, "pip_side", FALSE);
     cfg.pip_last = get_s(k, "pip_channel", "");
     cfg.hud_secs = CLAMP(get_i(k, "hud_seconds", 3), 0, 60);
     cfg.audio_delay = CLAMP(get_i(k, "audio_delay_ms", 0), -10000, 10000);
@@ -140,6 +141,7 @@ void cfg_save(void)
     g_key_file_set_boolean(k, GROUP, "thin_border", cfg.thin);
     g_key_file_set_boolean(k, GROUP, "thin_hide_bar", cfg.thin_bar);
     g_key_file_set_boolean(k, GROUP, "pip_open", cfg.pip_on);
+    g_key_file_set_boolean(k, GROUP, "pip_side", cfg.pip_side);
     g_key_file_set_string(k, GROUP, "pip_channel", cfg.pip_last);
     g_key_file_set_integer(k, GROUP, "hud_seconds", cfg.hud_secs);
     g_key_file_set_integer(k, GROUP, "audio_delay_ms", cfg.audio_delay);

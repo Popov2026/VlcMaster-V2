@@ -127,6 +127,14 @@ VideoOut *video_new(GtkPicture *pic, GtkAspectFrame *frame, int max_h)
     return v;
 }
 
+/* Hauteur maximale de décodage, appliquée à la prochaine chaîne ouverte. */
+void video_set_max_h(VideoOut *v, int max_h)
+{
+    g_mutex_lock(&v->lock);
+    v->max_h = max_h;
+    g_mutex_unlock(&v->lock);
+}
+
 void video_attach(VideoOut *v, libvlc_media_player_t *mp)
 {
     v->mp = mp;

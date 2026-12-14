@@ -12,6 +12,7 @@ static const struct { const char *id; int label; } ACT[KA_COUNT] = {
     { "recs", S_km_act_recs }, { "record", S_km_act_record }, { "info", S_km_act_info }, { "pip", S_km_act_pip },
     { "swap", S_km_act_swap }, { "audio", S_km_act_audio }, { "subs", S_km_act_subs }, { "full", S_km_act_full },
     { "back", S_km_act_back }, { "list", S_km_act_list }, { "settings", S_km_act_settings }, { "size", S_km_act_size },
+    { "side", S_km_act_side },
 };
 
 typedef struct { guint id; int act; } Row;
@@ -30,7 +31,7 @@ static const Row DEF[] = {
     { GDK_KEY_s, KA_STOP }, { GDK_KEY_AudioStop, KA_STOP }, { GDK_KEY_d, KA_LIVE },
     { GDK_KEY_g, KA_GUIDE }, { 0x1008116a, KA_GUIDE }, { GDK_KEY_Blue, KA_GUIDE }, { GDK_KEY_e, KA_RECS },
     { GDK_KEY_r, KA_RECORD }, { GDK_KEY_AudioRecord, KA_RECORD }, { GDK_KEY_Red, KA_RECORD },
-    { GDK_KEY_i, KA_INFO }, { 0x10081166, KA_INFO }, { GDK_KEY_x, KA_PIP }, { GDK_KEY_Green, KA_PIP }, { GDK_KEY_w, KA_SWAP },
+    { GDK_KEY_i, KA_INFO }, { 0x10081166, KA_INFO }, { GDK_KEY_x, KA_PIP }, { GDK_KEY_Green, KA_PIP }, { GDK_KEY_w, KA_SWAP }, { GDK_KEY_j, KA_SIDE },
     { GDK_KEY_v, KA_AUDIO }, { GDK_KEY_Yellow, KA_AUDIO }, { GDK_KEY_AudioCycleTrack, KA_AUDIO },
     { GDK_KEY_u, KA_SUBS }, { GDK_KEY_Subtitle, KA_SUBS }, { GDK_KEY_f, KA_FULL }, { GDK_KEY_F11, KA_FULL },
     { GDK_KEY_Escape, KA_BACK }, { GDK_KEY_Back, KA_BACK }, { GDK_KEY_l, KA_LIST },
