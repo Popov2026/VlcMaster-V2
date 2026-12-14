@@ -827,9 +827,10 @@ static void place_pip(void)
     gtk_widget_set_margin_top(ui.pip_box, m);
     gtk_widget_set_margin_bottom(ui.pip_box, m);
     if (side_shown()) gtk_widget_set_size_request(ui.pip_box, -1, -1);
+    gboolean fill = side_shown();                       /* sinon l'image se réduit à un coin de sa moitié */
+    gtk_widget_set_halign(ui.pip_box, fill ? GTK_ALIGN_FILL : c % 2 == 0 ? GTK_ALIGN_START : GTK_ALIGN_END);
+    gtk_widget_set_valign(ui.pip_box, fill ? GTK_ALIGN_FILL : c < 2 ? GTK_ALIGN_START : GTK_ALIGN_END);
     gtk_widget_queue_allocate(ui.overlay);
-    gtk_widget_set_halign(ui.pip_box, c % 2 == 0 ? GTK_ALIGN_START : GTK_ALIGN_END);
-    gtk_widget_set_valign(ui.pip_box, c < 2 ? GTK_ALIGN_START : GTK_ALIGN_END);
 }
 
 static void bar_compact(void);

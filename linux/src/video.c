@@ -180,7 +180,8 @@ void video_update_aspect(VideoOut *v)
                 if (tr[i]->i_type != libvlc_track_video || !tr[i]->video) continue;
                 const libvlc_video_track_t *vt = tr[i]->video;
                 if (vt->i_sar_num && vt->i_sar_den) sar = (double)vt->i_sar_num / vt->i_sar_den;
-                if (!sw || !sh) { sw = vt->i_width; sh = vt->i_height; }
+                /* taille visible : celle du décodeur a quelques lignes de trop (1088 pour 1080), l'image serait tassée */
+                if (vt->i_width && vt->i_height) { sw = vt->i_width; sh = vt->i_height; }
                 break;
             }
             if (tr) libvlc_media_tracks_release(tr, n);
