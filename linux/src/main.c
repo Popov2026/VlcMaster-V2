@@ -2695,6 +2695,7 @@ static void build_ui(void)
     gtk_overlay_add_overlay(GTK_OVERLAY(ui.pip_box), ui.pip_lbl);
     gtk_widget_set_visible(ui.pip_box, FALSE);
     gtk_overlay_add_overlay(GTK_OVERLAY(ui.overlay), ui.pip_box);
+    gtk_widget_insert_after(ui.pip_box, ui.overlay, ui.frame);      /* sous les messages et les informations */
     place_pip();
     GtkGesture *pg = gtk_gesture_click_new();
     gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(pg), 0);

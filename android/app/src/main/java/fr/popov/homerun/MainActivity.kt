@@ -294,6 +294,7 @@ class MainActivity : AppCompatActivity() {
         val lib = App.libVLC(this)
         libVLC = lib
         val p = MediaPlayer(lib)
+        p.setUseOrientationFromBounds(true)       // écran debout : l'image remplit sa case, même plus large que haute
         p.attachViews(video, null, true, false)
         viewsAttached = true
         p.setEventListener { ev -> onMainEvent(ev) }
@@ -591,6 +592,7 @@ class MainActivity : AppCompatActivity() {
             // SurfaceView placée au-dessus de l'image principale (moins coûteux qu'une TextureView).
             val sid = resources.getIdentifier("surface_video", "id", packageName)
             if (sid != 0) pipVideo.findViewById<android.view.SurfaceView>(sid)?.setZOrderMediaOverlay(true)
+            p.setUseOrientationFromBounds(true)
             p.attachViews(pipVideo, null, false, false)
             p.setEventListener { ev ->
                 when (ev.type) {
@@ -680,8 +682,14 @@ class MainActivity : AppCompatActivity() {
         updatePipBorder()
         refreshBadges()
         scheduleTracks()
-        flash(getString(if (sideOn) (if (onPip) R.string.side_sound_right else R.string.side_sound_left)
-            else if (onPip) R.string.pip_sound_pip else R.string.pip_sound_main))
+        flash(if (sideOn) sideSound(onPip) else getString(if (onPip) R.string.pip_sound_pip else R.string.pip_sound_main))
+    }
+
+    /** « Son : image de droite » ; la chaîne quand les images sont l'une sur l'autre (écran debout). */
+    private fun sideSound(onPip: Boolean): String {
+        val root = findViewById<View>(R.id.root)
+        return if (root.height > root.width) "♪ " + ((if (onPip) pipCh else curCh)?.label ?: "")
+        else getString(if (onPip) R.string.side_sound_right else R.string.side_sound_left)
     }
 
     private fun updatePipBorder() {
@@ -703,20 +711,20 @@ class MainActivity : AppCompatActivity() {
     private fun pipMenu() {
         if (channels.isEmpty()) return
         if (pip == null) { chooseChannel(getString(R.string.pip_choose)) { startPip(channels[it]) }; return }
-        val items = ArrayList<Pair<Int, () -> Unit>>()
-        items += R.string.pip_change to { chooseChannel(getString(R.string.pip_choose)) { startPip(channels[it]) } }
-        items += R.string.pip_swap to { swapPip() }
-        val snd = if (sideOn) (if (soundOnPip) R.string.side_sound_left else R.string.side_sound_right)
-            else if (soundOnPip) R.string.pip_sound_to_main else R.string.pip_sound_to_pip
+        val items = ArrayList<Pair<String, () -> Unit>>()
+        items += getString(R.string.pip_change) to { chooseChannel(getString(R.string.pip_choose)) { startPip(channels[it]) } }
+        items += getString(R.string.pip_swap) to { swapPip() }
+        val snd = if (sideOn) sideSound(!soundOnPip)
+            else getString(if (soundOnPip) R.string.pip_sound_to_main else R.string.pip_sound_to_pip)
         items += snd to { setSound(!soundOnPip) }
-        items += (if (sideOn) R.string.side_off else R.string.side_on) to { toggleSide() }
-        if (!sideOn) items += R.string.pip_move to {
+        items += getString(if (sideOn) R.string.side_off else R.string.side_on) to { toggleSide() }
+        if (!sideOn) items += getString(R.string.pip_move) to {
             prefs.sp.edit().putInt("pip_corner", (prefs.sp.getInt("pip_corner", 3) + 1) % 4).apply()
             findViewById<View>(R.id.root).requestLayout()
         }
-        items += R.string.pip_close to { closePip() }
+        items += getString(R.string.pip_close) to { closePip() }
         AlertDialog.Builder(this).setTitle(R.string.pip_title)
-            .setItems(items.map { getString(it.first) }.toTypedArray()) { _, w -> items[w].second() }.show()
+            .setItems(items.map { it.first }.toTypedArray()) { _, w -> items[w].second() }.show()
     }
 
     private fun chooseChannel(title: String, cb: (Int) -> Unit) {
