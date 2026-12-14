@@ -70,6 +70,9 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
   lire depuis le début, supprimer (mis à la Corbeille), ouvrir le dossier (par défaut `~/Vidéos/HomeRun`).
 - **PIP** (X) : seconde chaîne en encart ; clic sur l'encart (ou Tab) = son de l'encart ; W = échanger les images ;
   déplacer, fermer ; taille 15…50 % de la largeur de l'image (⚙ › Interface).
+- **Côte à côte** (J, bouton ◫) : les deux chaînes à la même taille, liseré orange sur celle qui a le son ; J revient à
+  l'encart. Choix gardé au démarrage.
+- **À propos et contact** (en bas de ⚙) : version, page du projet, adresse pour les questions et les bugs.
 - **Tuner** (⚙ › Tuner HDHomeRun) : nom, modèle, firmware, mise à jour disponible (elle s'installe
   depuis la page du tuner, bouton « Page du tuner »), scan des chaînes (`lineup.post?scan=start`, suivi
   `lineup_status.json`, arrêt) ; la playlist est relue à la fin.
@@ -128,6 +131,7 @@ Les mêmes que sous Windows (`?` ou F1 les affiche) :
 | I | Afficher le HUD |
 | V · U | Piste audio suivante · sous-titres suivants |
 | X · W · Tab | PIP oui / non · échanger PIP et image principale · donner le son à l'autre image |
+| J | Deux images côte à côte / retour à l'encart |
 | G | Guide TV (dans le guide : R = programmer / déprogrammer l'émission choisie) |
 | R · E | Enregistrer · fenêtre Enregistrements |
 | B | Bordure fine / fenêtre normale |

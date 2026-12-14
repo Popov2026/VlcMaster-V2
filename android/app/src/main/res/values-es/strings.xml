@@ -12,7 +12,7 @@
     <string name="no_last_channel">No se ha visto otro canal antes de este</string>
     <string name="more_menu">Más acciones</string>
     <string name="keys_title">Atajos y gestos</string>
-    <string name="keys_help">PANTALLA TÁCTIL\nTocar: lista y controles\nDeslizar a la izquierda / derecha: canal siguiente / anterior\nDeslizar en vertical a la derecha: volumen\nPulsación larga: menú de la imagen\n\nMANDO\n↑ ↓, CH+ CH−: cambiar de canal\n←: lista · OK: controles\n→: sonido de la imagen principal o del recuadro\n0–9: número de canal · Último canal: el de antes\nPausa, Stop, Guía, Grabar\nRojo: grabar · Verde: PiP\nAmarillo: idiomas · Azul: guía\n\nTECLADO\nRetroceso: canal anterior visto · X: detener · D: directo\nH o F: lista y controles · I: información · M: silencio\nG: guía · E: grabaciones · R: grabar\nL: idiomas · V: audio · U: subtítulos\nP: imagen en imagen · S: ajustes · F1: esta lista</string>
+    <string name="keys_help">PANTALLA TÁCTIL\nTocar: lista y controles\nDeslizar a la izquierda / derecha: canal siguiente / anterior\nDeslizar en vertical a la derecha: volumen\nPulsación larga: menú de la imagen\n\nMANDO\n↑ ↓, CH+ CH−: cambiar de canal\n←: lista · OK: controles\n→: sonido de la imagen principal o del recuadro\n0–9: número de canal · Último canal: el de antes\nPausa, Stop, Guía, Grabar\nRojo: grabar · Verde: PiP\nAmarillo: idiomas · Azul: guía\n\nTECLADO\nRetroceso: canal anterior visto · X: detener · D: directo\nH o F: lista y controles · I: información · M: silencio\nG: guía · E: grabaciones · R: grabar\nL: idiomas · V: audio · U: subtítulos\nP: imagen en imagen\nJ: dos imágenes una al lado de otra\nS: ajustes · F1: esta lista</string>
     <string name="app_name">HomeRun Player</string>
     <string name="channels">Canales</string>
     <string name="btn_list">☰ Canales</string>
@@ -54,6 +54,11 @@
     <string name="pip_sound_to_pip">Sonido del recuadro</string>
     <string name="pip_sound_to_main">Sonido de la imagen principal</string>
     <string name="pip_move">Mover el recuadro</string>
+    <string name="side_on">Dos imágenes una al lado de otra</string>
+    <string name="side_off">Volver al recuadro</string>
+    <string name="side_sound_left">Sonido: imagen izquierda</string>
+    <string name="side_sound_right">Sonido: imagen derecha</string>
+    <string name="btn_side">◫ En paralelo</string>
     <string name="pip_close">Cerrar el recuadro</string>
     <string name="pip_sound_pip">Sonido: recuadro</string>
     <string name="pip_sound_main">Sonido: imagen principal</string>
@@ -241,6 +246,7 @@
     <string name="km_act_back">Atrás</string>
     <string name="km_act_list">Mostrar / ocultar la lista</string>
     <string name="km_act_settings">Ajustes</string>
+    <string name="km_act_side">Dos imágenes una al lado de otra</string>
     <string name="km_act_size">Tamaño de imagen siguiente</string>
     <string name="km_act_last">Último canal visto</string>
     <string name="km_tab">Mando / control remoto</string>

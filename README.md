@@ -60,6 +60,10 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
   - position (4 coins) et taille (15 à 50 % de la largeur) dans Paramètres › Interface ou par clic droit sur l'encart ; repris au démarrage ;
   - utilise un second tuner ; avec le moteur VLC comme avec MPC-HC / MPC-BE (une seconde instance de MPC dans l'encart ;
     MPC impose environ 443 px de large minimum, l'encart est élargi si besoin).
+  - **deux images côte à côte** (bouton ◫ Côte à côte ou touche J) : les deux chaînes à la même taille, au milieu de la fenêtre ;
+    J revient à l'encart. Le liseré orange montre l'image qui a le son ; Tab, W et X agissent comme avec l'encart. Choix gardé
+    au démarrage ; la fenêtre ajustée à l'image prend la forme des deux images.
+- **À propos et contact** (en bas de ⚙ Paramètres) : version, page du projet, adresse pour les questions et les bugs.
 - **Pause en différé** (option, ⚙ Paramètres › Lecture) : la pause garde le direct en mémoire ; à la reprise, l'émission
   continue là où on l'avait arrêtée, sans en perdre le fil :
   - un **compteur** en haut à droite de l'image (et dans la barre d'état) indique le retard sur le direct :
@@ -178,6 +182,7 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
 | I | Afficher le HUD |
 | V · U | Piste audio suivante (VF, VO, audiodescription…) · sous-titres suivants |
 | X · W · Tab | PIP oui / non · échanger PIP et image principale · donner le son à l'autre image |
+| J | Deux images côte à côte / retour à l'encart (ouvre le PIP s'il est fermé) |
 | G | Guide TV (dans le guide : flèches, Entrée = regarder, Début = maintenant, Échap = fermer) |
 | B | Bordure fine / fenêtre normale |
 | T | Taille prédéfinie suivante |

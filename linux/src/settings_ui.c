@@ -341,6 +341,12 @@ static void on_check_now(GtkButton *b, gpointer ud)
     update_check(on_upd_result, NULL);
 }
 
+static void on_about(GtkButton *b, gpointer ud)
+{
+    (void)b; (void)ud;
+    app_show_about(GTK_WINDOW(S.win));
+}
+
 static void on_keys(GtkButton *b, gpointer ud)
 {
     (void)b; (void)ud;
@@ -920,6 +926,10 @@ void settings_window_show(void)
     gtk_label_set_xalign(GTK_LABEL(S.upd_status), 0);
     gtk_box_append(GTK_BOX(ur), S.upd_status);
     gtk_grid_attach(GTK_GRID(grid), ur, 1, row_n++, 1, 1);
+    GtkWidget *about = gtk_button_new_with_label(T(S_about_title));
+    gtk_widget_set_halign(about, GTK_ALIGN_START);
+    g_signal_connect(about, "clicked", G_CALLBACK(on_about), NULL);
+    gtk_grid_attach(GTK_GRID(grid), about, 1, row_n++, 1, 1);
 
     add_channels_section(grid);
 

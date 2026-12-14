@@ -68,6 +68,9 @@ Features and texts follow the Windows version (`src/`) and the Android version (
   delete (moved to the Trash), open the folder (by default `~/Videos/HomeRun`).
 - **PIP** (X): second channel in an inset; click the inset (or Tab) = inset sound; W = swap the pictures;
   move, close; size 15…50 % of the picture width (⚙ › Interface).
+- **Side by side** (J, ◫ button): both channels at the same size, orange border on the one that has the sound; J goes back to
+  the inset. The choice is kept at startup.
+- **About and contact** (bottom of ⚙): version, project page, address for questions and bugs.
 - **Tuner** (⚙ › HDHomeRun tuner): name, model, firmware, available update (installed from the tuner's page,
   "Tuner page" button), channel scan (`lineup.post?scan=start`, progress from `lineup_status.json`, stop); the
   playlist is read again at the end.
@@ -125,6 +128,7 @@ The same as on Windows (`?` or F1 shows them):
 | I | Show the HUD |
 | V · U | Next audio track · next subtitles |
 | X · W · Tab | PIP on / off · swap PIP and main picture · give the sound to the other picture |
+| J | Two pictures side by side / back to the inset |
 | G | TV guide (in the guide: R = schedule / unschedule the selected programme) |
 | R · E | Record · Recordings window |
 | B | Thin border / normal window |

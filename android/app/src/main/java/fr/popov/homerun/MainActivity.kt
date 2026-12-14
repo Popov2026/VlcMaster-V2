@@ -63,6 +63,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pipVideo: VLCVideoLayout
     private lateinit var pipBox: FrameLayout
     private lateinit var pipLabel: TextView
+    private lateinit var mainBox: FrameLayout
     private lateinit var touch: View
     private lateinit var status: TextView
     private lateinit var hud: View
@@ -124,6 +125,7 @@ class MainActivity : AppCompatActivity() {
         pipVideo = findViewById(R.id.pipVideo)
         pipBox = findViewById(R.id.pipBox)
         pipLabel = findViewById(R.id.pipLabel)
+        mainBox = findViewById(R.id.mainBox)
         touch = findViewById(R.id.touch)
         status = findViewById(R.id.status)
         hud = findViewById(R.id.hud)
@@ -292,6 +294,7 @@ class MainActivity : AppCompatActivity() {
         val lib = App.libVLC(this)
         libVLC = lib
         val p = MediaPlayer(lib)
+        p.setUseOrientationFromBounds(true)       // écran debout : l'image remplit sa case, même plus large que haute
         p.attachViews(video, null, true, false)
         viewsAttached = true
         p.setEventListener { ev -> onMainEvent(ev) }
@@ -499,16 +502,71 @@ class MainActivity : AppCompatActivity() {
 
     private fun layoutPip() {
         findViewById<View>(R.id.root).addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
-            val w = (v.width * prefs.pipPct / 100f).toInt().coerceAtLeast(160)
-            val lp = pipBox.layoutParams as FrameLayout.LayoutParams
-            val nh = w * 9 / 16
-            val corner = prefs.sp.getInt("pip_corner", 3)
-            val g = (if (corner % 2 == 0) Gravity.START else Gravity.END) or (if (corner < 2) Gravity.TOP else Gravity.BOTTOM)
-            if (lp.width != w || lp.height != nh || lp.gravity != g) {
-                lp.width = w; lp.height = nh; lp.gravity = g
-                pipBox.post { pipBox.layoutParams = lp }
+            val i = safe
+            val m = (16 * resources.displayMetrics.density).toInt()
+            if (sideOn) {
+                // deux 16:9 qui se touchent au milieu de l'écran : côte à côte, ou l'une sur l'autre si l'écran est debout
+                val e = (2 * resources.displayMetrics.density).toInt()
+                val aw = v.width - i.left - i.right
+                val ah = v.height
+                val tall = ah > aw
+                var w = if (tall) aw else aw / 2
+                var bh = (w - 2 * e) * 9 / 16 + 2 * e
+                val maxH = if (tall) (ah - i.top - i.bottom) / 2 else ah
+                if (bh > maxH) { bh = maxH; w = (bh - 2 * e) * 16 / 9 + 2 * e }
+                val x = i.left + aw / 2
+                if (tall) {
+                    place(mainBox, w, bh, Gravity.TOP or Gravity.START, x - w / 2, ah / 2 - bh, 0, 0)
+                    place(pipBox, w, bh, Gravity.TOP or Gravity.START, x - w / 2, ah / 2, 0, 0)
+                } else {
+                    place(mainBox, w, bh, Gravity.TOP or Gravity.START, x - w, (ah - bh) / 2, 0, 0)
+                    place(pipBox, w, bh, Gravity.TOP or Gravity.START, x, (ah - bh) / 2, 0, 0)
+                }
+            } else {
+                val w = (v.width * prefs.pipPct / 100f).toInt().coerceAtLeast(160)
+                val corner = prefs.sp.getInt("pip_corner", 3)
+                val g = (if (corner % 2 == 0) Gravity.START else Gravity.END) or (if (corner < 2) Gravity.TOP else Gravity.BOTTOM)
+                place(mainBox, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.TOP or Gravity.START, 0, 0, 0, 0)
+                place(pipBox, w, w * 9 / 16, g, m + i.left, m + i.top, m + i.right, m + i.bottom)
             }
         }
+    }
+
+    /** Marges à garder libres (encoche, barres système). */
+    private var safe = androidx.core.graphics.Insets.NONE
+
+    /** Taille et place d'une image, si elles ont changé (appelé pendant la mise en page : appliqué juste après). */
+    private fun place(v: View, w: Int, ht: Int, g: Int, l: Int, t: Int, r: Int, b: Int) {
+        val lp = v.layoutParams as FrameLayout.LayoutParams
+        if (lp.width == w && lp.height == ht && lp.gravity == g && lp.leftMargin == l && lp.topMargin == t && lp.rightMargin == r && lp.bottomMargin == b) return
+        lp.width = w; lp.height = ht; lp.gravity = g
+        lp.setMargins(l, t, r, b)
+        v.post { v.layoutParams = lp }
+    }
+
+    /** Deux images de même taille, au lieu de l'encart. */
+    private val sideOn get() = pip != null && prefs.pipSide
+
+    /** Encart <-> côte à côte : nouvelle place et liseré des images. */
+    private fun sideLayout() {
+        updatePipBorder()
+        findViewById<View>(R.id.root).requestLayout()
+    }
+
+    /** J, bouton ou menu : côte à côte, ou retour à l'encart.  PIP fermé : l'ouvre ainsi.   (↔ SideToggle) */
+    private fun toggleSide() {
+        if (channels.isEmpty() || inSystemPip) return
+        val ch = pipCh
+        if (pip == null || ch == null) {
+            val last = channels.firstOrNull { it.url == prefs.pipLast && it.url != curCh?.url }
+            prefs.pipSide = true
+            startPip(last ?: channels[(channels.indexOfFirst { it.url == curCh?.url } + 1) % channels.size])
+            return
+        }
+        prefs.pipSide = !prefs.pipSide
+        sideLayout()
+        if (!pipHw) startPip(ch)                  // décodage complet (côte à côte) ou allégé (encart)
+        flash(getString(if (prefs.pipSide) R.string.side_on else R.string.pip_title))
     }
 
     /** Garde panneau, barre de commandes et encart hors de l'encoche et des barres système. */
@@ -518,10 +576,10 @@ class MainActivity : AppCompatActivity() {
             val i = wi.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             panel.setPadding(i.left, i.top, 0, 0)
             controls.setPadding(i.left, 0, i.right, i.bottom)
-            (pipBox.layoutParams as FrameLayout.LayoutParams).setMargins(base + i.left, base + i.top, base + i.right, base + i.bottom)
+            safe = i                                             // encart et côte à côte : voir layoutPip
             (hud.layoutParams as FrameLayout.LayoutParams).setMargins(base + 8 + i.left, base + 8 + i.top, base, base)
             (recIndicator.layoutParams as FrameLayout.LayoutParams).setMargins(base, base + i.top, base + i.right, base)
-            pipBox.requestLayout()
+            findViewById<View>(R.id.root).requestLayout()
             wi
         }
     }
@@ -534,6 +592,7 @@ class MainActivity : AppCompatActivity() {
             // SurfaceView placée au-dessus de l'image principale (moins coûteux qu'une TextureView).
             val sid = resources.getIdentifier("surface_video", "id", packageName)
             if (sid != 0) pipVideo.findViewById<android.view.SurfaceView>(sid)?.setZOrderMediaOverlay(true)
+            p.setUseOrientationFromBounds(true)
             p.attachViews(pipVideo, null, false, false)
             p.setEventListener { ev ->
                 when (ev.type) {
@@ -563,14 +622,14 @@ class MainActivity : AppCompatActivity() {
         Ac4.log("PIP « ${ch.name} » : décodage ${if (pipHw) "matériel" else "logiciel"} (réglage ${prefs.pipDecoding})")
         val m = newMedia(ch.url, pipHw, lib)
         // petite image : on allège le décodage (filtre anti-blocs sauté)
-        m.addOption(":avcodec-skiploopfilter=4")
+        if (!prefs.pipSide) m.addOption(":avcodec-skiploopfilter=4")
         p.media = m
         m.release()
         p.play()
         pipBox.visibility = View.VISIBLE
         pipLabel.text = ch.label
         applyVolume()
-        updatePipBorder()
+        sideLayout()
         refreshBadges()
     }
 
@@ -611,6 +670,7 @@ class MainActivity : AppCompatActivity() {
         pipCh = null
         if (soundOnPip) { soundOnPip = false; applyVolume() }
         pipBox.visibility = View.GONE
+        sideLayout()
         refreshBadges()
     }
 
@@ -622,11 +682,22 @@ class MainActivity : AppCompatActivity() {
         updatePipBorder()
         refreshBadges()
         scheduleTracks()
-        flash(getString(if (onPip) R.string.pip_sound_pip else R.string.pip_sound_main))
+        flash(if (sideOn) sideSound(onPip) else getString(if (onPip) R.string.pip_sound_pip else R.string.pip_sound_main))
+    }
+
+    /** « Son : image de droite » ; la chaîne quand les images sont l'une sur l'autre (écran debout). */
+    private fun sideSound(onPip: Boolean): String {
+        val root = findViewById<View>(R.id.root)
+        return if (root.height > root.width) "♪ " + ((if (onPip) pipCh else curCh)?.label ?: "")
+        else getString(if (onPip) R.string.side_sound_right else R.string.side_sound_left)
     }
 
     private fun updatePipBorder() {
         pipBox.setBackgroundResource(if (soundOnPip) R.drawable.pip_border_active else R.drawable.pip_border)
+        val e = if (sideOn) (2 * resources.displayMetrics.density).toInt() else 0
+        if (sideOn) mainBox.setBackgroundResource(if (soundOnPip) R.drawable.pip_border else R.drawable.pip_border_active)
+        else mainBox.background = null
+        mainBox.setPadding(e, e, e, e)
     }
 
     private fun swapPip() {
@@ -640,20 +711,20 @@ class MainActivity : AppCompatActivity() {
     private fun pipMenu() {
         if (channels.isEmpty()) return
         if (pip == null) { chooseChannel(getString(R.string.pip_choose)) { startPip(channels[it]) }; return }
-        val items = arrayOf(
-            getString(R.string.pip_change), getString(R.string.pip_swap),
-            getString(if (soundOnPip) R.string.pip_sound_to_main else R.string.pip_sound_to_pip),
-            getString(R.string.pip_move), getString(R.string.pip_close),
-        )
-        AlertDialog.Builder(this).setTitle(R.string.pip_title).setItems(items) { _, w ->
-            when (w) {
-                0 -> chooseChannel(getString(R.string.pip_choose)) { startPip(channels[it]) }
-                1 -> swapPip()
-                2 -> setSound(!soundOnPip)
-                3 -> { prefs.sp.edit().putInt("pip_corner", (prefs.sp.getInt("pip_corner", 3) + 1) % 4).apply(); findViewById<View>(R.id.root).requestLayout() }
-                4 -> closePip()
-            }
-        }.show()
+        val items = ArrayList<Pair<String, () -> Unit>>()
+        items += getString(R.string.pip_change) to { chooseChannel(getString(R.string.pip_choose)) { startPip(channels[it]) } }
+        items += getString(R.string.pip_swap) to { swapPip() }
+        val snd = if (sideOn) sideSound(!soundOnPip)
+            else getString(if (soundOnPip) R.string.pip_sound_to_main else R.string.pip_sound_to_pip)
+        items += snd to { setSound(!soundOnPip) }
+        items += getString(if (sideOn) R.string.side_off else R.string.side_on) to { toggleSide() }
+        if (!sideOn) items += getString(R.string.pip_move) to {
+            prefs.sp.edit().putInt("pip_corner", (prefs.sp.getInt("pip_corner", 3) + 1) % 4).apply()
+            findViewById<View>(R.id.root).requestLayout()
+        }
+        items += getString(R.string.pip_close) to { closePip() }
+        AlertDialog.Builder(this).setTitle(R.string.pip_title)
+            .setItems(items.map { it.first }.toTypedArray()) { _, w -> items[w].second() }.show()
     }
 
     private fun chooseChannel(title: String, cb: (Int) -> Unit) {
@@ -954,6 +1025,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnLang).setOnClickListener { langMenu() }
         findViewById<Button>(R.id.btnRec).setOnClickListener { recMenu() }
         findViewById<Button>(R.id.btnPip).setOnClickListener { pipMenu() }
+        findViewById<Button>(R.id.btnSide).setOnClickListener { toggleSide() }
         findViewById<Button>(R.id.btnRecs).setOnClickListener { startActivity(Intent(this, RecordingsActivity::class.java)) }
         findViewById<Button>(R.id.btnFull).setOnClickListener { hideUi() }
         findViewById<Button>(R.id.btnMore).setOnClickListener { videoMenu() }
@@ -966,7 +1038,7 @@ class MainActivity : AppCompatActivity() {
     /** Libellés courts des boutons (barre trop étroite, ex. téléphone en paysage). */
     private val compactLabels = mapOf(
         R.id.btnList to "☰", R.id.btnPause to "❚❚", R.id.btnLang to "♫", R.id.btnRec to "●",
-        R.id.btnRecs to "▤", R.id.btnFull to "⛶", R.id.btnSettings to "⚙",
+        R.id.btnRecs to "▤", R.id.btnSide to "◫", R.id.btnFull to "⛶", R.id.btnSettings to "⚙",
     )
     private var compactUi: Boolean? = null
 
@@ -1165,6 +1237,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         add(getString(R.string.pip_title)) { pipMenu() }
+        add(getString(if (sideOn) R.string.side_off else R.string.side_on)) { toggleSide() }
         add(getString(R.string.keys_title)) { showKeysHelp(this) }
         AlertDialog.Builder(this).setTitle(curCh?.label ?: getString(R.string.app_name))
             .setItems(labels.toTypedArray()) { _, w -> acts[w]() }.show()
@@ -1286,6 +1359,7 @@ class MainActivity : AppCompatActivity() {
             KeyAction.INFO -> showHud(true)
             KeyAction.PIP -> pipMenu()
             KeyAction.SWAP -> if (pip != null) swapPip()
+            KeyAction.SIDE -> toggleSide()
             KeyAction.AUDIO -> flash(Tracks.cycleAudio(this, if (soundOnPip) pip else mp) ?: getString(R.string.trk_none))
             KeyAction.SUBS -> flash(Tracks.cycleSpu(this, if (soundOnPip) pip else mp) ?: getString(R.string.trk_none))
             KeyAction.LIST -> toggleUi()
@@ -1303,6 +1377,7 @@ class MainActivity : AppCompatActivity() {
         KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_D, KeyEvent.KEYCODE_I, KeyEvent.KEYCODE_INFO,
         KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_PREVIOUS,
         KeyEvent.KEYCODE_MEDIA_STOP, KeyEvent.KEYCODE_X, KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_H, KeyEvent.KEYCODE_F1, KeyEvent.KEYCODE_HELP,
+        KeyEvent.KEYCODE_J,
     ) + padKeys
 
     /** Boutons d'une manette. A et B n'y sont pas : liste affichée, Android en fait OK et Retour. */
@@ -1358,6 +1433,7 @@ class MainActivity : AppCompatActivity() {
             KeyEvent.KEYCODE_L, KeyEvent.KEYCODE_PROG_YELLOW -> langMenu()
             KeyEvent.KEYCODE_MEDIA_RECORD, KeyEvent.KEYCODE_R, KeyEvent.KEYCODE_PROG_RED -> recMenu()
             KeyEvent.KEYCODE_P, KeyEvent.KEYCODE_PROG_GREEN -> pipMenu()
+            KeyEvent.KEYCODE_J -> toggleSide()
             KeyEvent.KEYCODE_M -> btnMute.performClick()
             KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_SETTINGS -> startActivity(Intent(this, SettingsActivity::class.java))
             KeyEvent.KEYCODE_E -> startActivity(Intent(this, RecordingsActivity::class.java))

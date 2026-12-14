@@ -59,6 +59,10 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
   sur l'encart ou ⚙ › Interface), coin et taille repris au démarrage ; liseré orange quand l'encart a le son ;
   dans la liste, badges « TV » (image principale) et « PIP », « ♪ » = celle qui a le son. « Fenêtre flottante » : l'image principale passe dans une
   petite fenêtre toujours au-dessus, sur tous les espaces (voir limites).
+- **Côte à côte** (J, ⇧⌘J, bouton ◫) : les deux chaînes à la même taille, liseré orange sur celle qui a le son ; J revient à
+  l'encart, Tab donne le son à l'autre image, W échange les deux. Choix gardé au démarrage.
+- **À propos et contact** (menu HomeRun Player, clic droit sur l'image, bas de ⚙) : version, page du projet, adresse pour les
+  questions et les bugs.
 - **Tuner** (T, ou ⚙ › Tuner HDHomeRun) : nom, modèle, firmware, mise à jour disponible (à installer depuis la
   page du tuner), scan des chaînes (`lineup.post?scan=start`, suivi `lineup_status.json`, arrêt) ; la liste des
   chaînes est rechargée à la fin du scan.
@@ -132,7 +136,7 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
   Textes générés par `tools/gen_strings.py` (table reprise de `src/lang_table.h`, comme la version Android).
 
 Raccourcis avec ⌘ dans le menu « Télévision » (⌘1 … ⌘5 playlists, ⌘G guide, ⌘E enregistrements, ⌘R enregistrer, ⌘L langue,
-⌃⌘F plein écran, ⌥⌘P fenêtre flottante, ⇧⌘T tuner, ⇧⌘R recharger la playlist, ⌘. arrêt, ⌘, paramètres). **F1** ou ⌘? affiche la liste des touches.
+⌃⌘F plein écran, ⌥⌘P fenêtre flottante, ⇧⌘J côte à côte, ⇧⌘T tuner, ⇧⌘R recharger la playlist, ⌘. arrêt, ⌘, paramètres). **F1** ou ⌘? affiche la liste des touches.
 
 ## Télécommande USB et manette
 

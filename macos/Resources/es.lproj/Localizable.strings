@@ -41,6 +41,13 @@
 "pip_sound_to_pip" = "Sonido del recuadro";
 "pip_sound_to_main" = "Sonido de la imagen principal";
 "pip_move" = "Mover el recuadro";
+"side_on" = "Dos imágenes una al lado de otra";
+"side_off" = "Volver al recuadro";
+"side_sound_left" = "Sonido: imagen izquierda";
+"side_sound_right" = "Sonido: imagen derecha";
+"btn_side" = "◫ En paralelo";
+"about_title" = "Acerca de y contacto";
+"about_text" = "Reproductor de TV gratuito e independiente para sintonizadores HDHomeRun.\n\nPreguntas, errores y peticiones:\n%1$@\n\nPágina del proyecto:\n%2$@";
 "pip_close" = "Cerrar el recuadro";
 "pip_sound_pip" = "Sonido: recuadro";
 "pip_sound_main" = "Sonido: imagen principal";
@@ -142,7 +149,7 @@
 "set_updchk" = "Avisar de nuevas versiones";
 "set_updnow" = "Comprobar ahora";
 "keys_title" = "Atajos de teclado";
-"keys_help" = "↑ ↓ o Página ↑ ↓: canal anterior / siguiente\n0–9: número de canal    ⌫: canal anterior visto\n← → o rueda: volumen    M: silencio\nEspacio: pausa / reproducir    X: detener    D: volver al directo\n⌘1 … ⌘5: lista guardada 1 a 5\nF o doble clic: pantalla completa    Esc: salir\nC: lista de canales    H: ocultar / mostrar la interfaz\nI: información    G: guía de TV    E: grabaciones    R: grabar\nL: idiomas    V: pista de audio siguiente    U: subtítulos siguientes\nP: imagen en imagen    A: siempre visible    B: borde fino\nZ: tamaño predefinido siguiente    T: sintonizador    S: ajustes";
+"keys_help" = "↑ ↓ o Página ↑ ↓: canal anterior / siguiente\n0–9: número de canal    ⌫: canal anterior visto\n← → o rueda: volumen    M: silencio\nEspacio: pausa / reproducir    X: detener    D: volver al directo\n⌘1 … ⌘5: lista guardada 1 a 5\nF o doble clic: pantalla completa    Esc: salir\nC: lista de canales    H: ocultar / mostrar la interfaz\nI: información    G: guía de TV    E: grabaciones    R: grabar\nL: idiomas    V: pista de audio siguiente    U: subtítulos siguientes\nP: imagen en imagen    J: dos imágenes una al lado de otra\nW: intercambiar las imágenes    Tab: sonido de la otra imagen\nA: siempre visible    B: borde fino\nZ: tamaño predefinido siguiente    T: sintonizador    S: ajustes";
 "menu_hide_ui" = "Ocultar la interfaz";
 "no_last_channel" = "No se ha visto otro canal antes de este";
 "set_thin_bar" = "Con borde fino, ocultar la barra de controles (pasar por abajo)";
@@ -315,6 +322,7 @@
 "km_act_back" = "Atrás";
 "km_act_list" = "Mostrar / ocultar la lista";
 "km_act_settings" = "Ajustes";
+"km_act_side" = "Dos imágenes una al lado de otra";
 "km_act_size" = "Tamaño de imagen siguiente";
 "km_act_last" = "Último canal visto";
 "km_tab" = "Mando / control remoto";

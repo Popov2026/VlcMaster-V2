@@ -107,6 +107,43 @@ void ui_message(GtkWindow *parent, const char *title, const char *msg)
     g_object_unref(d);
 }
 
+/* Petite fenêtre avec un texte dont les adresses https://… sont des liens à cliquer. */
+void ui_links(GtkWindow *parent, const char *title, const char *head, const char *msg)
+{
+    GtkWindow *w = GTK_WINDOW(gtk_window_new());
+    gtk_window_set_title(w, title);
+    gtk_window_set_transient_for(w, parent ? parent : app.win);
+    gtk_window_set_modal(w, TRUE);
+    gtk_window_set_resizable(w, FALSE);
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+    gtk_widget_set_margin_start(box, 24);
+    gtk_widget_set_margin_end(box, 24);
+    gtk_widget_set_margin_top(box, 20);
+    gtk_widget_set_margin_bottom(box, 20);
+    GtkWidget *h = gtk_label_new(head);
+    gtk_widget_add_css_class(h, "title-2");
+    gtk_label_set_xalign(GTK_LABEL(h), 0);
+    char *esc = g_markup_escape_text(msg, -1);
+    GRegex *re = g_regex_new("https://\\S+", 0, 0, NULL);
+    char *mk = g_regex_replace(re, esc, -1, 0, "<a href=\"\\0\">\\0</a>", 0, NULL);
+    GtkWidget *l = gtk_label_new(NULL);
+    gtk_label_set_markup(GTK_LABEL(l), mk ? mk : esc);
+    gtk_label_set_xalign(GTK_LABEL(l), 0);
+    gtk_label_set_wrap(GTK_LABEL(l), TRUE);
+    GtkWidget *ok = gtk_button_new_with_label(T(S_ok));
+    gtk_widget_set_halign(ok, GTK_ALIGN_END);
+    g_signal_connect_swapped(ok, "clicked", G_CALLBACK(gtk_window_destroy), w);
+    gtk_box_append(GTK_BOX(box), h);
+    gtk_box_append(GTK_BOX(box), l);
+    gtk_box_append(GTK_BOX(box), ok);
+    gtk_window_set_child(w, box);
+    gtk_widget_grab_focus(ok);
+    gtk_window_present(w);
+    g_free(mk);
+    g_free(esc);
+    g_regex_unref(re);
+}
+
 typedef struct { MenuFn fn; gpointer data; GDestroyNotify destroy; } Confirm;
 
 static void on_confirm(GObject *src, GAsyncResult *res, gpointer ud)

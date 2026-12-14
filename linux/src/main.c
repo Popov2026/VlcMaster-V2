@@ -788,27 +788,71 @@ static void attach_events(libvlc_media_player_t *mp, int pip)
 /* ======================================================================= */
 /* Image dans l'image (encart)                                             */
 /* ======================================================================= */
+/* Deux images côte à côte (J) plutôt qu'un encart : une moitié de la zone chacune. */
+static gboolean side_shown(void) { return cfg.pip_side && app.pip_idx >= 0; }
+
+static void css_class(GtkWidget *w, const char *c, gboolean on)
+{
+    if (on) gtk_widget_add_css_class(w, c);
+    else gtk_widget_remove_css_class(w, c);
+}
+
 static void update_pip_border(void)
 {
-    if (app.sound_on_pip) gtk_widget_add_css_class(ui.pip_box, "active");
-    else gtk_widget_remove_css_class(ui.pip_box, "active");
+    css_class(ui.pip_box, "active", app.sound_on_pip);
+    css_class(ui.frame, "sideimg", side_shown());
+    css_class(ui.frame, "active", side_shown() && !app.sound_on_pip);
+}
+
+/* Place de l'image principale (à gauche) et de la seconde (à droite) en côte à côte ; sinon, règles habituelles. */
+static gboolean on_side_position(GtkOverlay *o, GtkWidget *w, GdkRectangle *r, gpointer ud)
+{
+    (void)ud;
+    if (!side_shown() || (w != ui.frame && w != ui.pip_box)) return FALSE;
+    int W = gtk_widget_get_width(GTK_WIDGET(o)), H = gtk_widget_get_height(GTK_WIDGET(o)), b = 4;   /* liseré : 2 px de chaque côté */
+    int cw = W / 2, ch = (cw - b) * 9 / 16 + b;
+    if (ch > H) { ch = H; cw = (ch - b) * 16 / 9 + b; }
+    r->width = MAX(cw, 1);
+    r->height = MAX(ch, 1);
+    r->x = w == ui.frame ? W / 2 - cw : W / 2;
+    r->y = (H - ch) / 2;
+    return TRUE;
 }
 
 static void place_pip(void)
 {
-    int c = cfg.pip_corner;
-    gtk_widget_set_halign(ui.pip_box, c % 2 == 0 ? GTK_ALIGN_START : GTK_ALIGN_END);
-    gtk_widget_set_valign(ui.pip_box, c < 2 ? GTK_ALIGN_START : GTK_ALIGN_END);
+    int c = cfg.pip_corner, m = side_shown() ? 0 : 16;
+    gtk_widget_set_margin_start(ui.pip_box, m);
+    gtk_widget_set_margin_end(ui.pip_box, m);
+    gtk_widget_set_margin_top(ui.pip_box, m);
+    gtk_widget_set_margin_bottom(ui.pip_box, m);
+    if (side_shown()) gtk_widget_set_size_request(ui.pip_box, -1, -1);
+    gboolean fill = side_shown();                       /* sinon l'image se réduit à un coin de sa moitié */
+    gtk_widget_set_halign(ui.pip_box, fill ? GTK_ALIGN_FILL : c % 2 == 0 ? GTK_ALIGN_START : GTK_ALIGN_END);
+    gtk_widget_set_valign(ui.pip_box, fill ? GTK_ALIGN_FILL : c < 2 ? GTK_ALIGN_START : GTK_ALIGN_END);
+    gtk_widget_queue_allocate(ui.overlay);
 }
 
 static void bar_compact(void);
+
+/* Encart <-> côte à côte : nouvelle place des images, puis proportions de la fenêtre si elle est ajustée. */
+static void side_layout(void)
+{
+    place_pip();
+    update_pip_border();
+    if (cfg.pip_side) fit_refresh();
+}
 
 static gboolean pip_size_cb(gpointer p)
 {
     (void)p;
     int w = gtk_widget_get_width(ui.overlay);
     bar_compact();
-    if (w > 0) {
+    if (side_shown()) {
+        static int lw, lh;
+        int a = gtk_widget_get_width(ui.frame), b = gtk_widget_get_width(ui.pip_box), h = gtk_widget_get_height(ui.pip_box);
+        if (hr_debug && (a != lw || h != lh)) { lw = a; lh = h; g_message("côte à côte : %d et %d px de large, %d de haut, sur %d", a, b, h, w); }
+    } else if (w > 0) {
         int pw = MAX(160, w * cfg.pip_size / 100), ph = pw * 9 / 16;
         int cw, ch;
         gtk_widget_get_size_request(ui.pip_box, &cw, &ch);
@@ -825,7 +869,7 @@ static gboolean pip_size_cb(gpointer p)
 void app_start_pip(int idx)
 {
     if (idx < 0 || idx >= app.ch.n || !app.pip) return;
-    gboolean fresh = app.pip_idx != idx;
+    gboolean fresh = app.pip_idx != idx, opened = app.pip_idx < 0;
     app.pip_idx = idx;
     if (fresh) {
         ui.pip_retries = 0;
@@ -833,8 +877,9 @@ void app_start_pip(int idx)
         cfg_set(&cfg.pip_last, app.ch.v[idx].url);
         cfg_save();
     }
-    libvlc_media_t *m = app_new_media(app.ch.v[idx].url, TRUE);
+    libvlc_media_t *m = app_new_media(app.ch.v[idx].url, !cfg.pip_side);
     if (!m) return;
+    video_set_max_h(ui.pvo, cfg.pip_side ? 1080 : 360);      /* petit encart : image réduite au décodage */
     libvlc_media_player_set_media(app.pip, m);
     video_set_media(ui.pvo, m);
     libvlc_media_release(m);
@@ -845,6 +890,7 @@ void app_start_pip(int idx)
     gtk_label_set_text(GTK_LABEL(ui.pip_lbl), l);
     g_free(l);
     gtk_widget_set_visible(ui.pip_box, TRUE);
+    if (opened) side_layout();
     apply_volume();
     update_pip_border();
     update_badges();
@@ -868,6 +914,7 @@ static void stop_pip(void)
     video_clear(ui.pvo);
     gtk_widget_set_visible(ui.pip_box, FALSE);
     if (app.sound_on_pip) app.sound_on_pip = FALSE;
+    side_layout();
     apply_volume();
     update_badges();
 }
@@ -880,7 +927,7 @@ static void set_sound(gboolean on_pip)
     apply_volume();
     update_pip_border();
     update_badges();
-    app_flash(T(on_pip ? S_pip_sound_pip : S_pip_sound_main));
+    app_flash(T(side_shown() ? (on_pip ? S_side_sound_right : S_side_sound_left) : on_pip ? S_pip_sound_pip : S_pip_sound_main));
     schedule_tracks();
 }
 
@@ -928,15 +975,42 @@ static void pip_close(gpointer p)
     cfg_save();
 }
 
+/* J : deux images de même taille côte à côte, ou retour à l'encart.  Encart fermé : l'ouvre ainsi, sur sa dernière
+   chaîne, à défaut la suivante de la liste. */
+static void side_toggle(gpointer p)
+{
+    (void)p;
+    if (!app.ch.n) return;
+    if (app.pip_idx < 0) {
+        int i = playlist_find_url(&app.ch, cfg.pip_last);
+        if (i < 0 || i == app.cur || app.ch.v[i].hidden) {
+            int pos = vis_pos(app.cur);
+            i = ui.nvis ? ui.vis[(pos + 1) % ui.nvis] : -1;
+        }
+        if (i < 0) return;
+        cfg.pip_side = TRUE;
+        app_start_pip(i);
+    } else {
+        cfg.pip_side = !cfg.pip_side;
+        app_start_pip(app.pip_idx);              /* même chaîne, décodée pour sa nouvelle taille */
+        place_pip();
+        update_pip_border();
+        fit_refresh();
+        app_flash(T(cfg.pip_side ? S_side_on : S_pip_title));
+    }
+    cfg_save();
+}
+
 static void pip_menu(GtkWidget *anchor)
 {
     if (!app.ch.n) return;
     if (app.pip_idx < 0) { channel_chooser(anchor, on_pip_pick); return; }
     GtkWidget *m = menu_new(anchor);
-    menu_add(m, T(app.sound_on_pip ? S_pip_sound_to_main : S_pip_sound_to_pip), pip_sound, NULL, NULL);
+    menu_add(m, T(cfg.pip_side ? (app.sound_on_pip ? S_side_sound_left : S_side_sound_right) : app.sound_on_pip ? S_pip_sound_to_main : S_pip_sound_to_pip), pip_sound, NULL, NULL);
     menu_add(m, T(S_pip_change), pip_change, NULL, NULL);
     menu_add(m, T(S_pip_swap), pip_swap, NULL, NULL);
-    menu_add(m, T(S_pip_move), pip_move, NULL, NULL);
+    menu_add(m, T(cfg.pip_side ? S_side_off : S_side_on), side_toggle, NULL, NULL);
+    if (!cfg.pip_side) menu_add(m, T(S_pip_move), pip_move, NULL, NULL);
     menu_add(m, T(S_pip_close), pip_close, NULL, NULL);
     menu_popup(m);
 }
@@ -1489,6 +1563,9 @@ static void apply_visibility(void)
    lui imposer des proportions) : elle prend celles de l'image dès que la souris s'arrête. */
 static struct { int v, seen_w, seen_h, ov_w, ov_h; guint id, later; double dx, dy, x0, y0; gboolean drag, move; } fit;
 
+/* Proportions de la zone des images : deux 16:9 l'une à côté de l'autre, sinon celles de l'image. */
+static double fit_ratio(void) { return side_shown() ? 32.0 / 9 : gtk_aspect_frame_get_ratio(GTK_ASPECT_FRAME(ui.frame)); }
+
 static gboolean fit_free_window(void)                      /* ni plein écran, ni agrandie, ni ancrée à un bord */
 {
     if (gtk_window_is_fullscreen(app.win) || gtk_window_is_maximized(app.win)) return FALSE;
@@ -1509,7 +1586,7 @@ static void fit_seen(int w, int h)
 /* Fenêtre dimensionnée pour une image large de v, dans la limite de l'écran. */
 static void fit_window(int v)
 {
-    double r = gtk_aspect_frame_get_ratio(GTK_ASPECT_FRAME(ui.frame));
+    double r = fit_ratio();
     int ww = gtk_widget_get_width(GTK_WIDGET(app.win)), wh = gtk_widget_get_height(GTK_WIDGET(app.win));
     int ex = MAX(0, ww - gtk_widget_get_width(ui.overlay)), ey = MAX(0, wh - gtk_widget_get_height(ui.overlay));
     if (ui.peek && auto_bar()) ey = MAX(0, ey - gtk_widget_get_height(bar_sw));   /* barre passagère */
@@ -1522,7 +1599,7 @@ static void fit_window(int v)
         v = MIN(v, g.width - ex);
         v = MIN(v, (int)((g.height - ey) * r));
     }
-    v = MAX(v, 240);
+    v = MAX(v, side_shown() ? 480 : 240);
     int w = v + ex, h = (int)(v / r + 0.5) + ey;
     gtk_window_set_default_size(app.win, w, h);
     fit_seen(w, h);
@@ -1558,7 +1635,7 @@ static gboolean fit_resized(gpointer p)
         if (!gtk_window_is_fullscreen(app.win) && !gtk_window_is_maximized(app.win)) cfg.fit = FALSE;   /* ancrée */
         return G_SOURCE_REMOVE;
     }
-    double r = gtk_aspect_frame_get_ratio(GTK_ASPECT_FRAME(ui.frame));
+    double r = fit_ratio();
     int vw = gtk_widget_get_width(ui.overlay), vh = gtk_widget_get_height(ui.overlay), byh = (int)(vh * r + 0.5);
     gboolean dw = w != fit.seen_w, dh = h != fit.seen_h;
     fit.v = dw && !dh ? vw : dh && !dw ? byh : MAX(vw, byh);
@@ -1590,7 +1667,7 @@ static int fit_corner(double x, double y)
 {
     if (!fit_free_window()) return -1;
     double W = gtk_widget_get_width(ui.overlay), H = gtk_widget_get_height(ui.overlay);
-    double r = gtk_aspect_frame_get_ratio(GTK_ASPECT_FRAME(ui.frame)), bx = 0, by = 0, g = 18;
+    double r = fit_ratio(), bx = 0, by = 0, g = 18;
     if (W > H * r) bx = (W - H * r) / 2; else by = (H - W / r) / 2;
     for (int k = 0; k < 2; k++, bx = by = 0) {
         gboolean l = ABS(x - bx) <= g, rr = ABS(x - (W - bx)) <= g, t = ABS(y - by) <= g, b = ABS(y - (H - by)) <= g;
@@ -1688,7 +1765,7 @@ static void on_fit_update(GtkGestureDrag *d, double ox, double oy, gpointer ud)
         return;
     }
     if (!fit.drag || (ABS(ox) < 3 && ABS(oy) < 3)) return;
-    double r = gtk_aspect_frame_get_ratio(GTK_ASPECT_FRAME(ui.frame));
+    double r = fit_ratio();
     double vw = fit.x0 + ox + fit.dx, vh = fit.y0 + oy + fit.dy;
     fit.v = (int)MAX(vw, vh * r);
     cfg.fit = TRUE;
@@ -1756,7 +1833,7 @@ static void bar_compact(void)
 {
     static const struct { int id, full; const char *ico; } B[] = {
         { 1, S_btn_list, "☰" }, { 4, S_btn_guide, "☷" }, { 5, S_btn_lang, "♫" }, { 6, S_btn_rec, "●" },
-        { 8, S_btn_recs, "▤" }, { 10, S_btn_full, "⛶" }, { 11, S_btn_settings, "⚙" } };
+        { 8, S_btn_recs, "▤" }, { 13, S_btn_side, "◫" }, { 10, S_btn_full, "⛶" }, { 11, S_btn_settings, "⚙" } };
     int w = gtk_widget_get_width(bar_sw);
     if (!ui.compact) gtk_widget_measure(ui.bar, GTK_ORIENTATION_HORIZONTAL, -1, &ui.bar_full, NULL, NULL, NULL);
     if (w <= 1 || !gtk_widget_get_visible(bar_sw)) return;
@@ -2020,6 +2097,7 @@ static gboolean on_key(GtkEventControllerKey *c, guint kv, guint code, GdkModifi
     }
     case GDK_KEY_x: case GDK_KEY_Green: act_pip(NULL); return TRUE;
     case GDK_KEY_w: pip_swap(NULL); return TRUE;
+    case GDK_KEY_j: side_toggle(NULL); return TRUE;
     case GDK_KEY_Tab: if (app.pip_idx >= 0) set_sound(!app.sound_on_pip); return TRUE;
     case GDK_KEY_m: toggle_mute(); return TRUE;
     case GDK_KEY_s: case GDK_KEY_AudioStop: stop_user(); return TRUE;
@@ -2116,6 +2194,7 @@ static void km_run(int act, gboolean rep)
     case KA_INFO: show_hud_for(cfg.hud_secs > 0 ? cfg.hud_secs : 3); break;
     case KA_PIP: act_pip(NULL); break;
     case KA_SWAP: pip_swap(NULL); break;
+    case KA_SIDE: side_toggle(NULL); break;
     case KA_AUDIO: cycle_audio(); break;
     case KA_SUBS: {
         char *s = tracks_cycle_spu(app_sound_player());
@@ -2297,6 +2376,15 @@ static void act_choice(gpointer p)
 
 static void act_hide_ui(gpointer p) { (void)p; ui.ui_hidden = !ui.ui_hidden; ui.peek = FALSE; apply_visibility(); fit_refresh(); }
 
+void app_show_about(GtkWindow *parent)
+{
+    char *t = TF(S_about_text, "https://github.com/" UPD_REPO "/issues", "https://popov2026.github.io/VlcMaster-V2/");
+    ui_links(parent, T(S_about_title), APP_NAME " " APP_VERSION, t);
+    g_free(t);
+}
+
+static void act_about(gpointer p) { (void)p; app_show_about(app.win); }
+
 static void video_menu(double x, double y)
 {
     menu_x = x;
@@ -2307,6 +2395,7 @@ static void video_menu(double x, double y)
     menu_add(m, T(S_btn_lang), act_lang, NULL, NULL);
     if (app.cur >= 0) menu_add(m, T(S_ctx_rec), act_rec, NULL, NULL);
     menu_add(m, T(S_btn_pip), act_pip, NULL, NULL);
+    menu_add(m, T(side_shown() ? S_side_off : S_side_on), side_toggle, NULL, NULL);
     menu_add(m, T(S_btn_full), act_full, NULL, NULL);
     if (app.cur >= 0 && ui.playing && !app.live_paused) menu_add(m, T(S_menu_stop), act_stop, NULL, NULL);
     menu_add_separator(m);
@@ -2328,6 +2417,8 @@ static void video_menu(double x, double y)
         menu_add(m, l, act_size, GINT_TO_POINTER(i + 1), NULL);
         g_free(l);
     }
+    menu_add_separator(m);
+    menu_add(m, T(S_about_title), act_about, NULL, NULL);
     menu_popup_at(m, x, y);
 }
 
@@ -2335,10 +2426,14 @@ static void on_video_click(GtkGestureClick *g, int n, double x, double y, gpoint
 {
     (void)ud;
     guint btn = gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(g));
+    GtkWidget *w = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(g));
+    graphene_point_t in = GRAPHENE_POINT_INIT((float)x, (float)y), out;
+    if (gtk_widget_compute_point(w, ui.overlay, &in, &out)) { x = out.x; y = out.y; }
     if (btn == GDK_BUTTON_SECONDARY) { video_menu(x, y); return; }
     if (btn != GDK_BUTTON_PRIMARY) return;
     if (n == 2) toggle_fullscreen();
     else show_hud();
+    if (n == 1 && w == ui.frame && side_shown() && app.sound_on_pip) set_sound(FALSE);   /* le son suit l'image cliquée */
     gtk_widget_grab_focus(ui.overlay);
 }
 
@@ -2348,7 +2443,8 @@ static void on_pip_click(GtkGestureClick *g, int n, double x, double y, gpointer
     guint btn = gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(g));
     gtk_gesture_set_state(GTK_GESTURE(g), GTK_EVENT_SEQUENCE_CLAIMED);   /* ne pas transmettre à l'image principale */
     if (btn == GDK_BUTTON_SECONDARY) pip_menu(ui.pip_box);
-    else set_sound(!app.sound_on_pip);
+    else if (!side_shown()) set_sound(!app.sound_on_pip);
+    else if (!app.sound_on_pip) set_sound(TRUE);
 }
 
 static gboolean on_scroll(GtkEventControllerScroll *c, double dx, double dy, gpointer ud)
@@ -2375,6 +2471,7 @@ static void on_btn(GtkButton *b, gpointer ud)
     case 10: toggle_fullscreen(); break;
     case 11: settings_window_show(); break;
     case 12: app_show_keys(); break;
+    case 13: side_toggle(NULL); break;
     }
 }
 
@@ -2410,6 +2507,8 @@ static const char *CSS =
     "button.tsbadge.paused { background: rgba(16,17,22,0.92); }\n"
     ".pip { border: 2px solid rgba(255,255,255,0.35); background: black; }\n"
     ".pip.active { border-color: #ffb300; }\n"
+    ".sideimg { border: 2px solid rgba(255,255,255,0.35); }\n"
+    ".sideimg.active { border-color: #ffb300; }\n"
     ".pip .piplbl { color: white; background: rgba(0,0,0,0.6); padding: 2px 6px; font-size: 9pt; }\n"
     ".chname { font-weight: bold; }\n"
     ".chprog { font-size: 9pt; opacity: 0.7; }\n"
@@ -2524,7 +2623,11 @@ static void build_ui(void)
     ui.frame = gtk_aspect_frame_new(0.5f, 0.5f, 16.0f / 9, FALSE);
     ui.pic = gtk_picture_new();
     gtk_aspect_frame_set_child(GTK_ASPECT_FRAME(ui.frame), ui.pic);
-    gtk_overlay_set_child(GTK_OVERLAY(ui.overlay), ui.frame);
+    /* l'image est posée sur un fond vide : en côte à côte, on_side_position lui donne la moitié gauche */
+    GtkWidget *base = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    gtk_overlay_set_child(GTK_OVERLAY(ui.overlay), base);
+    gtk_overlay_add_overlay(GTK_OVERLAY(ui.overlay), ui.frame);
+    g_signal_connect(ui.overlay, "get-child-position", G_CALLBACK(on_side_position), NULL);
     gtk_paned_set_end_child(GTK_PANED(ui.paned), ui.overlay);
     gtk_paned_set_shrink_end_child(GTK_PANED(ui.paned), FALSE);
 
@@ -2578,10 +2681,6 @@ static void build_ui(void)
     /* encart PIP */
     ui.pip_box = gtk_overlay_new();
     gtk_widget_add_css_class(ui.pip_box, "pip");
-    gtk_widget_set_margin_start(ui.pip_box, 16);
-    gtk_widget_set_margin_end(ui.pip_box, 16);
-    gtk_widget_set_margin_top(ui.pip_box, 16);
-    gtk_widget_set_margin_bottom(ui.pip_box, 16);
     ui.pip_frame = gtk_aspect_frame_new(0.5f, 0.5f, 16.0f / 9, FALSE);
     ui.pip_pic = gtk_picture_new();
     gtk_aspect_frame_set_child(GTK_ASPECT_FRAME(ui.pip_frame), ui.pip_pic);
@@ -2596,16 +2695,20 @@ static void build_ui(void)
     gtk_overlay_add_overlay(GTK_OVERLAY(ui.pip_box), ui.pip_lbl);
     gtk_widget_set_visible(ui.pip_box, FALSE);
     gtk_overlay_add_overlay(GTK_OVERLAY(ui.overlay), ui.pip_box);
+    gtk_widget_insert_after(ui.pip_box, ui.overlay, ui.frame);      /* sous les messages et les informations */
     place_pip();
     GtkGesture *pg = gtk_gesture_click_new();
     gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(pg), 0);
     g_signal_connect(pg, "pressed", G_CALLBACK(on_pip_click), NULL);
     gtk_widget_add_controller(ui.pip_box, GTK_EVENT_CONTROLLER(pg));
 
-    GtkGesture *vg = gtk_gesture_click_new();
-    gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(vg), 0);
-    g_signal_connect(vg, "pressed", G_CALLBACK(on_video_click), NULL);
-    gtk_widget_add_controller(ui.frame, GTK_EVENT_CONTROLLER(vg));
+    GtkWidget *vw[2] = { ui.frame, base };                 /* l'image, et le noir autour des deux images */
+    for (int i = 0; i < 2; i++) {
+        GtkGesture *vg = gtk_gesture_click_new();
+        gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(vg), 0);
+        g_signal_connect(vg, "pressed", G_CALLBACK(on_video_click), NULL);
+        gtk_widget_add_controller(vw[i], GTK_EVENT_CONTROLLER(vg));
+    }
     GtkEventController *sc = gtk_event_controller_scroll_new(GTK_EVENT_CONTROLLER_SCROLL_VERTICAL);
     g_signal_connect(sc, "scroll", G_CALLBACK(on_scroll), NULL);
     gtk_widget_add_controller(ui.overlay, sc);
@@ -2636,6 +2739,7 @@ static void build_ui(void)
     ui.btn_lang = bar_button(T(S_btn_lang), 5, "V, U");
     ui.btn_rec = bar_button(T(S_btn_rec), 6, "R");
     ui.btn_pip = bar_button(T(S_btn_pip), 7, "X");
+    bar_button(T(S_btn_side), 13, "J");
     bar_button(T(S_btn_recs), 8, "E");
     ui.btn_mute = bar_button(T(S_btn_sound), 9, "M");
     ui.vol = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0, 150, 1);

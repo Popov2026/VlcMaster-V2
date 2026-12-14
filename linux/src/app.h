@@ -58,6 +58,7 @@ typedef struct {
     gboolean autoplay;                           /* lancer la lecture au démarrage (dernière chaîne ou première de la liste) */
     gboolean thin;                               /* bordure fine : fenêtre sans barre de titre (B) */
     gboolean thin_bar;                           /* en bordure fine, barre de commandes masquée (survol du bas) */
+    gboolean pip_side;                           /* deux images côte à côte au lieu de l'encart (J) */
     gboolean pip_on;                             /* encart ouvert : rouvert au démarrage sur pip_last */
     char *pip_last;
     int hud_secs;                                /* durée du HUD en secondes, 0 = jamais */
@@ -111,6 +112,7 @@ const char *net_user_agent(void);
 typedef struct VideoOut VideoOut;
 /* pic : image GTK ; frame : cadre d'aspect (ratio) ; max_h : hauteur maxi décodée. */
 VideoOut *video_new(GtkPicture *pic, GtkAspectFrame *frame, int max_h);
+void video_set_max_h(VideoOut *v, int max_h);
 void video_attach(VideoOut *v, libvlc_media_player_t *mp);
 void video_set_media(VideoOut *v, libvlc_media_t *m);
 void video_update_aspect(VideoOut *v);           /* format choisi ou d'après la piste vidéo */
@@ -142,6 +144,7 @@ void app_refresh_guide(gboolean force);
 void app_options_changed(gboolean playlist_changed);
 void app_rec_changed(void);                      /* enregistrements commencés / finis */
 void app_start_pip(int idx);
+void app_show_about(GtkWindow *parent);
 libvlc_media_t *app_new_media(const char *url, gboolean small);
 void app_apply_deinterlace(libvlc_media_player_t *mp);
 libvlc_media_player_t *app_sound_player(void);
@@ -189,7 +192,7 @@ void pad_init(void);
 const char *pad_name(void);                     /* manette branchée (son nom), ou NULL */
 /* ---- keymap.c : rôle des touches et des boutons ------------------------- */
 enum { KA_NONE, KA_OK, KA_CHUP, KA_CHDOWN, KA_LAST, KA_VOLUP, KA_VOLDOWN, KA_MUTE, KA_PAUSE, KA_STOP, KA_LIVE, KA_GUIDE, KA_RECS,
-       KA_RECORD, KA_INFO, KA_PIP, KA_SWAP, KA_AUDIO, KA_SUBS, KA_FULL, KA_BACK, KA_LIST, KA_SETTINGS, KA_SIZE, KA_COUNT };
+       KA_RECORD, KA_INFO, KA_PIP, KA_SWAP, KA_AUDIO, KA_SUBS, KA_FULL, KA_BACK, KA_LIST, KA_SETTINGS, KA_SIZE, KA_SIDE, KA_COUNT };
 #define KM_PAD  0x80000000u                      /* | numéro du bouton (bit de PAD_*) */
 #define KM_CODE 0x40000000u                      /* | code d'une touche sans nom ; sinon : touche GDK en minuscule */
 int km_user(guint id);
@@ -221,6 +224,7 @@ void menu_add_separator(GtkWidget *menu);
 void menu_popup(GtkWidget *menu);
 void menu_popup_at(GtkWidget *menu, double x, double y);
 gboolean menu_any_open(void);
+void ui_links(GtkWindow *parent, const char *title, const char *head, const char *msg);
 void ui_message(GtkWindow *parent, const char *title, const char *msg);
 /* Question oui / non ; fn(data) si l'utilisateur choisit ok_label. */
 void ui_confirm(GtkWindow *parent, const char *title, const char *msg, const char *ok_label, MenuFn fn, gpointer data,

@@ -41,6 +41,13 @@
 "pip_sound_to_pip" = "Som do recorte";
 "pip_sound_to_main" = "Som da imagem principal";
 "pip_move" = "Mover o recorte";
+"side_on" = "Duas imagens lado a lado";
+"side_off" = "Voltar ao recorte";
+"side_sound_left" = "Som: imagem da esquerda";
+"side_sound_right" = "Som: imagem da direita";
+"btn_side" = "◫ Lado a lado";
+"about_title" = "Acerca de e contacto";
+"about_text" = "Leitor de TV gratuito e independente para sintonizadores HDHomeRun.\n\nPerguntas, erros e pedidos:\n%1$@\n\nPágina do projeto:\n%2$@";
 "pip_close" = "Fechar o recorte";
 "pip_sound_pip" = "Som: recorte";
 "pip_sound_main" = "Som: imagem principal";
@@ -142,7 +149,7 @@
 "set_updchk" = "Avisar de novas versões";
 "set_updnow" = "Verificar agora";
 "keys_title" = "Atalhos de teclado";
-"keys_help" = "↑ ↓ ou Página ↑ ↓: canal anterior / seguinte\n0–9: número do canal    ⌫: último canal visto\n← → ou roda: volume    M: sem som\nEspaço: pausa / reproduzir    X: parar    D: voltar ao direto\n⌘1 … ⌘5: lista guardada 1 a 5\nF ou duplo clique: ecrã inteiro    Esc: sair\nC: lista de canais    H: ocultar / mostrar a interface\nI: informações    G: guia de TV    E: gravações    R: gravar\nL: idiomas    V: faixa de áudio seguinte    U: legendas seguintes\nP: imagem na imagem    A: em primeiro plano    B: margem fina\nZ: tamanho predefinido seguinte    T: sintonizador    S: definições";
+"keys_help" = "↑ ↓ ou Página ↑ ↓: canal anterior / seguinte\n0–9: número do canal    ⌫: último canal visto\n← → ou roda: volume    M: sem som\nEspaço: pausa / reproduzir    X: parar    D: voltar ao direto\n⌘1 … ⌘5: lista guardada 1 a 5\nF ou duplo clique: ecrã inteiro    Esc: sair\nC: lista de canais    H: ocultar / mostrar a interface\nI: informações    G: guia de TV    E: gravações    R: gravar\nL: idiomas    V: faixa de áudio seguinte    U: legendas seguintes\nP: imagem na imagem    J: duas imagens lado a lado\nW: trocar as imagens    Tab: som da outra imagem\nA: em primeiro plano    B: margem fina\nZ: tamanho predefinido seguinte    T: sintonizador    S: definições";
 "menu_hide_ui" = "Ocultar a interface";
 "no_last_channel" = "Nenhum outro canal visto antes deste";
 "set_thin_bar" = "Com margem fina, ocultar a barra de comandos (passar em baixo)";
@@ -315,6 +322,7 @@
 "km_act_back" = "Voltar";
 "km_act_list" = "Mostrar / ocultar a lista";
 "km_act_settings" = "Definições";
+"km_act_side" = "Duas imagens lado a lado";
 "km_act_size" = "Tamanho de imagem seguinte";
 "km_act_last" = "Último canal visto";
 "km_tab" = "Comando / telecomando";

@@ -185,6 +185,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
             section(L("set_cat_tuner")),
             NSStackView(views: [UI.button(L("set_tuner_btn"), self, #selector(openTuner)), help(L("set_tuner_help"))]),
             NSStackView(views: [updChk, UI.button(L("set_updnow"), self, #selector(checkNow))]),
+            UI.button(L("about_title"), self, #selector(about)),
         ]
         let st = NSStackView(views: views)
         st.orientation = .vertical
@@ -406,6 +407,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
 
     @objc private func openTuner() { AppDelegate.shared.showTuner() }
 
+    @objc private func about() { AppDelegate.shared.menuAbout() }
     @objc private func checkNow() { AppDelegate.shared.mainWC.checkUpdates(manual: true) }
 
     @objc private func cancel() { window?.close() }

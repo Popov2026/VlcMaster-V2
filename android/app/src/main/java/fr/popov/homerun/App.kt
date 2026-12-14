@@ -140,6 +140,10 @@ class Prefs(val sp: SharedPreferences) {
     var pipOn: Boolean
         get() = sp.getBoolean("pip_open", false)
         set(v) = sp.edit().putBoolean("pip_open", v).apply()
+    /** Deux images côte à côte au lieu de l'encart (J). */
+    var pipSide: Boolean
+        get() = sp.getBoolean("pip_side", false)
+        set(v) = sp.edit().putBoolean("pip_side", v).apply()
     var pipLast: String
         get() = sp.getString("pip_channel", "")!!
         set(v) = sp.edit().putString("pip_channel", v).apply()

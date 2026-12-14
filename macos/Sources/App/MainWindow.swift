@@ -148,7 +148,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     private let listScroll = NSScrollView()
     private let table = NSTableView()
     private let video = VideoContainer(frame: .zero)
-    private var fitRatio: CGFloat = 16.0 / 9      // proportions de l'image affichée
+    private var imgRatio: CGFloat = 16.0 / 9      // proportions de l'image affichée
+    /** Proportions de la zone des images : deux 16:9 l'une à côté de l'autre, sinon celles de l'image. */
+    private var fitRatio: CGFloat { sideOn ? 32.0 / 9 : imgRatio }
     private var fitWidth: CGFloat = 0             // largeur de l'image choisie à la souris (0 : pas encore connue)
     private var fitSideX = false, fitSideY = false, onCornerCursor = false
     private let osd = UI.label("", size: 15)
@@ -335,6 +337,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         langBtn = add(L("btn_lang"), #selector(showLangMenu), "L · V · U")
         recBtn = add(L("btn_rec"), #selector(recordClicked), "R")
         pipBtn = add(L("btn_pip"), #selector(pipClicked), "P")
+        _ = add(L("btn_side"), #selector(toggleSide), "J")
         _ = add(L("btn_recs"), #selector(openRecordings), "E")
         _ = add(L("btn_full"), #selector(toggleFullScreen), "F")
         sizeBtn = add(L("btn_size"), #selector(sizeClicked), L("size_menu") + " (Z · ⌥ = " + L("size_list") + ")")
@@ -421,6 +424,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
     private func layoutVideo() {
         let b = video.bounds
+        if sideOn, let p = pip {                                               // côte à côte : deux 16:9 au milieu de la zone
+            let e: CGFloat = 3                                                 // liseré de l'image qui a le son
+            let half = floor(b.width / 2)
+            var w = half, h = (w - 2 * e) * 9 / 16 + 2 * e
+            if h > b.height { h = b.height; w = (h - 2 * e) * 16 / 9 + 2 * e }
+            let y = floor((b.height - h) / 2)
+            main.view.frame = NSRect(x: half - w, y: y, width: w, height: h)
+            p.view.frame = NSRect(x: half, y: y, width: w, height: h)
+            return
+        }
         if main.view.superview === video { main.view.frame = b }
         guard let p = pip else { return }
         let w = max(120, b.width * CGFloat(Prefs.pipSize) / 100), h = w * 9 / 16, m: CGFloat = 16
@@ -985,6 +998,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         m.addItem(dei)
         m.addItem(.separator())
         m.addItem(ClosureMenuItem(L("btn_pip")) { [weak self] in self?.pipClicked() })
+        m.addItem(ClosureMenuItem(L("side_on") + "  (J)", checked: sideOn) { [weak self] in self?.toggleSide() })
         m.addItem(ClosureMenuItem(L("btn_full")) { [weak self] in self?.toggleFullScreen() })
         let szi = NSMenuItem(title: L("size_menu"), action: nil, keyEquivalent: "")
         szi.submenu = sizeMenu()
@@ -994,6 +1008,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         m.addItem(ClosureMenuItem(L("menu_hide_ui") + "  (H)", checked: uiHidden) { [weak self] in self?.toggleInterface() })
         m.addItem(.separator())
         m.addItem(ClosureMenuItem(L("keys_title") + "  (F1)") { [weak self] in self?.showKeys() })
+        m.addItem(ClosureMenuItem(L("about_title")) { AppDelegate.shared.menuAbout() })
         return m
     }
 
@@ -1005,6 +1020,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         pip?.setVolume(soundOnPip ? v : 0)
         pip?.view.layer?.borderColor = (soundOnPip ? NSColor.systemOrange : NSColor.white.withAlphaComponent(0.7)).cgColor
         pip?.view.layer?.borderWidth = soundOnPip ? 3 : 1
+        main.view.layer?.borderColor = (soundOnPip ? NSColor.white.withAlphaComponent(0.7) : NSColor.systemOrange).cgColor
+        main.view.layer?.borderWidth = sideOn ? (soundOnPip ? 1 : 3) : 0
     }
 
     /** Badges TV / PIP de la liste à refaire (PIP ouvert, fermé, son déplacé, chaîne changée). */
@@ -1207,6 +1224,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
             let p = TVPlayer()
             p.view.onClick = { [weak self] _ in self?.setSound(pip: true) }
             p.view.onDoubleClick = { [weak self] in self?.swapPip() }
+            p.view.onCorner = { [weak self] e in self?.sideOn == true && self?.dragCorner(e) == true }
             p.view.onRightClick = { [weak self] e in
                 guard let self = self else { return }
                 NSMenu.popUpContextMenu(self.pipMenu(), with: e, for: p.view)
@@ -1230,7 +1248,28 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         pip?.play(ch.url)
         applyVolumes()
         layoutVideo()
+        if sideOn { fitApply() }
         pipListChanged()
+    }
+
+    /** Deux images de même taille côte à côte (pas quand l'image principale est dans sa fenêtre flottante). */
+    private var sideOn: Bool { pip != nil && Prefs.pipSide && floatPanel == nil }
+
+    /** J : côte à côte, ou retour à l'encart.  PIP fermé : l'ouvre ainsi, sur sa dernière chaîne ou la suivante.   (↔ SideToggle) */
+    @objc func toggleSide() {
+        if pip == nil {
+            guard !channels.isEmpty else { return }
+            let i = channels.firstIndex { $0.url == current?.url } ?? -1
+            let last = channels.first { $0.url == Prefs.pipLast && $0.url != current?.url }
+            Prefs.pipSide = true
+            openPip(last ?? channels[(i + 1) % channels.count])
+            return
+        }
+        Prefs.pipSide.toggle()
+        applyVolumes()
+        layoutVideo()
+        fitApply()
+        showOSD(Prefs.pipSide ? L("side_on") : L("pip_title"))
     }
 
     /** Encart resté ouvert la dernière fois : rouvert sur sa chaîne.   (↔ PipResume) */
@@ -1248,6 +1287,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         pipChannel = nil
         soundOnPip = false
         applyVolumes()
+        layoutVideo()
+        if forget, Prefs.pipSide { fitApply() }
         pipListChanged()
     }
 
@@ -1256,7 +1297,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         soundOnPip = toPip
         applyVolumes()
         pipListChanged()
-        showOSD(toPip ? L("pip_sound_pip") : L("pip_sound_main"))
+        showOSD(sideOn ? L(toPip ? "side_sound_right" : "side_sound_left") : toPip ? L("pip_sound_pip") : L("pip_sound_main"))
     }
 
     /** Inverse les chaînes de l'image principale et de l'encart. */
@@ -1295,7 +1336,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
                 m.addItem(ClosureMenuItem("   " + ch.label) { [weak self] in self?.openPip(ch) })
             }
         } else {
-            m.addItem(ClosureMenuItem(soundOnPip ? L("pip_sound_to_main") : L("pip_sound_to_pip")) { [weak self] in
+            m.addItem(ClosureMenuItem(sideOn ? L(soundOnPip ? "side_sound_left" : "side_sound_right") : soundOnPip ? L("pip_sound_to_main") : L("pip_sound_to_pip")) { [weak self] in
                 guard let self = self else { return }
                 self.setSound(pip: !self.soundOnPip)
             })
@@ -1304,12 +1345,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
             change.submenu = channelsMenu { [weak self] ch in self?.openPip(ch) }
             m.addItem(change)
             m.addItem(ClosureMenuItem(L("pip_swap")) { [weak self] in self?.swapPip() })
-            m.addItem(ClosureMenuItem(L("pip_move")) { [weak self] in
+            m.addItem(ClosureMenuItem(L("side_on") + "  (J)", checked: Prefs.pipSide) { [weak self] in self?.toggleSide() })
+            if !Prefs.pipSide { m.addItem(ClosureMenuItem(L("pip_move")) { [weak self] in
                 guard let self = self else { return }
                 self.pipCorner = (self.pipCorner + 1) % 4
                 Prefs.pipCorner = self.pipCorner
                 self.layoutVideo()
-            })
+            }) }
             let sz = NSMenuItem(title: L("pip_size_menu"), action: nil, keyEquivalent: "")
             let sm = NSMenu()
             for v in stride(from: 15, through: 50, by: 5) {
@@ -1319,7 +1361,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
                 })
             }
             sz.submenu = sm
-            m.addItem(sz)
+            if !Prefs.pipSide { m.addItem(sz) }
             m.addItem(ClosureMenuItem(L("pip_close")) { [weak self] in self?.closePip() })
         }
         m.addItem(.separator())
@@ -1361,6 +1403,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         main.view.autoresizingMask = [.width, .height]
         p.contentView?.addSubview(main.view)
         floatPanel = p
+        applyVolumes()
+        layoutVideo()
         p.orderFrontRegardless()
     }
 
@@ -1379,6 +1423,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         main.view.autoresizingMask = []
         video.addSubview(main.view, positioned: .below, relativeTo: nil)
         floatPanel = nil
+        applyVolumes()
         layoutVideo()
     }
 
@@ -1642,8 +1687,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
     /** Chaque seconde : les proportions de l'image ont-elles changé (autre chaîne, format choisi) ? */
     @objc private func fitTick() {
-        guard let r = main.imageRatio, abs(r - fitRatio) > 0.004 else { return }
-        fitRatio = r
+        guard let r = main.imageRatio, abs(r - imgRatio) > 0.004 else { return }
+        imgRatio = r
         fitApply()
     }
 
@@ -1882,6 +1927,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         case .list: toggleList()
         case .settings: openSettings()
         case .size: nextSize()
+        case .side: toggleSide()
         }
     }
 
@@ -1926,6 +1972,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         case 124: changeVolume(5); return true       // →
         case 51: playLast(); return true             // Retour arrière
         case 122: showKeys(); return true            // F1
+        case 48:                                     // Tab : le son à l'autre image
+            guard pip != nil else { return false }
+            setSound(pip: !soundOnPip)
+            return true
         case 53:                                     // Échap
             if fullScreen { toggleFullScreen(); return true }
             return false
@@ -1963,6 +2013,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         case "r": recordClicked()
         case "e": openRecordings()
         case "p": pipClicked()
+        case "j": toggleSide()
+        case "w": if pip != nil { swapPip() }
         case "t": AppDelegate.shared.showTuner()
         case "s": openSettings()
         default: return false

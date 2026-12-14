@@ -9,7 +9,7 @@ enum { KM_PAD = 1, KM_KEY, KM_APP, KM_HID, KM_MCE };                 /* manette,
 
 enum { KA_NONE, KA_OK, KA_CHUP, KA_CHDOWN, KA_LAST, KA_VOLUP, KA_VOLDOWN, KA_MUTE, KA_PAUSE, KA_STOP, KA_LIVE, KA_FWD, KA_REW,
        KA_GUIDE, KA_RECS, KA_RECORD, KA_INFO, KA_PIP, KA_SWAP, KA_AUDIO, KA_SUBS, KA_FULL, KA_BACK, KA_LIST, KA_SETTINGS,
-       KA_SIZE, KA_COUNT };
+       KA_SIZE, KA_SIDE, KA_COUNT };
 static const struct { const wchar_t *id, *label; } KM_ACT[KA_COUNT] = {
     { L"none", L"non affecté" },                     { L"ok", L"OK : liste des chaînes, valider" },
     { L"chup", L"Chaîne suivante" },                 { L"chdown", L"Chaîne précédente" },
@@ -24,7 +24,7 @@ static const struct { const wchar_t *id, *label; } KM_ACT[KA_COUNT] = {
     { L"audio", L"Langue audio" },                   { L"subs", L"Sous-titres" },
     { L"full", L"Plein écran" },                     { L"back", L"Retour" },
     { L"list", L"Afficher / masquer la liste" },     { L"settings", L"Paramètres" },
-    { L"size", L"Taille d'image suivante" },
+    { L"size", L"Taille d'image suivante" },          { L"side", L"Deux images côte à côte" },
 };
 
 typedef struct { unsigned id; int act; } KmRow;
@@ -39,7 +39,7 @@ static const KmRow KM_DEF[] = {
     { KMID(KM_KEY, VK_LEFT), KA_CHDOWN }, { KMID(KM_KEY, VK_PRIOR), KA_CHDOWN }, { KMID(KM_KEY, VK_UP), KA_VOLUP },
     { KMID(KM_KEY, VK_DOWN), KA_VOLDOWN }, { KMID(KM_KEY, 'M'), KA_MUTE }, { KMID(KM_KEY, VK_SPACE), KA_PAUSE },
     { KMID(KM_KEY, 'S'), KA_STOP }, { KMID(KM_KEY, 'D'), KA_LIVE }, { KMID(KM_KEY, 'G'), KA_GUIDE }, { KMID(KM_KEY, 'E'), KA_RECS },
-    { KMID(KM_KEY, 'R'), KA_RECORD }, { KMID(KM_KEY, 'I'), KA_INFO }, { KMID(KM_KEY, 'X'), KA_PIP }, { KMID(KM_KEY, 'W'), KA_SWAP },
+    { KMID(KM_KEY, 'R'), KA_RECORD }, { KMID(KM_KEY, 'I'), KA_INFO }, { KMID(KM_KEY, 'X'), KA_PIP }, { KMID(KM_KEY, 'W'), KA_SWAP }, { KMID(KM_KEY, 'J'), KA_SIDE },
     { KMID(KM_KEY, 'V'), KA_AUDIO }, { KMID(KM_KEY, 'U'), KA_SUBS }, { KMID(KM_KEY, 'F'), KA_FULL }, { KMID(KM_KEY, VK_F11), KA_FULL },
     { KMID(KM_KEY, VK_ESCAPE), KA_BACK }, { KMID(KM_KEY, VK_BACK), KA_LAST }, { KMID(KM_KEY, 'L'), KA_LIST },
     { KMID(KM_KEY, 'P'), KA_SETTINGS }, { KMID(KM_KEY, VK_F2), KA_SETTINGS }, { KMID(KM_KEY, 'T'), KA_SIZE },
@@ -196,6 +196,7 @@ static void KmRun(int act, int rep)
     case KA_LIST: HandleKey('L'); break;
     case KA_SETTINGS: OpenSettings(-1); break;
     case KA_SIZE: HandleKey('T'); break;
+    case KA_SIDE: SideToggle(); break;
     }
 }
 

@@ -13,6 +13,8 @@
 #define UPD_REPO L"Popov2026/VlcMaster-V2"
 #define UPD_API  L"https://api.github.com/repos/" UPD_REPO L"/releases/latest"
 #define UPD_PAGE L"https://github.com/" UPD_REPO L"/releases/latest"
+#define ABOUT_ISSUES L"https://github.com/" UPD_REPO L"/issues"
+#define ABOUT_SITE   L"https://popov2026.github.io/VlcMaster-V2/"
 
 typedef struct { int ok, manual; wchar_t tag[32], page[512], zip[512], err[256]; } UpdInfo;
 static UpdInfo g_upd;
@@ -173,4 +175,33 @@ static void BannerCreate(HWND main)
 {
     g_banner = CreateWindowExW(0, L"HrpBanner", NULL, WS_CHILD | WS_CLIPCHILDREN, 0, 0, 10, 10, main, NULL, g_hi, NULL);
     if (g_banner) EnumChildWindows(g_banner, SetFontProc, (LPARAM)g_font);
+}
+
+/* ------------------------------------------------------------------ */
+/* À propos et contact                                                  */
+/* ------------------------------------------------------------------ */
+static HRESULT CALLBACK AboutProc(HWND h, UINT msg, WPARAM w, LPARAM l, LONG_PTR ref)
+{
+    (void)w; (void)ref;
+    if (msg == TDN_HYPERLINK_CLICKED) ShellExecuteW(h, L"open", (const wchar_t *)l, NULL, NULL, SW_SHOWNORMAL);
+    return S_OK;
+}
+
+/* Version, à quoi sert l'appli, où poser une question ou signaler un bug. */
+static void ShowAbout(HWND owner)
+{
+    wchar_t t[700], head[80];
+    swprintf(head, 80, L"%ls %ls", APP_NAME, APP_VER);
+    swprintf(t, 700, TR(L"Lecteur TV gratuit et indépendant pour les tuners HDHomeRun.\n\nQuestions, bugs et demandes :\n%ls\n\nPage du projet :\n%ls"),
+             L"<a href=\"" ABOUT_ISSUES L"\">" ABOUT_ISSUES L"</a>", L"<a href=\"" ABOUT_SITE L"\">" ABOUT_SITE L"</a>");
+    TASKDIALOGCONFIG c; memset(&c, 0, sizeof c);
+    c.cbSize = sizeof c; c.hwndParent = owner; c.hInstance = g_hi;
+    c.dwFlags = TDF_ENABLE_HYPERLINKS | TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW | TDF_SIZE_TO_CONTENT;
+    c.dwCommonButtons = TDCBF_CLOSE_BUTTON;
+    c.pszWindowTitle = TR(L"À propos et contact"); c.pszMainIcon = MAKEINTRESOURCEW(1);
+    c.pszMainInstruction = head; c.pszContent = t; c.pfCallback = AboutProc;
+    /* comctl32 version 6 (manifeste activé au démarrage) : l'import direct viserait la version 5 et empêcherait le lancement */
+    typedef HRESULT (WINAPI *TdFn)(const TASKDIALOGCONFIG *, int *, int *, BOOL *);
+    TdFn td = (TdFn)(void *)GetProcAddress(LoadLibraryW(L"comctl32.dll"), "TaskDialogIndirect");
+    if (!td || FAILED(td(&c, NULL, NULL, NULL))) ShellExecuteW(owner, L"open", ABOUT_SITE, NULL, NULL, SW_SHOWNORMAL);
 }

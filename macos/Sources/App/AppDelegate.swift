@@ -171,6 +171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func menuSpu() { mainWC.cycleSpu() }
     @objc private func menuRec() { mainWC.recordClicked() }
     @objc private func menuPip() { mainWC.pipClicked() }
+    @objc private func menuSide() { mainWC.toggleSide() }
     @objc private func menuFloat() { mainWC.toggleFloating() }
     @objc private func menuFull() { mainWC.toggleFullScreen() }
     @objc private func menuTopmost() { mainWC.toggleTopmost() }
@@ -178,11 +179,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func menuSize() { mainWC.nextSize() }
     @objc private func menuReload() { mainWC.loadPlaylist() }
 
-    @objc private func menuAbout() {
-        NSApp.orderFrontStandardAboutPanel(options: [
-            .applicationName: "HomeRun Player",
-            .credits: NSAttributedString(string: "HDHomeRun · VLCKit (LGPL 2.1)\nhttps://github.com/\(Updater.repo)"),
-        ])
+    /** À propos : à quoi sert l'appli, où poser une question ou signaler un bug (adresses à cliquer). */
+    @objc func menuAbout() {
+        let urls = ["https://github.com/\(Updater.repo)/issues", "https://popov2026.github.io/VlcMaster-V2/"]
+        let p = NSMutableParagraphStyle()
+        p.alignment = .center
+        let t = NSMutableAttributedString(string: L("about_text", urls[0], urls[1]), attributes: [
+            .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize), .foregroundColor: NSColor.labelColor, .paragraphStyle: p])
+        for u in urls { t.addAttribute(.link, value: u, range: (t.string as NSString).range(of: u)) }
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.orderFrontStandardAboutPanel(options: [.applicationName: "HomeRun Player", .credits: t])
     }
 
     private func item(_ title: String, _ sel: Selector?, _ key: String = "",
@@ -221,7 +227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let bar = NSMenu()
 
         let app = NSMenu()
-        app.addItem(item(L("menu_about"), #selector(menuAbout)))
+        app.addItem(item(L("about_title"), #selector(menuAbout)))
         app.addItem(item(L("set_updnow"), #selector(menuCheckUpdates)))
         app.addItem(.separator())
         app.addItem(item(L("menu_settings"), #selector(menuSettings), ","))
@@ -264,6 +270,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         tv.addItem(item(L("recordings"), #selector(menuRecordings), "e"))
         tv.addItem(.separator())
         tv.addItem(item(L("pip_title") + "…", #selector(menuPip), "p", [.command, .shift]))
+        tv.addItem(item(L("side_on"), #selector(menuSide), "j", [.command, .shift]))
         tv.addItem(item(L("pip_float"), #selector(menuFloat), "p", [.command, .option]))
         tv.addItem(item(L("btn_full").replacingOccurrences(of: "⛶ ", with: ""), #selector(menuFull), "f", [.command, .control]))
         tv.addItem(item(L("top_on"), #selector(menuTopmost)))

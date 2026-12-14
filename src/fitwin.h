@@ -7,6 +7,12 @@
 static double g_ar = 16.0 / 9;            /* proportions de l'image affichée */
 static int    g_fitV;                     /* largeur de l'image choisie à la souris (0 : pas encore connue) */
 
+/* Proportions de la zone des images : deux 16:9 l'une à côté de l'autre, sinon celles de l'image. */
+static double FitAr(void) { return SideOn() ? 32.0 / 9 : g_ar; }
+
+/* Largeur la plus petite des deux images côte à côte (MPC refuse une image trop étroite). */
+static int SideMinW(void) { int w = S(160); if (g_engine && g_mpc2MinW > w) w = g_mpc2MinW; return 2 * (w + 2 * SIDE_B); }
+
 /* Proportions de l'image : format forcé, sinon celles de la piste vidéo (pixels non carrés compris). */
 static double ImageRatio(void)
 {
@@ -59,13 +65,23 @@ static SIZE FitWindow(int v, SIZE ex)
 {
     MONITORINFO mi = { sizeof mi };
     GetMonitorInfoW(MonitorFromWindow(g_main, MONITOR_DEFAULTTONEAREST), &mi);
-    int maxH = mi.rcWork.bottom - mi.rcWork.top - ex.cy, minV = S(200);
+    int maxH = mi.rcWork.bottom - mi.rcWork.top - ex.cy, minV = SideOn() ? SideMinW() : S(200);
+    double ar = FitAr();
     int maxV = FitVideoW(mi.rcWork.right - mi.rcWork.left - ex.cx);
     if (v > maxV) v = maxV;
-    if (v > maxH * g_ar) v = (int)(maxH * g_ar + 0.5);
+    if (v > maxH * ar) v = (int)(maxH * ar + 0.5);
     if (v < minV) v = minV;
-    SIZE s = { FitWithList(v) + ex.cx, (int)(v / g_ar + 0.5) + ex.cy };
+    SIZE s = { FitWithList(v) + ex.cx, (int)(v / ar + 0.5) + ex.cy };
     return s;
+}
+
+/* Côte à côte avec MPC : fenêtre élargie si ses images ne peuvent pas être aussi étroites. */
+static void SideGrow(void)
+{
+    if (!SideOn() || g_full || IsZoomed(g_main) || IsIconic(g_main) || g_area.right - g_area.left >= SideMinW()) return;
+    RECT w; GetWindowRect(g_main, &w);
+    SIZE s = FitWindow(SideMinW(), FitExtra());
+    SetWindowPos(g_main, NULL, 0, 0, s.cx, max(s.cy, w.bottom - w.top), SWP_NOMOVE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE);
 }
 
 /* WM_SIZING : le rectangle proposé prend les proportions de l'image ; le côté opposé ne bouge pas. */
@@ -73,7 +89,7 @@ static void FitSizing(WPARAM edge, RECT *r)
 {
     SIZE ex = FitExtra();
     int vw = FitVideoW(r->right - r->left - ex.cx), vh = r->bottom - r->top - ex.cy;
-    int byH = (int)(vh * g_ar + 0.5), v = vw;
+    int byH = (int)(vh * FitAr() + 0.5), v = vw;
     if (edge == WMSZ_TOP || edge == WMSZ_BOTTOM) v = byH;
     else if (edge != WMSZ_LEFT && edge != WMSZ_RIGHT && byH > vw) v = byH;      /* coin : le plus grand des deux */
     SIZE s = FitWindow(v, ex);
@@ -86,8 +102,8 @@ static void FitSizing(WPARAM edge, RECT *r)
 static void FitApply(void)
 {
     if (!C.fitWin || g_full || IsZoomed(g_main) || IsIconic(g_main)) return;
-    RECT hc, w; GetClientRect(g_host, &hc); GetWindowRect(g_main, &w);
-    if (!g_fitV) g_fitV = hc.right;
+    RECT w; GetWindowRect(g_main, &w);
+    if (!g_fitV) g_fitV = g_area.right - g_area.left;
     SIZE s = FitWindow(g_fitV, FitExtra());
     MONITORINFO mi = { sizeof mi };
     GetMonitorInfoW(MonitorFromWindow(g_main, MONITOR_DEFAULTTONEAREST), &mi);
@@ -109,20 +125,24 @@ static void FitImageChanged(void)
 /* Fin d'un redimensionnement à la souris : la fenêtre est-elle ajustée à l'image ?  (non après un ancrage de Windows) */
 static void FitSized(void)
 {
-    RECT hc; GetClientRect(g_host, &hc);
+    RECT hc = { 0, 0, g_area.right - g_area.left, g_area.bottom - g_area.top };
     if (AutoBar() && g_fsBar) hc.bottom += S(46);
-    C.fitWin = !IsZoomed(g_main) && abs((int)(hc.right / g_ar + 0.5) - hc.bottom) <= 2;
+    C.fitWin = !IsZoomed(g_main) && abs((int)(hc.right / FitAr() + 0.5) - hc.bottom) <= 2;
     g_fitV = hc.right;
 }
 
-/* Coin de l'image sous le point (coordonnées de g_host) : HTTOPLEFT…, 0 ailleurs. */
-static int FitCorner(int x, int y)
+/* Coin de la zone des images sous le point (l : coordonnées dans la fenêtre h) : HTTOPLEFT…, 0 ailleurs. */
+static int FitCorner(HWND h, LPARAM l)
 {
     if (g_full || IsZoomed(g_main)) return 0;
-    RECT c; GetClientRect(g_host, &c);
+    POINT p = { GET_X_LPARAM(l), GET_Y_LPARAM(l) };
+    if (h != g_main) MapWindowPoints(h, g_main, &p, 1);
+    RECT c = { 0, 0, g_area.right - g_area.left, g_area.bottom - g_area.top };
+    int x = p.x - g_area.left, y = p.y - g_area.top;
+    double ar = FitAr();
     RECT i = c;                                                               /* image, centrée entre ses bandes noires */
-    if (c.right > c.bottom * g_ar) InflateRect(&i, -(int)((c.right - c.bottom * g_ar) / 2), 0);
-    else InflateRect(&i, 0, -(int)((c.bottom - c.right / g_ar) / 2));
+    if (c.right > c.bottom * ar) InflateRect(&i, -(int)((c.right - c.bottom * ar) / 2), 0);
+    else InflateRect(&i, 0, -(int)((c.bottom - c.right / ar) / 2));
     int g = S(18);
     const RECT *rs[2] = { &i, &c };
     for (int k = 0; k < 2; k++) {
@@ -138,8 +158,8 @@ static int FitCorner(int x, int y)
 /* Curseur de redimensionnement sur les coins de l'image. */
 static int FitCursor(void)
 {
-    POINT p; GetCursorPos(&p); ScreenToClient(g_host, &p);
-    int c = FitCorner(p.x, p.y);
+    POINT p; GetCursorPos(&p); ScreenToClient(g_main, &p);
+    int c = FitCorner(g_main, MAKELPARAM(p.x, p.y));
     if (!c) return 0;
     SetCursor(LoadCursorW(NULL, c == HTTOPLEFT || c == HTBOTTOMRIGHT ? IDC_SIZENWSE : IDC_SIZENESW));
     return 1;
