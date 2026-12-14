@@ -110,6 +110,13 @@ class Ac4RemuxTest {
         assertThrows(Ac4Exception::class.java) { run(stream(5), 1880) { Fake(1601, ch = 5) } }
     }
 
+    /** Connexion fermée par le lecteur pendant l'écriture du son : pas une panne du décodeur. */
+    @Test fun closedIsNotAFailure() {
+        val r = Ac4Remux({ Fake(1601) }, {}, { 1L }) { _, _, _ -> throw Ac4Closed() }
+        val b = stream(20)
+        assertThrows(Ac4Closed::class.java) { r.feed(b, b.size) }
+    }
+
     @Test fun ptsWrap() {
         val w = 1L shl 33
         assertEquals(w + 10, Ac4Remux.unwrap(10, w - 5)); assertEquals(w - 5, Ac4Remux.unwrap(w - 5, w + 10)); assertEquals(7L, Ac4Remux.unwrap(7, -1))

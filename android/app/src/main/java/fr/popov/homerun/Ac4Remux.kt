@@ -10,6 +10,8 @@ interface Ac4Decoder {
 }
 
 class Ac4Exception(msg: String) : Exception(msg)
+/** Le lecteur a fermé la connexion (zapping, arrêt) : ce n'est pas une panne du décodeur. */
+class Ac4Closed : Exception()
 
 /**
  * Flux MPEG-TS d'une chaîne ATSC 3.0 : l'image et le reste passent tels quels, chaque piste AC-4 est décodée
@@ -252,6 +254,7 @@ class Ac4Remux(
         try {
             t.dec.decode(b, off, len, us) { s, ch, at -> pcm(t, s, ch, at) }
             if (!t.got && t.fed > 45) throw Ac4Exception("aucun son rendu après ${t.fed} trames")
+        } catch (e: Ac4Closed) { throw e
         } catch (e: Exception) {
             if (t.main) throw (e as? Ac4Exception ?: Ac4Exception("${e.javaClass.simpleName} ${e.message ?: ""}".trim()))
             t.dead = true

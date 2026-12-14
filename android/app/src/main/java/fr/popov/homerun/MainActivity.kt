@@ -306,8 +306,8 @@ class MainActivity : AppCompatActivity() {
         mp = null
     }
 
-    private fun newMedia(url: String, hw: Boolean = prefs.hwDecoding): Media {
-        val m = Media(libVLC, Uri.parse(url))
+    private fun newMedia(url: String, hw: Boolean = prefs.hwDecoding, lib: LibVLC? = libVLC): Media {
+        val m = Media(lib, Uri.parse(url))
         m.setHWDecoderEnabled(hw, false)
         m.addOption(":network-caching=" + prefs.caching)
         return m
@@ -343,7 +343,10 @@ class MainActivity : AppCompatActivity() {
         tsOn = ts != null
         tsUpdate()
         val m = newMedia(relay ?: ts ?: ch.url)
-        p.media = m
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        p.media = m                         // libVLC attend ici la fin du média précédent
+        val dt = android.os.SystemClock.elapsedRealtime() - t0
+        if (dt > 1000) Ac4.log("arrêt du flux précédent par libVLC : $dt ms")
         m.release()
         val a = prefs.aspect
         p.aspectRatio = a.ifEmpty { null }
@@ -518,7 +521,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startPip(ch: Channel) {
-        val lib = libVLC ?: return
+        val lib = App.libVLCPip(this)
         var p = pip
         if (p == null) {
             p = MediaPlayer(lib)
@@ -552,7 +555,7 @@ class MainActivity : AppCompatActivity() {
         }
         h.removeCallbacks(pipCodecRun)
         Ac4.log("PIP « ${ch.name} » : décodage ${if (pipHw) "matériel" else "logiciel"} (réglage ${prefs.pipDecoding})")
-        val m = newMedia(ch.url, pipHw)
+        val m = newMedia(ch.url, pipHw, lib)
         // petite image : on allège le décodage (filtre anti-blocs sauté)
         m.addOption(":avcodec-skiploopfilter=4")
         p.media = m

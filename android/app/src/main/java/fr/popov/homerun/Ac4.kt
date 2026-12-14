@@ -311,7 +311,7 @@ object Ac4 {
                         log("  premier son décodé après ${SystemClock.elapsedRealtime() - t0} ms")
                     }
                     out.write(b, o, n); sent += n
-                } catch (e: IOException) { throw Closed() }
+                } catch (e: IOException) { throw Ac4Closed() }
             }
             val buf = ByteArray(188 * 128)
             val inp = c.inputStream
@@ -322,7 +322,7 @@ object Ac4 {
                 if (n < 0) break
                 r.feed(buf, n)
             }
-        } catch (e: Closed) { why = "libVLC a fermé la connexion"
+        } catch (e: Ac4Closed) { why = "libVLC a fermé la connexion"
         } catch (e: Ac4Exception) { why = "ÉCHEC du décodeur : ${e.message}"; bad = true
         } catch (e: Exception) { why = "lecture du flux : $e"
             if (g == gen.get()) lastErr = e.message ?: e.javaClass.simpleName
@@ -339,7 +339,6 @@ object Ac4 {
         if (sent == 0L) runCatching { out.write("HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n".toByteArray()) }
         return true
     }
-    private class Closed : RuntimeException()
 
     /** « Son AC-4 : ffmpeg s'est arrêté — <erreur> (code N) ». */
     private fun stoppedText(err: String, code: Int?): String {

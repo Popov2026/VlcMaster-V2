@@ -82,6 +82,12 @@ class App : Application() {
             vlcKey = key
             return n
         }
+
+        private var vlcPip: LibVLC? = null
+
+        /** Instance de l'encart PIP : sans désentrelacement, coûteux pour le processeur et invisible à cette taille. */
+        fun libVLCPip(ctx: Context): LibVLC = vlcPip ?: LibVLC(ctx.applicationContext,
+            arrayListOf("--http-reconnect", "--no-stats", "--audio-time-stretch", "--deinterlace=0")).also { vlcPip = it }
     }
 }
 
