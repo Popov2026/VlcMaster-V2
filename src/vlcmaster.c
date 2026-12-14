@@ -96,7 +96,7 @@ enum { TMR_FS = 1, TMR_DIGITS, TMR_RETRY, TMR_REPLAY, TMR_FORCEQUIT, TMR_FLASH, 
 
 enum {
     IDC_HOST = 100, IDC_LIST, IDC_PREV, IDC_NEXT, IDC_PAUSE, IDC_STOP, IDC_VOL,
-    IDC_MUTE, IDC_STATUS, IDC_CHANS, IDC_FULL, IDC_SETTINGS, IDC_SIZEBTN, IDC_TOPBTN, IDC_GUIDEBTN, IDC_RECBTN, IDC_RECLIST, IDC_PIPBTN, IDC_LANGBTN,
+    IDC_MUTE, IDC_STATUS, IDC_CHANS, IDC_FULL, IDC_SETTINGS, IDC_SIZEBTN, IDC_TOPBTN, IDC_GUIDEBTN, IDC_RECBTN, IDC_RECLIST, IDC_PIPBTN, IDC_LANGBTN, IDC_SIDEBTN,
     IDC_VLCDL, IDC_VLCRETRY,                     /* boutons de la zone vidéo quand VLC est introuvable */
     IDC_GROUP,                                   /* filtre par groupe (group-title) au-dessus de la liste */
     IDC_PLAYLIST,                                /* choix de la playlist mémorisée, au-dessus de la liste */
@@ -110,13 +110,13 @@ enum {
     IDS_ENGINE, IDS_MPCPATH, IDS_MPCBROWSE, IDS_TAB, IDS_LANG, IDS_PIPPOS, IDS_PIPSIZE, IDS_PIPSIZESPIN, IDS_SCAN, IDS_TUNERPAGE, IDS_UPDCHK, IDS_UPDNOW, IDS_TIMESHIFT, IDS_VLCDL, IDS_DETECT,
     IDS_PLSEL, IDS_PLNAME, IDS_EPG, IDS_EPGBROWSE,
     IDS_AC4, IDS_AC4DL, IDS_TIMEFMT, IDS_AC4LOG,
-    IDS_KMLV, IDS_KMSET, IDS_KMCLR, IDS_KMRST,
+    IDS_KMLV, IDS_KMSET, IDS_KMCLR, IDS_KMRST, IDS_ABOUT,
 
     IDM_PLAY = 300, IDM_RENAME, IDM_HIDE, IDM_SHOWWEB,
     IDM_ASPECT0 = 400, IDM_DEINT0 = 450,
-    IDM_SIZEDEF = 499, IDM_SIZE0 = 500, IDM_THIN = 600, IDM_MINIMIZE, IDM_QUIT, IDM_GUIDE, IDM_TSLIVE, IDM_HIDEUI, IDM_KEYS,
+    IDM_SIZEDEF = 499, IDM_SIZE0 = 500, IDM_THIN = 600, IDM_MINIMIZE, IDM_QUIT, IDM_GUIDE, IDM_TSLIVE, IDM_HIDEUI, IDM_KEYS, IDM_ABOUT,
     IDM_RECEND = 650, IDM_RECINF, IDM_RECCH, IDM_RECDUR0 = 660, IDM_RECSTOP0 = 670,
-    IDM_PIPCH = 900, IDM_PIPSWAP, IDM_PIPOFF, IDM_PIPSOUND, IDM_PIPTOGGLE, IDM_PIPSNDMAIN, IDM_PIPSNDPIP, IDM_PIPPOS0 = 910, IDM_PIPSIZE0 = 920,
+    IDM_PIPCH = 900, IDM_PIPSWAP, IDM_PIPOFF, IDM_PIPSOUND, IDM_PIPTOGGLE, IDM_PIPSNDMAIN, IDM_PIPSNDPIP, IDM_PIPSIDE, IDM_PIPPOS0 = 910, IDM_PIPSIZE0 = 920,
     IDM_AUD0 = 930, IDM_SPU0 = 970
 };
 
@@ -193,7 +193,7 @@ static struct {
     int engine; wchar_t mpcPath[MAX_PATH];
     int lang;
     int timefmt;                             /* format de l'heure : 0 = celui de Windows, 1 = 24 h, 2 = 12 h */
-    int pip, pipCorner, pipSize; unsigned long long pipKey;
+    int pip, pipCorner, pipSize, pipSide; unsigned long long pipKey;   /* pipSide : deux images côte à côte */
     wchar_t prefAudio[64], prefSpu[64];      /* langue audio / sous-titres mémorisées */
     int updCheck; wchar_t updSkip[32];        /* mises à jour du player */
     wchar_t sizes[256];
@@ -250,6 +250,8 @@ static int     g_pipOn, g_pipCh = -1, g_pipActive, g_pipPlaying, g_pipRetries;
 static wchar_t g_pipState[96], g_pipMsg[200];
 static HWND    g_banner; static int g_bannerOn;     /* bandeau « nouvelle version » (update.h) */
 static int PipHasSound(void) { return g_pipOn && g_pipActive && g_pipCh >= 0; }
+static int SideOn(void)      { return g_pipOn && C.pipSide; }                /* deux images côte à côte */
+static RECT g_area;                                  /* zone des images, dans la fenêtre principale (LayoutMain) */
 static int HudCh(void)       { return PipHasSound() ? g_pipCh : g_cur; }     /* image qui a le son */
 
 /* fenêtre paramètres */
@@ -271,7 +273,7 @@ static struct {
     HWND timeshift, tsInfo;
     HWND ac4Chk, ac4Dl, ac4Info, ac4Logs;                                  /* son ATSC 3.0 (ac4.h) */
     HWND kmHelp, kmPad, kmTest, kmLv, kmSet, kmClr, kmRst;                 /* manette / télécommande (keymap.h) */
-    HWND lv, up, down, rename, orig, showall, hint, close;
+    HWND lv, up, down, rename, orig, showall, hint, close, about;
 } U;
 static HFONT g_sfont, g_sfontBold;
 static UINT  g_sdpi = 96;
@@ -465,6 +467,7 @@ static void LoadConfig(void)
     GetPrivateProfileStringW(L"Lecture", L"SousTitres", L"", C.prefSpu, 64, g_ini);
     C.pipCorner = Clamp(IniInt(L"Interface", L"PIPPosition", 3), 0, 3);
     C.pipSize   = Clamp(IniInt(L"Interface", L"PIPTaille", 30), 15, 50);
+    C.pipSide   = IniInt(L"Interface", L"PIPCoteACote", 0) != 0;
     { wchar_t pk[32]; GetPrivateProfileStringW(L"General", L"DernierePIP", L"0", pk, 32, g_ini); C.pipKey = wcstoull(pk, NULL, 16); }
     if (C.lang < 0 || C.lang >= L_COUNT) C.lang = LangFromSystem();
     C.caching  = Clamp(IniInt(L"Lecture", L"Cache", 1000), 0, 20000);
@@ -549,6 +552,7 @@ static void SaveConfig(void)
     WritePrivateProfileStringW(L"Lecture", L"SousTitres", C.prefSpu, g_ini);
     IniPutInt(L"Interface", L"PIPPosition", C.pipCorner);
     IniPutInt(L"Interface", L"PIPTaille", C.pipSize);
+    IniPutInt(L"Interface", L"PIPCoteACote", C.pipSide);
     { wchar_t pk[32]; swprintf(pk, 32, L"%016llx", C.pipKey); WritePrivateProfileStringW(L"General", L"DernierePIP", pk, g_ini); }
     wchar_t b[32]; swprintf(b, 32, L"%016llx", C.lastkey);
     WritePrivateProfileStringW(L"General", L"Derniere", b, g_ini);
@@ -1069,6 +1073,9 @@ static void FitApply(void);                      /* fenêtre aux proportions de 
 static int  RemoteAppCommand(LPARAM l);        /* télécommande (remote.h) */
 static void PipResume(void);
 static void PipOff(void);
+static void HudPlace(void);
+static void SideToggle(void);                  /* côte à côte (pip.h) */
+static void SideGrow(void);                    /* fitwin.h */
 static void TunerRefresh(void);
 static void FilePosSave(void);                  /* position de lecture des enregistrements (record.h) */
 static void FilePosOpen(void);
@@ -1764,7 +1771,7 @@ static void ShowKeys(void)
         L"F11, F ou double-clic : plein écran    Échap : sortir du plein écran\n"
         L"L : liste des chaînes    H : masquer / afficher l'interface    I : informations\n"
         L"G : guide TV    E : enregistrements    R : enregistrer\nV : piste audio suivante    U : sous-titres suivants\n"
-        L"X : image dans l'image    W : échanger les images\nTab : son de l'une ou de l'autre\n"
+        L"X : image dans l'image    J : deux images côte à côte    W : échanger les images\nTab : son de l'une ou de l'autre\n"
         L"P ou F2 : paramètres    B : bordure fine    T : taille prédéfinie suivante\nA : premier plan"),
         TR(L"Raccourcis clavier"), MB_OK);
 }
@@ -1829,6 +1836,7 @@ static void BarTexts(void)
     SetBtnText(IDC_GUIDEBTN, k ? L"\u2637" : TR(L"\u2637  Guide"));
     SetBtnText(IDC_LANGBTN, k ? L"\u266B" : TR(L"\u266B  Langue"));
     SetBtnText(IDC_PIPBTN, k ? L"\u25F2" : TR(L"\u25F2  PIP"));
+    SetBtnText(IDC_SIDEBTN, k ? L"\u25EB" : TR(L"\u25EB  Côte à côte"));
     SetBtnText(IDC_RECLIST, k ? L"\u25A4" : TR(L"\u25A4  Enregistrements"));
     SetBtnText(IDC_CHANS, k ? L"\u2630" : TR(L"\u2630  Chaînes"));
 }
@@ -1923,9 +1931,25 @@ static const BarItem BAR[] = {
     { IDC_GUIDEBTN, L"\u2637  Guide", L"Guide TV  (G)", 90, 3, 1, 40 },
     { IDC_LANGBTN,  L"\u266B  Langue", L"Langue audio et sous-titres  (V : piste audio suivante, U : sous-titres)", 100, 3, 1, 40 },
     { IDC_PIPBTN,   L"\u25F2  PIP", L"Image dans l'image : seconde chaîne (X) · clic sur une image = son de cette image, double-clic sur l'encart = inverser (W)", 76, 3, 1, 40 },
+    { IDC_SIDEBTN,  L"\u25EB  Côte à côte", L"Deux chaînes côte à côte, de même taille, ou en encart  (J)", 112, 4, 1, 40 },
     { IDC_RECLIST,  L"\u25A4  Enregistrements", L"Liste des enregistrements  (E)", 150, 3, 1, 40 },
     { IDC_CHANS,    L"☰  Chaînes",   L"Afficher / masquer la liste  (L)",      98, 5, 1, 40 },
 };
+
+/* Côte à côte : image de gauche (0) ou de droite (1), en 16:9, dans la fenêtre principale.  Les deux se touchent au
+   milieu de la zone, chacune entourée de SIDE_B pixels pour le liseré du son. */
+#define SIDE_B S(3)
+static RECT SideCell(int right)
+{
+    int b = SIDE_B, half = (g_area.right - g_area.left) / 2, H = g_area.bottom - g_area.top;
+    int w = half - 2 * b, h = w * 9 / 16;
+    if (h > H - 2 * b) { h = H - 2 * b; w = h * 16 / 9; }
+    if (w < 1) w = 1;
+    if (h < 1) h = 1;
+    int mid = g_area.left + half, x = right ? mid + b : mid - b - w, y = g_area.top + (H - h) / 2;
+    RECT r = { x, y, x + w, y + h };
+    return r;
+}
 
 /* Mise en page de la fenêtre principale : bandeau, image, liste, barre de commandes (libellés courts ou
    boutons masqués si la place manque). */
@@ -1943,7 +1967,9 @@ static void LayoutMain(void)
 
     HDWP d = BeginDeferWindowPos(24);
     if (g_banner) d = DeferWindowPos(d, g_banner, NULL, b, b, W, banH, SWP_NOZORDER | SWP_NOACTIVATE | (banH ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
-    d = DeferWindowPos(d, g_host, NULL, b, b + banH, W - listW, H - barH - banH, SWP_NOZORDER | SWP_NOACTIVATE);
+    SetRect(&g_area, b, b + banH, b + W - listW, b + H - barH);
+    RECT hr = g_area; if (SideOn()) hr = SideCell(0);      /* côte à côte : moitié gauche */
+    d = DeferWindowPos(d, g_host, NULL, hr.left, hr.top, hr.right - hr.left, hr.bottom - hr.top, SWP_NOZORDER | SWP_NOACTIVATE);
     int plH = (listW && PlCount() >= 2) ? S(32) : 0;   /* menu des playlists au-dessus de la liste */
     if (g_plCombo) d = DeferWindowPos(d, g_plCombo, NULL, b + W - listW + S(4), b + banH + S(3), listW - S(8), S(300),
                                       SWP_NOZORDER | SWP_NOACTIVATE | (plH ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
@@ -2218,7 +2244,7 @@ static void HudPlace(void)
 {
     if (!g_hud) return;
     if (!IsWindowVisible(g_main) || IsIconic(g_main) || !IsWindowVisible(g_host)) { ShowWindow(g_hud, SW_HIDE); return; }
-    RECT r; GetWindowRect(g_host, &r);
+    RECT r; GetWindowRect(SideOn() && PipHasSound() ? g_pip : g_host, &r);      /* côte à côte : sur l'image qui a le son */
     int m = S(16), w = S(480), hh = ((g_fileMode && !PipHasSound()) || GuideForCh(HudCh())) ? S(158) : S(108);
     if (w > r.right - r.left - 2 * m) w = r.right - r.left - 2 * m;
     if (w < S(180) || hh > r.bottom - r.top - 2 * m) { ShowWindow(g_hud, SW_HIDE); return; }
@@ -2411,6 +2437,7 @@ static void ShowVideoMenu(int x, int y)
     AppendMenuW(m, MF_STRING, IDC_RECLIST, TR(L"Enregistrements…\tE"));
     { HMENU tm = CreatePopupMenu(); TracksMenuFill(tm); AppendMenuW(m, MF_POPUP, (UINT_PTR)tm, TR(L"Langue et sous-titres")); }
     AppendMenuW(m, MF_STRING | (g_pipOn ? MF_CHECKED : 0), IDM_PIPTOGGLE, TR(L"Image dans l'image (PIP)\tX"));
+    AppendMenuW(m, MF_STRING | (SideOn() ? MF_CHECKED : 0), IDM_PIPSIDE, TR(L"Deux images côte à côte\tJ"));
     if (g_pipOn) AppendMenuW(m, MF_STRING | (g_fileMode ? MF_GRAYED : 0), IDM_PIPSWAP, TR(L"Inverser avec l'image principale\tW"));
     AppendMenuW(m, MF_STRING | (C.thin ? MF_CHECKED : 0), IDM_THIN, TR(L"Bordure fine\tB"));
     {
@@ -2427,6 +2454,7 @@ static void ShowVideoMenu(int x, int y)
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING, IDC_SETTINGS, TR(L"⚙  Paramètres…\tP"));
     AppendMenuW(m, MF_STRING, IDM_KEYS, TR(L"Raccourcis clavier\tF1"));
+    AppendMenuW(m, MF_STRING, IDM_ABOUT, TR(L"À propos et contact…"));
     if (C.thin && !g_full) {
         AppendMenuW(m, MF_SEPARATOR, 0, NULL);
         AppendMenuW(m, MF_STRING, IDM_MINIMIZE, TR(L"Réduire"));
@@ -2488,7 +2516,7 @@ static LRESULT CALLBACK HostProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         break;
     case WM_LBUTTONDOWN: {
         SetFocus(g_main);
-        int c = FitCorner(GET_X_LPARAM(l), GET_Y_LPARAM(l));
+        int c = FitCorner(h, l);
         if (c) {                                   /* coin de l'image : redimensionner la fenêtre */
             POINT p = { GET_X_LPARAM(l), GET_Y_LPARAM(l) }; ClientToScreen(h, &p);
             SendMessageW(g_main, WM_NCLBUTTONDOWN, (WPARAM)c, MAKELPARAM(p.x, p.y));
@@ -2509,7 +2537,7 @@ static LRESULT CALLBACK HostProc(HWND h, UINT msg, WPARAM w, LPARAM l)
     case WM_LBUTTONUP:
         if (g_dragArm) { g_dragArm = 0; ReleaseCapture(); }
         return 0;
-    case WM_LBUTTONDBLCLK: if (!FitCorner(GET_X_LPARAM(l), GET_Y_LPARAM(l))) SetFullscreen(!g_full); return 0;
+    case WM_LBUTTONDBLCLK: if (!FitCorner(h, l)) SetFullscreen(!g_full); return 0;
     case WM_RBUTTONUP: { POINT p = { GET_X_LPARAM(l), GET_Y_LPARAM(l) }; ClientToScreen(h, &p); ShowVideoMenu(p.x, p.y); return 0; }
     case WM_MOUSEWHEEL: SetVolume(C.volume + (GET_WHEEL_DELTA_WPARAM(w) > 0 ? 5 : -5)); return 0;
     case WM_SIZE: InvalidateRect(h, NULL, FALSE); if (g_mpcWnd) MpcFit(); if (g_pipOn) PipPlace(); HostButtonsLayout(); return 0;
@@ -2561,6 +2589,7 @@ static int HandleKey(WPARAM vk)
     case 'V': TrackCycle(0); return 1;
     case 'U': TrackCycle(1); return 1;
     case 'W': PipSwap(); return 1;
+    case 'J': SideToggle(); return 1;
     case VK_TAB: if (g_pipOn) { PipSetActive(!g_pipActive); return 1; } return 0;
     case VK_PRIOR: Zap(-1); return 1;
     case VK_NEXT:  Zap(1);  return 1;
@@ -2624,7 +2653,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
             } else if (BAR[i].id == IDC_STATUS) {
                 c = g_status = Mk(h, WC_STATICW, L"", SS_LEFTNOWORDWRAP | SS_CENTERIMAGE | SS_ENDELLIPSIS | SS_NOPREFIX, 0, IDC_STATUS);
             } else {
-                c = Mk(h, WC_BUTTONW, TR(BAR[i].txt), ((BAR[i].id == IDC_SIZEBTN || BAR[i].id == IDC_RECBTN) ? BS_SPLITBUTTON : (BAR[i].id == IDC_TOPBTN || BAR[i].id == IDC_PIPBTN) ? (BS_AUTOCHECKBOX | BS_PUSHLIKE) : BS_PUSHBUTTON) | WS_TABSTOP, 0, BAR[i].id);
+                c = Mk(h, WC_BUTTONW, TR(BAR[i].txt), ((BAR[i].id == IDC_SIZEBTN || BAR[i].id == IDC_RECBTN) ? BS_SPLITBUTTON : (BAR[i].id == IDC_TOPBTN || BAR[i].id == IDC_PIPBTN || BAR[i].id == IDC_SIDEBTN) ? (BS_AUTOCHECKBOX | BS_PUSHLIKE) : BS_PUSHBUTTON) | WS_TABSTOP, 0, BAR[i].id);
             }
             if (BAR[i].tip) {
                 TTTOOLINFOW ti; memset(&ti, 0, sizeof ti);
@@ -2654,12 +2683,19 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
     case WM_GETMINMAXINFO: {
         MINMAXINFO *mm = (MINMAXINFO *)l;
         mm->ptMinTrackSize.x = S(200); mm->ptMinTrackSize.y = S(120);
+        if (SideOn()) mm->ptMinTrackSize.x = FitWithList(SideMinW()) + FitExtra().cx;
         return 0; }
 
     case WM_ERASEBKGND: {
         HDC dc = (HDC)w; RECT rc; GetClientRect(h, &rc);
         FillRect(dc, &rc, GetSysColorBrush(COLOR_BTNFACE));
         int b = ThinB();
+        if (SideOn()) {                                   /* noir autour des deux images, liseré de celle de gauche */
+            FillRect(dc, &g_area, (HBRUSH)GetStockObject(BLACK_BRUSH));
+            RECT s = SideCell(0); InflateRect(&s, SIDE_B, SIDE_B);
+            HBRUSH br = CreateSolidBrush(PipHasSound() ? RGB(70, 72, 82) : RGB(255, 150, 30));
+            FillRect(dc, &s, br); DeleteObject(br);
+        }
         if (b) {
             HBRUSH br = CreateSolidBrush(GetActiveWindow() == h ? RGB(0, 103, 192) : RGB(90, 90, 96));
             RECT e;
@@ -2768,6 +2804,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         case IDC_CHANS: ToggleList(); break;
         case IDM_HIDEUI: SetUiHidden(!g_uiHidden); break;
         case IDM_KEYS: ShowKeys(); break;
+        case IDM_ABOUT: ShowAbout(g_main); break;
         case IDC_SETTINGS: OpenSettings(-1); break;
         case IDC_SIZEBTN: { SizePreset ps[16]; int n = ParseSizes(ps, 16);
                          if (n) ApplySizePreset((C.sizeIdx + 1) % n); else OpenSettings(-2); break; }
@@ -2778,6 +2815,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         case IDC_RECBTN: RecToggleCur(); break;
         case IDC_RECLIST: OpenRecordings(); break;
         case IDC_PIPBTN: PipToggle(); break;
+        case IDC_SIDEBTN: SideToggle(); break;
         case IDC_LANGBTN: { RECT r; GetWindowRect(GetDlgItem(h, IDC_LANGBTN), &r);
                             ShowTracksMenu(r.right, r.top, TPM_RIGHTALIGN | TPM_BOTTOMALIGN); break; }
         case IDC_TOPBTN: SetTopmost(Button_GetCheck(GetDlgItem(h, IDC_TOPBTN)) == BST_CHECKED); break;
@@ -3108,7 +3146,8 @@ static int LayoutSettings(int W, int H, BOOL apply)
     pg = -1;
     if (apply) {
         d = DeferWindowPos(d, U.close, NULL, W - m - SS(120), closeY, SS(120), rh, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
-        d = DeferWindowPos(d, U.hint, NULL, m, closeY + (rh - lh) / 2, W - 2 * m - SS(130), lh, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        d = DeferWindowPos(d, U.about, NULL, W - m - SS(310), closeY, SS(180), rh, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        d = DeferWindowPos(d, U.hint, NULL, m, closeY + (rh - lh) / 2, W - 2 * m - SS(320), lh, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
         EndDeferWindowPos(d);
         HWND spins[6][2] = { { U.cacheSp, U.cache }, { U.delaySp, U.delay }, { U.hudSp, U.hud }, { U.marginSp, U.margin }, { U.pipSizeSp, U.pipSize }, { U.preSp, U.pre } };
         int spg[6] = { 1, 1, 2, 0, 2, 0 };
@@ -3432,6 +3471,7 @@ static void CreateSettingsControls(HWND h)
     U.kmRst  = Mk(h, WC_BUTTONW, TR(L"Tout rétablir"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_KMRST);
     U.hint    = Mk(h, WC_STATICW, TR(L"Réglages appliqués immédiatement · double-clic sur une chaîne pour la regarder"),
                    SS_LEFT | SS_ENDELLIPSIS | SS_NOPREFIX, 0, -1);
+    U.about   = Mk(h, WC_BUTTONW, TR(L"À propos et contact…"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_ABOUT);
     U.close   = Mk(h, WC_BUTTONW, TR(L"Fermer"), BS_DEFPUSHBUTTON | WS_TABSTOP, 0, IDS_CLOSE);
 }
 
@@ -3693,6 +3733,7 @@ static void SettingsCommand(HWND h, int id, int code)
         SaveConfig();
         break;
     case IDS_UPDNOW: UpdCheck(1); break;
+    case IDS_ABOUT: ShowAbout(h); break;
     case IDS_TUNERPAGE: TunerOpenPage(); break;
     case IDS_PIPPOS:
         if (code == CBN_SELCHANGE) { C.pipCorner = Clamp((int)SendMessageW(U.pipPos, CB_GETCURSEL, 0, 0), 0, 3); PipPlace(); }

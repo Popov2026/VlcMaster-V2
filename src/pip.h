@@ -26,6 +26,8 @@ static void PipSyncButton(void)
 {
     HWND b = g_main ? GetDlgItem(g_main, IDC_PIPBTN) : NULL;
     if (b) Button_SetCheck(b, g_pipOn ? BST_CHECKED : BST_UNCHECKED);
+    b = g_main ? GetDlgItem(g_main, IDC_SIDEBTN) : NULL;
+    if (b) Button_SetCheck(b, SideOn() ? BST_CHECKED : BST_UNCHECKED);
 }
 
 /* Demande au thread libVLC d'ouvrir (stop = 0) ou d'arrêter la chaîne PIP. */
@@ -47,7 +49,11 @@ static void PipRequest(int stop)
     SetEvent(g_wake);
 }
 
-/* Encart dans le coin choisi de la zone vidéo (suit fenêtre, plein écran, bordure fine). */
+static int  FitCorner(HWND h, LPARAM l);     /* fitwin.h */
+static int  FitCursor(void);
+static int  NearMainEdge(LPARAM l);
+
+/* Encart dans le coin choisi de la zone vidéo, ou moitié droite en côte à côte (suit fenêtre, plein écran, bordure fine). */
 static void PipPlace(void)
 {
     if (!g_pip) return;
@@ -55,6 +61,16 @@ static void PipPlace(void)
         ShowWindow(g_pip, SW_HIDE); return;
     }
     RECT r; GetWindowRect(g_host, &r);
+    if (SideOn()) {
+        RECT c = SideCell(1); int sb = SIDE_B;
+        MapWindowPoints(g_main, NULL, (POINT *)&c, 2);
+        int cw = c.right - c.left, ch = c.bottom - c.top;
+        SetWindowPos(g_pip, HWND_TOP, c.left - sb, c.top - sb, cw + 2 * sb, ch + 2 * sb, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        SetWindowPos(g_pipVid, NULL, sb, sb, cw, ch, SWP_NOZORDER | SWP_NOACTIVATE);
+        if (g_engine) Mpc2Fit();
+        if (g_hud && IsWindowVisible(g_hud)) SetWindowPos(g_hud, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        return;
+    }
     int W = r.right - r.left, H = r.bottom - r.top, m = S(14), b = S(3);
     int w = W * C.pipSize / 100;
     if (w < S(160)) w = S(160);
@@ -74,16 +90,27 @@ static void PipPlace(void)
 static void PipRefresh(void)
 {
     if (g_pip) InvalidateRect(g_pip, NULL, TRUE);
+    if (SideOn()) InvalidateRect(g_main, &g_area, TRUE);     /* liseré de l'image de gauche */
     if (g_pipVid) InvalidateRect(g_pipVid, NULL, TRUE);
     if (g_list) InvalidateRect(g_list, NULL, FALSE);
     UpdateStatus();
+}
+
+/* Encart <-> côte à côte : l'image principale change de taille, puis la fenêtre ajustée prend les bonnes proportions. */
+static void SideLayout(void)
+{
+    LayoutMain(); FitApply(); PipPlace();
+    if (g_hud && IsWindowVisible(g_hud)) HudPlace();
+    TsBadgeUpdate();
 }
 
 /* Ouvre le PIP (si besoin) sur la chaîne ch. */
 static void PipPlay(int ch)
 {
     if (ch < 0 || ch >= g_nch) return;
+    int opened = !g_pipOn;
     g_pipOn = 1; C.pip = 1;
+    if (opened && C.pipSide) SideLayout();
     g_pipCh = ch; C.pipKey = g_ch[ch].key;
     g_pipPlaying = 0; g_pipRetries = 0;
     KillTimer(g_main, TMR_PIPRETRY);
@@ -100,10 +127,12 @@ static void PipPlay(int ch)
 static void PipOff(void)
 {
     if (!g_pipOn) { PipSyncButton(); return; }
+    int side = SideOn();
     g_pipOn = 0; C.pip = 0; g_pipActive = 0; g_pipPlaying = 0;
     KillTimer(g_main, TMR_PIPRETRY);
     PipRequest(1);
     if (g_pip) ShowWindow(g_pip, SW_HIDE);
+    if (side) SideLayout();
     ApplyAudio();
     ListSelect(g_cur);
     PipSyncButton();
@@ -130,6 +159,16 @@ static void PipToggle(void)
         if (ch < 0) { Flash(TR(L"Choisissez d'abord une chaîne")); PipSyncButton(); return; }
         PipPlay(ch);
     }
+}
+
+/* Bouton / touche J : deux images de même taille côte à côte, ou retour à l'encart.  PIP fermé : l'ouvre ainsi. */
+static void SideToggle(void)
+{
+    if (!g_pipOn) { C.pipSide = 1; PipToggle(); PipSyncButton(); return; }
+    C.pipSide = !C.pipSide;
+    SideLayout();
+    PipSyncButton(); PipRefresh();
+    Flash(C.pipSide ? TR(L"Deux images côte à côte") : TR(L"Image dans l'image (PIP)"));
 }
 
 /* Reprise au démarrage si le PIP était ouvert à la fermeture. */
@@ -239,6 +278,7 @@ static void PipMenu(int x, int y)
     HMENU m = CreatePopupMenu(), pos = CreatePopupMenu(), sz = CreatePopupMenu();
     PipSoundItems(m);
     AppendMenuW(m, MF_STRING | (g_fileMode ? MF_GRAYED : 0), IDM_PIPSWAP, TR(L"Inverser avec l'image principale\tW"));
+    AppendMenuW(m, MF_STRING | (C.pipSide ? MF_CHECKED : 0), IDM_PIPSIDE, TR(L"Deux images côte à côte\tJ"));
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     for (int i = 0; i < 4; i++)
         AppendMenuW(pos, MF_STRING | (C.pipCorner == i ? MF_CHECKED : 0), IDM_PIPPOS0 + i, TR(PIP_POS_NAMES[i]));
@@ -246,8 +286,8 @@ static void PipMenu(int x, int y)
         wchar_t t[16]; swprintf(t, 16, L"%d %%", PIP_SIZES[i]);
         AppendMenuW(sz, MF_STRING | (C.pipSize == PIP_SIZES[i] ? MF_CHECKED : 0), IDM_PIPSIZE0 + i, t);
     }
-    AppendMenuW(m, MF_POPUP, (UINT_PTR)pos, TR(L"Position"));
-    AppendMenuW(m, MF_POPUP, (UINT_PTR)sz, TR(L"Taille"));
+    AppendMenuW(m, MF_POPUP | (C.pipSide ? MF_GRAYED : 0), (UINT_PTR)pos, TR(L"Position"));
+    AppendMenuW(m, MF_POPUP | (C.pipSide ? MF_GRAYED : 0), (UINT_PTR)sz, TR(L"Taille"));
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING, IDM_PIPOFF, TR(L"Fermer le PIP\tX"));
     TrackPopupMenu(m, TPM_RIGHTBUTTON, x, y, 0, g_main, NULL);
@@ -259,6 +299,7 @@ static int PipCommand(int id)
 {
     if (id == IDM_PIPCH) { PipPlay(g_menuCh); return 1; }
     if (id == IDM_PIPSWAP) { PipSwap(); return 1; }
+    if (id == IDM_PIPSIDE) { SideToggle(); return 1; }
     if (id == IDM_PIPOFF) { PipOff(); return 1; }
     if (id == IDM_PIPTOGGLE) { PipToggle(); return 1; }
     if (id == IDM_PIPSOUND) { PipSetActive(!g_pipActive); return 1; }
@@ -274,11 +315,20 @@ static int PipCommand(int id)
 /* ------------------------------------------------------------------ */
 static LRESULT PipMouse(HWND h, UINT msg, WPARAM w, LPARAM l)
 {
-    (void)h; (void)l;
     switch (msg) {
     case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
-    case WM_LBUTTONDOWN: PipSetActive(1); return 0;
-    case WM_LBUTTONDBLCLK: PipSwap(); return 0;
+    case WM_NCHITTEST: if (SideOn() && NearMainEdge(l)) return HTTRANSPARENT; break;   /* bords de la fenêtre principale */
+    case WM_SETCURSOR: if (SideOn() && LOWORD(l) == HTCLIENT && FitCursor()) return TRUE; break;
+    case WM_LBUTTONDOWN: {
+        int c = SideOn() ? FitCorner(h, l) : 0;
+        if (c) {                                   /* coin des images : redimensionner la fenêtre */
+            POINT p = { GET_X_LPARAM(l), GET_Y_LPARAM(l) }; ClientToScreen(h, &p);
+            SendMessageW(g_main, WM_NCLBUTTONDOWN, (WPARAM)c, MAKELPARAM(p.x, p.y));
+            return 0;
+        }
+        PipSetActive(1);
+        return 0; }
+    case WM_LBUTTONDBLCLK: if (!SideOn() || !FitCorner(h, l)) PipSwap(); return 0;
     case WM_RBUTTONUP: { POINT p; GetCursorPos(&p); PipMenu(p.x, p.y); return 0; }
     case WM_MOUSEWHEEL: SetVolume(C.volume + (GET_WHEEL_DELTA_WPARAM(w) > 0 ? 5 : -5)); return 0;
     }

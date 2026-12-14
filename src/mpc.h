@@ -418,7 +418,7 @@ static void Mpc2Fit(void)
        ponctuel à la taille de la vidéo à l'ouverture d'une chaîne). */
     static int cand;
     if (vw > hc.right + 2 && vw > g_mpc2MinW) {
-        if (vw == cand) { g_mpc2MinW = vw; cand = 0; PipPlace(); return; }   /* PipPlace recadre */
+        if (vw == cand) { g_mpc2MinW = vw; cand = 0; SideGrow(); PipPlace(); return; }   /* PipPlace recadre */
         cand = vw;
     } else cand = 0;
     MpcFitIn(g_mpc2Wnd, g_pipVid);
