@@ -41,6 +41,13 @@
 "pip_sound_to_pip" = "Son de l'encart";
 "pip_sound_to_main" = "Son de l'image principale";
 "pip_move" = "Déplacer l'encart";
+"side_on" = "Deux images côte à côte";
+"side_off" = "Revenir à l'encart";
+"side_sound_left" = "Son : image de gauche";
+"side_sound_right" = "Son : image de droite";
+"btn_side" = "◫ Côte à côte";
+"about_title" = "À propos et contact";
+"about_text" = "Lecteur TV gratuit et indépendant pour les tuners HDHomeRun.\n\nQuestions, bugs et demandes :\n%1$@\n\nPage du projet :\n%2$@";
 "pip_close" = "Fermer l'encart";
 "pip_sound_pip" = "Son : encart";
 "pip_sound_main" = "Son : image principale";
@@ -142,7 +149,7 @@
 "set_updchk" = "Signaler les nouvelles versions";
 "set_updnow" = "Vérifier maintenant";
 "keys_title" = "Raccourcis clavier";
-"keys_help" = "↑ ↓ ou Page ↑ ↓ : chaîne précédente / suivante\n0–9 : numéro de chaîne    ⌫ : chaîne d'avant\n← → ou molette : volume    M : muet\nEspace : pause / lecture    X : stop    D : retour au direct\n⌘1 … ⌘5 : playlist mémorisée 1 à 5\nF ou double-clic : plein écran    Échap : sortir du plein écran\nC : liste des chaînes    H : masquer / afficher l'interface\nI : informations    G : guide TV    E : enregistrements    R : enregistrer\nL : langues    V : piste audio suivante    U : sous-titres suivants\nP : image dans l'image    A : premier plan    B : bordure fine\nZ : taille prédéfinie suivante    T : tuner    S : paramètres";
+"keys_help" = "↑ ↓ ou Page ↑ ↓ : chaîne précédente / suivante\n0–9 : numéro de chaîne    ⌫ : chaîne d'avant\n← → ou molette : volume    M : muet\nEspace : pause / lecture    X : stop    D : retour au direct\n⌘1 … ⌘5 : playlist mémorisée 1 à 5\nF ou double-clic : plein écran    Échap : sortir du plein écran\nC : liste des chaînes    H : masquer / afficher l'interface\nI : informations    G : guide TV    E : enregistrements    R : enregistrer\nL : langues    V : piste audio suivante    U : sous-titres suivants\nP : image dans l'image    J : deux images côte à côte\nA : premier plan    B : bordure fine\nZ : taille prédéfinie suivante    T : tuner    S : paramètres";
 "menu_hide_ui" = "Masquer l'interface";
 "no_last_channel" = "Pas d'autre chaîne regardée avant celle-ci";
 "set_thin_bar" = "En bordure fine, barre de commandes masquée (survol du bas)";
@@ -315,6 +322,7 @@
 "km_act_back" = "Retour";
 "km_act_list" = "Afficher / masquer la liste";
 "km_act_settings" = "Paramètres";
+"km_act_side" = "Deux images côte à côte";
 "km_act_size" = "Taille d'image suivante";
 "km_act_last" = "Dernière chaîne regardée";
 "km_tab" = "Manette / télécommande";

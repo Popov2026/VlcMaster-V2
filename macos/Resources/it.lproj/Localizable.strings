@@ -41,6 +41,13 @@
 "pip_sound_to_pip" = "Audio del riquadro";
 "pip_sound_to_main" = "Audio dell'immagine principale";
 "pip_move" = "Sposta il riquadro";
+"side_on" = "Due immagini affiancate";
+"side_off" = "Torna al riquadro";
+"side_sound_left" = "Audio: immagine a sinistra";
+"side_sound_right" = "Audio: immagine a destra";
+"btn_side" = "◫ Affiancate";
+"about_title" = "Informazioni e contatti";
+"about_text" = "Lettore TV gratuito e indipendente per i sintonizzatori HDHomeRun.\n\nDomande, bug e richieste:\n%1$@\n\nPagina del progetto:\n%2$@";
 "pip_close" = "Chiudi il riquadro";
 "pip_sound_pip" = "Audio: riquadro";
 "pip_sound_main" = "Audio: immagine principale";
@@ -142,7 +149,7 @@
 "set_updchk" = "Segnala nuove versioni";
 "set_updnow" = "Verifica ora";
 "keys_title" = "Scorciatoie da tastiera";
-"keys_help" = "↑ ↓ o Pagina ↑ ↓: canale precedente / successivo\n0–9: numero del canale    ⌫: ultimo canale visto\n← → o rotella: volume    M: muto\nSpazio: pausa / riproduci    X: stop    D: torna alla diretta\n⌘1 … ⌘5: playlist salvata da 1 a 5\nF o doppio clic: schermo intero    Esc: esci\nC: elenco dei canali    H: nascondi / mostra l'interfaccia\nI: informazioni    G: guida TV    E: registrazioni    R: registra\nL: lingue    V: traccia audio successiva    U: sottotitoli successivi\nP: immagine nell'immagine    A: in primo piano    B: bordo sottile\nZ: dimensione predefinita successiva    T: sintonizzatore    S: impostazioni";
+"keys_help" = "↑ ↓ o Pagina ↑ ↓: canale precedente / successivo\n0–9: numero del canale    ⌫: ultimo canale visto\n← → o rotella: volume    M: muto\nSpazio: pausa / riproduci    X: stop    D: torna alla diretta\n⌘1 … ⌘5: playlist salvata da 1 a 5\nF o doppio clic: schermo intero    Esc: esci\nC: elenco dei canali    H: nascondi / mostra l'interfaccia\nI: informazioni    G: guida TV    E: registrazioni    R: registra\nL: lingue    V: traccia audio successiva    U: sottotitoli successivi\nP: immagine nell'immagine    J: due immagini affiancate\nA: in primo piano    B: bordo sottile\nZ: dimensione predefinita successiva    T: sintonizzatore    S: impostazioni";
 "menu_hide_ui" = "Nascondi l'interfaccia";
 "no_last_channel" = "Nessun altro canale visto prima di questo";
 "set_thin_bar" = "Con bordo sottile, nascondi la barra comandi (passaggio in basso)";
@@ -315,6 +322,7 @@
 "km_act_back" = "Indietro";
 "km_act_list" = "Mostra / nascondi l'elenco";
 "km_act_settings" = "Impostazioni";
+"km_act_side" = "Due immagini affiancate";
 "km_act_size" = "Dimensione immagine successiva";
 "km_act_last" = "Ultimo canale visto";
 "km_tab" = "Gamepad / telecomando";

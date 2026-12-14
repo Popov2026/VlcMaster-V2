@@ -41,6 +41,13 @@
 "pip_sound_to_pip" = "Sound from the inset";
 "pip_sound_to_main" = "Sound from the main picture";
 "pip_move" = "Move the inset";
+"side_on" = "Two pictures side by side";
+"side_off" = "Back to the inset";
+"side_sound_left" = "Sound: left picture";
+"side_sound_right" = "Sound: right picture";
+"btn_side" = "◫ Side by side";
+"about_title" = "About and contact";
+"about_text" = "Free, independent TV player for HDHomeRun tuners.\n\nQuestions, bugs and requests:\n%1$@\n\nProject page:\n%2$@";
 "pip_close" = "Close the inset";
 "pip_sound_pip" = "Sound: inset";
 "pip_sound_main" = "Sound: main picture";
@@ -142,7 +149,7 @@
 "set_updchk" = "Report new versions";
 "set_updnow" = "Check now";
 "keys_title" = "Keyboard shortcuts";
-"keys_help" = "↑ ↓ or Page ↑ ↓: previous / next channel\n0–9: channel number    ⌫: last channel\n← → or scroll wheel: volume    M: mute\nSpace: pause / play    X: stop    D: back to live\n⌘1 … ⌘5: saved playlist 1 to 5\nF or double-click: full screen    Esc: leave full screen\nC: channel list    H: hide / show the interface\nI: information    G: TV guide    E: recordings    R: record\nL: languages    V: next audio track    U: next subtitles\nP: picture in picture    A: always on top    B: thin border\nZ: next preset size    T: tuner    S: settings";
+"keys_help" = "↑ ↓ or Page ↑ ↓: previous / next channel\n0–9: channel number    ⌫: last channel\n← → or scroll wheel: volume    M: mute\nSpace: pause / play    X: stop    D: back to live\n⌘1 … ⌘5: saved playlist 1 to 5\nF or double-click: full screen    Esc: leave full screen\nC: channel list    H: hide / show the interface\nI: information    G: TV guide    E: recordings    R: record\nL: languages    V: next audio track    U: next subtitles\nP: picture in picture    J: two pictures side by side\nA: always on top    B: thin border\nZ: next preset size    T: tuner    S: settings";
 "menu_hide_ui" = "Hide the interface";
 "no_last_channel" = "No other channel watched before this one";
 "set_thin_bar" = "With thin border, hide the control bar (hover at the bottom)";
@@ -315,6 +322,7 @@
 "km_act_back" = "Back";
 "km_act_list" = "Show / hide the list";
 "km_act_settings" = "Settings";
+"km_act_side" = "Two pictures side by side";
 "km_act_size" = "Next picture size";
 "km_act_last" = "Last watched channel";
 "km_tab" = "Gamepad / remote";

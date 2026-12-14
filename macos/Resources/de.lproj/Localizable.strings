@@ -41,6 +41,13 @@
 "pip_sound_to_pip" = "Ton vom Bild-im-Bild";
 "pip_sound_to_main" = "Ton vom Hauptbild";
 "pip_move" = "Bild-im-Bild verschieben";
+"side_on" = "Zwei Bilder nebeneinander";
+"side_off" = "Zurück zum Bild-im-Bild";
+"side_sound_left" = "Ton: linkes Bild";
+"side_sound_right" = "Ton: rechtes Bild";
+"btn_side" = "◫ Nebeneinander";
+"about_title" = "Info und Kontakt";
+"about_text" = "Kostenloser, unabhängiger TV-Player für HDHomeRun-Tuner.\n\nFragen, Fehler und Wünsche:\n%1$@\n\nProjektseite:\n%2$@";
 "pip_close" = "Bild-im-Bild schließen";
 "pip_sound_pip" = "Ton: Bild-im-Bild";
 "pip_sound_main" = "Ton: Hauptbild";
@@ -142,7 +149,7 @@
 "set_updchk" = "Neue Versionen melden";
 "set_updnow" = "Jetzt prüfen";
 "keys_title" = "Tastenkürzel";
-"keys_help" = "↑ ↓ oder Bild ↑ ↓: voriger / nächster Sender\n0–9: Sendernummer    ⌫: letzter Sender\n← → oder Mausrad: Lautstärke    M: stumm\nLeertaste: Pause / Wiedergabe    X: Stopp    D: zurück zu Live\n⌘1 … ⌘5: gespeicherte Playlist 1 bis 5\nF oder Doppelklick: Vollbild    Esc: Vollbild verlassen\nC: Senderliste    H: Oberfläche aus- / einblenden\nI: Informationen    G: TV-Programm    E: Aufnahmen    R: aufnehmen\nL: Sprachen    V: nächste Tonspur    U: nächste Untertitel\nP: Bild im Bild    A: im Vordergrund    B: schmaler Rahmen\nZ: nächste feste Größe    T: Tuner    S: Einstellungen";
+"keys_help" = "↑ ↓ oder Bild ↑ ↓: voriger / nächster Sender\n0–9: Sendernummer    ⌫: letzter Sender\n← → oder Mausrad: Lautstärke    M: stumm\nLeertaste: Pause / Wiedergabe    X: Stopp    D: zurück zu Live\n⌘1 … ⌘5: gespeicherte Playlist 1 bis 5\nF oder Doppelklick: Vollbild    Esc: Vollbild verlassen\nC: Senderliste    H: Oberfläche aus- / einblenden\nI: Informationen    G: TV-Programm    E: Aufnahmen    R: aufnehmen\nL: Sprachen    V: nächste Tonspur    U: nächste Untertitel\nP: Bild im Bild    J: zwei Bilder nebeneinander\nA: im Vordergrund    B: schmaler Rahmen\nZ: nächste feste Größe    T: Tuner    S: Einstellungen";
 "menu_hide_ui" = "Oberfläche ausblenden";
 "no_last_channel" = "Vorher wurde kein anderer Sender gesehen";
 "set_thin_bar" = "Bei schmalem Rahmen Bedienleiste ausblenden (unten zeigen)";
@@ -315,6 +322,7 @@
 "km_act_back" = "Zurück";
 "km_act_list" = "Liste ein-/ausblenden";
 "km_act_settings" = "Einstellungen";
+"km_act_side" = "Zwei Bilder nebeneinander";
 "km_act_size" = "Nächste Bildgröße";
 "km_act_last" = "Zuletzt gesehener Sender";
 "km_tab" = "Gamepad / Fernbedienung";
