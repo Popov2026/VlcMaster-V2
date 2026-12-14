@@ -7,14 +7,18 @@ import android.util.Log
 import org.videolan.libvlc.interfaces.IMedia
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.io.RandomAccessFile
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.URL
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -29,6 +33,8 @@ import java.util.concurrent.atomic.AtomicInteger
  *    d'un codec que VLC sait lire → la chaîne (son URL) est notée comme AC-4.
  *  - Relais (option activée) : ffmpeg lit le flux du tuner, garde l'image et convertit le son en AC-3 ;
  *    un petit serveur HTTP local (127.0.0.1) passe le résultat à libVLC.  Image principale seulement.
+ *  - Décodeur de l'appareil (certains boîtiers TV) : essayé d'abord s'il existe (Codecs, Ac4Remux), par le
+ *    même serveur local et sans ffmpeg ; s'il échoue, ffmpeg prend la suite jusqu'à la fermeture de l'appli.
  *
  *  Journaux (⚙ Paramètres › Journaux AC-4…, dossier files/ de l'appli), bornés à 4 Mo (l'ancien en .old) :
  *   - HomeRunPlayer-ac4.log : ce que fait l'appli (pistes vues, relais, connexions de libVLC, ligne de
@@ -47,6 +53,17 @@ object Ac4 {
         File(ctx.applicationInfo.nativeLibraryDir, "libffmpeg_ac4.so").takeIf { it.isFile }
 
     fun enabled(ctx: Context) = Prefs.get(ctx).sp.getBoolean(KEY_ON, false)
+
+    /** Réglage « décodeur de l'appareil » ; [hwBad] = il a échoué depuis le lancement de l'appli. */
+    fun hwEnabled(ctx: Context) = Prefs.get(ctx).sp.getBoolean("ac4_hw", true)
+    @Volatile private var hwBad = false
+    fun hwReady(ctx: Context) = !hwBad && hwEnabled(ctx) && Codecs.ac4 != null
+    fun hwRetry() { hwBad = false }
+
+    private fun ffReady(ctx: Context) = enabled(ctx) && binary(ctx) != null
+
+    /** Le son AC-4 peut-il être lu (par le décodeur de l'appareil ou par ffmpeg) ? */
+    fun ready(ctx: Context) = hwReady(ctx) || ffReady(ctx)
 
     fun known(ctx: Context, url: String) = url in Prefs.get(ctx).sp.getStringSet(KEY_CHANNELS, emptySet())!!
     fun remember(ctx: Context, url: String) {
@@ -82,6 +99,7 @@ object Ac4 {
             "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ABI ${Build.SUPPORTED_ABIS.joinToString(",")} ; " +
             "ffmpeg ${if (b != null) "présent" else "ABSENT"} (${File(ctx.applicationInfo.nativeLibraryDir, "libffmpeg_ac4.so")}, " +
             "${b?.length() ?: 0} octets)")
+        Thread({ runCatching { log(Codecs.report(ctx.applicationContext)) } }, "codecs").start()
     }
 
     /** Ajoute une ligne horodatée (à la milliseconde) au journal de l'appli. */
@@ -159,7 +177,7 @@ object Ac4 {
         return video > 0 && audio == 0
     }
 
-    private fun fccName(v: Int): String = String(CharArray(4) { k ->
+    fun fccName(v: Int): String = String(CharArray(4) { k ->
         val c = (v ushr (8 * k)) and 0xff
         if (c in 32..126) c.toChar() else '?'
     })
@@ -170,6 +188,7 @@ object Ac4 {
     @Volatile private var server: ServerSocket? = null
     @Volatile private var src: String = ""
     @Volatile private var bin: File? = null
+    @Volatile private var hw = false
     private var proc: Process? = null
     private val lock = Any()
 
@@ -177,8 +196,10 @@ object Ac4 {
     fun playUrl(ctx: Context, url: String, name: String = ""): String? {
         initLogs(ctx)
         val b = binary(ctx)
-        if (!enabled(ctx) || b == null || !known(ctx, url) || !serverUp()) { stop(); return null }
-        bin = b
+        val hwOk = hwReady(ctx)
+        if ((!hwOk && !ffReady(ctx)) || !known(ctx, url) || !serverUp()) { stop(); return null }
+        bin = b.takeIf { enabled(ctx) }
+        hw = hwOk
         src = url
         lastErr = null
         val g = gen.incrementAndGet()
@@ -224,6 +245,7 @@ object Ac4 {
                 out.write("HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\n\r\n".toByteArray()); return
             }
             log("  source : $src")
+            if (hw && client302(g, out)) return
             val sp = spawn() ?: run {
                 log("  → 503 (ffmpeg non lancé)")
                 out.write("HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n".toByteArray()); return
@@ -265,6 +287,57 @@ object Ac4 {
                 }
             }
         }
+    }
+
+    /**
+     * Flux relu par l'appli, son décodé par l'appareil (Ac4Remux).  Faux = échec sans rien avoir envoyé :
+     * l'appelant continue avec ffmpeg sur la même connexion (s'il est activé).
+     */
+    private fun client302(g: Int, out: OutputStream): Boolean {
+        val t0 = SystemClock.elapsedRealtime()
+        var sent = 0L
+        var why: String; var bad = false
+        log("  décodeur de l'appareil : ${Codecs.ac4}")
+        var r: Ac4Remux? = null
+        val c = runCatching { URL(src).openConnection() as HttpURLConnection }.getOrElse { log("  adresse : $it"); return false }
+        try {
+            c.connectTimeout = 8000; c.readTimeout = 8000
+            val st = c.responseCode
+            if (st != 200) throw IOException("HTTP $st ${c.getHeaderField("X-HDHomeRun-Error") ?: c.responseMessage ?: ""}")
+            r = Ac4Remux({ Codecs.openAc4(::log) }, ::log, SystemClock::elapsedRealtime) { b, o, n ->
+                try {
+                    if (sent == 0L) {
+                        out.write("HTTP/1.0 200 OK\r\nContent-Type: video/mp2t\r\nCache-Control: no-cache\r\n\r\n".toByteArray())
+                        log("  premier son décodé après ${SystemClock.elapsedRealtime() - t0} ms")
+                    }
+                    out.write(b, o, n); sent += n
+                } catch (e: IOException) { throw Ac4Closed() }
+            }
+            val buf = ByteArray(188 * 128)
+            val inp = c.inputStream
+            why = "fin du flux"
+            while (true) {
+                if (g != gen.get()) { why = "zapping (nouvelle génération)"; break }
+                val n = inp.read(buf)
+                if (n < 0) break
+                r.feed(buf, n)
+            }
+        } catch (e: Ac4Closed) { why = "libVLC a fermé la connexion"
+        } catch (e: Ac4Exception) { why = "ÉCHEC du décodeur : ${e.message}"; bad = true
+        } catch (e: Exception) { why = "lecture du flux : $e"
+            if (g == gen.get()) lastErr = e.message ?: e.javaClass.simpleName
+        } finally {
+            runCatching { r?.close() }
+            runCatching { c.disconnect() }
+        }
+        log("  décodeur de l'appareil, fin : $why ; ${r?.channels ?: 0} voies, ${sent / 1024} Ko en ${(SystemClock.elapsedRealtime() - t0) / 1000} s")
+        if (bad && g == gen.get()) {
+            hwBad = true; hw = false
+            log("  → ${if (bin != null) "ffmpeg à la place" else "conversion par ffmpeg désactivée : pas de son"} jusqu'à la fermeture de l'appli")
+            return sent > 0
+        }
+        if (sent == 0L) runCatching { out.write("HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n".toByteArray()) }
+        return true
     }
 
     /** « Son AC-4 : ffmpeg s'est arrêté — <erreur> (code N) ». */

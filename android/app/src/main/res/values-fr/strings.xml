@@ -270,6 +270,15 @@
     <string name="km_help_tv">Choisissez une action pour lui donner une touche ou un bouton. « Tester » affiche la touche reçue sans agir, et se ferme après 6 s sans appui. Dans la liste et le guide, les flèches, OK et Retour gardent leur rôle.</string>
     <string name="km_test_btn">Tester</string>
     <string name="km_sum">Essayer les touches et choisir leur rôle</string>
+    <string name="set_ac4_hw">Son AC-4 : utiliser d\'abord le décodeur de l\'appareil</string>
+    <string name="set_ac4_hw_found">Décodeur trouvé : %s. Pas de conversion ; ffmpeg prend la suite en cas d\'échec, s\'il est activé.</string>
+    <string name="set_ac4_hw_none">Cet appareil ne propose aucun décodeur AC-4 aux applications : la conversion par ffmpeg reste nécessaire.</string>
+    <string name="ac4_device">Son AC-4 : décodeur de l\'appareil</string>
+    <string name="set_pip_dec">Décodage de l\'image du PIP</string>
+    <string name="about_title">À propos et contact</string>
+    <string name="about_sum">Version, page du projet, questions et bugs</string>
+    <string name="about_contact">Contact</string>
+    <string name="about_text">Lecteur TV gratuit et indépendant pour les tuners HDHomeRun.\n\nQuestions, bugs et demandes :\n%1$s\n\nPage du projet :\n%2$s</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d enregistrement en cours</item>
         <item quantity="other">%d enregistrements en cours</item>
@@ -320,6 +329,11 @@
         <item>32 %</item>
         <item>40 %</item>
         <item>50 %</item>
+    </string-array>
+    <string-array name="pip_dec_labels">
+        <item>Automatique</item>
+        <item>Matériel</item>
+        <item>Logiciel (si l\'image est verte ou saccadée)</item>
     </string-array>
     <string-array name="audio_delay_labels">
         <item>−500 ms</item>

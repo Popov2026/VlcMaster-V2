@@ -31,6 +31,8 @@ pour tuners HDHomeRun. Téléphones, tablettes et Android TV (télécommande / D
 - **PIP** (P) : seconde chaîne en encart (2ᵉ tuner) ; toucher une image lui donne le son ; inverser, déplacer.
   Resté ouvert, il est rouvert au démarrage ; repères **TV** / **PIP** dans la liste, ♪ sur la chaîne qui a le son.
   Bouton Accueil → PIP système Android.
+  Décodage de l'encart : automatique, matériel ou logiciel (⚙). En automatique, les boîtiers à puce Amlogic, dont le
+  second décodeur vidéo donne souvent une image verte ou saccadée, décodent l'encart par le processeur, sauf en HEVC.
 - **Tuner** (⚙ › Tuner HDHomeRun) : modèle, firmware, mise à jour disponible, scan des chaînes
   (`lineup.post?scan=start`, suivi `lineup_status.json`, arrêt).
 - **Son AC-4 (chaînes ATSC 3.0, États-Unis)** : libVLC 3 ne décode pas le Dolby AC-4 (image sans son).
@@ -53,6 +55,11 @@ pour tuners HDHomeRun. Téléphones, tablettes et Android TV (télécommande / D
     files/HomeRunPlayer-ac4.log` (version de débogage) ou `adb logcat -s HomeRun-AC4`.
   - **Erreur à l'écran** : si ffmpeg s'arrête, l'image affiche « Son AC-4 : ffmpeg s'est arrêté — <première
     erreur de ffmpeg> (code N) » (ou « ffmpeg n'a pas pu démarrer (…) »), gardé pendant les nouvelles tentatives.
+  - **Décodeur de l'appareil** : si le boîtier ouvre un décodeur AC-4 aux applis (`audio/ac4` de MediaCodec), il est
+    essayé d'abord, sans ffmpeg (⚙ pour le désactiver) : `Ac4Remux.kt` remplace les pistes AC-4 du flux par du PCM
+    (SMPTE 302M) lu par libVLC. S'il échoue, ffmpeg prend la suite, s'il est activé. Les enregistrements passent
+    toujours par ffmpeg. Le journal AC-4 liste les décodeurs de l'appareil.
+- **À propos et contact** (en bas de ⚙) : version, page du projet, adresse pour les questions et les bugs.
 - **Mises à jour** : bandeau si la dernière release GitHub est plus récente et contient un APK.
 - **6 langues** (fr, en, es, de, it, pt) ; choix dans ⚙ › Langue (ou réglages Android de l'appli).
   Les textes sont générés par `tools/gen_strings.py` (repris de `src/lang_table.h`).

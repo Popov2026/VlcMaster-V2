@@ -42,6 +42,7 @@ import org.json.JSONObject
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
+import org.videolan.libvlc.interfaces.IMedia
 import org.videolan.libvlc.util.VLCVideoLayout
 import kotlin.math.abs
 
@@ -305,9 +306,9 @@ class MainActivity : AppCompatActivity() {
         mp = null
     }
 
-    private fun newMedia(url: String): Media {
-        val m = Media(libVLC, Uri.parse(url))
-        m.setHWDecoderEnabled(prefs.hwDecoding, false)
+    private fun newMedia(url: String, hw: Boolean = prefs.hwDecoding, lib: LibVLC? = libVLC): Media {
+        val m = Media(lib, Uri.parse(url))
+        m.setHWDecoderEnabled(hw, false)
         m.addOption(":network-caching=" + prefs.caching)
         return m
     }
@@ -325,6 +326,7 @@ class MainActivity : AppCompatActivity() {
         cur = channels.indexOf(ch)
         curCh = ch
         if (!fromRetry) { retries = 0; everPlayed = false }
+        voutUp = false; ac4Waits = 0
         mediaUp = false                     // l'arrêt de l'ancien média qui va suivre est voulu
         failStop = false
         h.removeCallbacks(retryRun)
@@ -342,7 +344,10 @@ class MainActivity : AppCompatActivity() {
         tsOn = ts != null
         tsUpdate()
         val m = newMedia(relay ?: ts ?: ch.url)
-        p.media = m
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        p.media = m                         // libVLC attend ici la fin du média précédent
+        val dt = android.os.SystemClock.elapsedRealtime() - t0
+        if (dt > 1000) Ac4.log("arrêt du flux précédent par libVLC : $dt ms")
         m.release()
         val a = prefs.aspect
         p.aspectRatio = a.ifEmpty { null }
@@ -407,7 +412,7 @@ class MainActivity : AppCompatActivity() {
                 h.removeCallbacks(ac4Run)
                 if (!ac4Relay) h.postDelayed(ac4Run, 4000)
             }
-            MediaPlayer.Event.Vout -> if (ev.voutCount > 0) { everPlayed = true; hideStatus() }
+            MediaPlayer.Event.Vout -> if (ev.voutCount > 0) { voutUp = true; everPlayed = true; hideStatus() }
             MediaPlayer.Event.ESAdded -> scheduleTracks()
             MediaPlayer.Event.EncounteredError, MediaPlayer.Event.EndReached -> if (playing) { mediaUp = false; scheduleRetry() }
             // Arrêt que personne n'a demandé (flux IPTV injoignable : libVLC abandonne sans signaler
@@ -420,6 +425,8 @@ class MainActivity : AppCompatActivity() {
 
     /** Image principale lue par le relais ffmpeg (son AC-4). */
     private var ac4Relay = false
+    private var voutUp = false
+    private var ac4Waits = 0
     private val ac4Run = Runnable { ac4Check() }
 
     /** Quelques secondes après le début de la lecture : image sans aucun son lisible par VLC → AC-4 ? */
@@ -427,12 +434,15 @@ class MainActivity : AppCompatActivity() {
         val p = mp ?: return
         val ch = curCh ?: return
         if (!playing || ac4Relay || !p.isPlaying) return
+        // Premier lancement après l'installation : VLC prépare ses polices (une dizaine de secondes) avant
+        // d'afficher l'image ; relancer la chaîne à ce moment-là figerait l'appli jusqu'à la fin.
+        if (!voutUp && ac4Waits++ < 30) { h.postDelayed(ac4Run, 1000); return }
         val m = p.media ?: return
         val ac4 = try { Ac4.looksLikeAc4(m, ch.name) } finally { m.release() }
         if (!ac4) return
         Ac4.remember(this, ch.url)
-        if (Ac4.enabled(this) && Ac4.binary(this) != null) {
-            flash(getString(R.string.ac4_converting))
+        if (Ac4.ready(this)) {
+            flash(getString(if (Ac4.hwReady(this)) R.string.ac4_device else R.string.ac4_converting))
             playCh(ch, true)
         } else flash(getString(if (Ac4.binary(this) == null) R.string.ac4_unreadable_nobin else R.string.ac4_unreadable), 8000)
     }
@@ -517,7 +527,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startPip(ch: Channel) {
-        val lib = libVLC ?: return
+        val lib = App.libVLCPip(this)
         var p = pip
         if (p == null) {
             p = MediaPlayer(lib)
@@ -527,7 +537,11 @@ class MainActivity : AppCompatActivity() {
             p.attachViews(pipVideo, null, false, false)
             p.setEventListener { ev ->
                 when (ev.type) {
-                    MediaPlayer.Event.Playing -> pipRetries = 0
+                    MediaPlayer.Event.Playing -> {
+                        pipRetries = 0
+                        h.removeCallbacks(pipCodecRun)
+                        if (!pipHw && prefs.hwDecoding && prefs.pipDecoding == "auto") h.postDelayed(pipCodecRun, 1500)
+                    }
                     MediaPlayer.Event.ESAdded -> if (soundOnPip) scheduleTracks()
                     MediaPlayer.Event.EncounteredError, MediaPlayer.Event.EndReached ->
                         if (pip != null && pipRetries++ < 8) h.postDelayed({ if (pip != null) pipCh?.let { c -> startPip(c) } }, 2000)
@@ -538,7 +552,16 @@ class MainActivity : AppCompatActivity() {
         pipCh = ch
         prefs.pipOn = true
         prefs.pipLast = ch.url
-        val m = newMedia(ch.url)
+        // Deux décodeurs vidéo matériels à la fois : image verte ou saccades sur les puces Amlogic, surtout avec
+        // l'image entrelacée des chaînes ATSC 1.0.  Là, l'encart est décodé par le processeur ; sauf en HEVC
+        // (ATSC 3.0), trop lourd pour lui et bien affiché par ces puces.
+        pipHw = prefs.hwDecoding && when (prefs.pipDecoding) {
+            "hw" -> true; "sw" -> false
+            else -> !Codecs.amlogic || ch.url in pipHevc || Ac4.known(this, ch.url)
+        }
+        h.removeCallbacks(pipCodecRun)
+        Ac4.log("PIP « ${ch.name} » : décodage ${if (pipHw) "matériel" else "logiciel"} (réglage ${prefs.pipDecoding})")
+        val m = newMedia(ch.url, pipHw, lib)
         // petite image : on allège le décodage (filtre anti-blocs sauté)
         m.addOption(":avcodec-skiploopfilter=4")
         p.media = m
@@ -549,6 +572,19 @@ class MainActivity : AppCompatActivity() {
         applyVolume()
         updatePipBorder()
         refreshBadges()
+    }
+
+    private var pipHw = true
+    private val pipHevc = HashSet<String>()
+
+    /** Encart décodé par le processeur : si la chaîne est en HEVC, on repasse au décodeur matériel. */
+    private val pipCodecRun = Runnable {
+        val ch = pipCh ?: return@Runnable
+        val m = pip?.media ?: return@Runnable
+        val hevc = try {
+            (0 until m.trackCount).any { i -> m.getTrack(i)?.let { it.type == IMedia.Track.Type.Video && Ac4.fccName(it.fourcc) == "hevc" } == true }
+        } finally { m.release() }
+        if (hevc) { pipHevc += ch.url; startPip(ch) }
     }
 
     /** Encart laissé ouvert : rouvert au démarrage et au retour dans l'appli.   (↔ PipResume) */
@@ -567,6 +603,7 @@ class MainActivity : AppCompatActivity() {
     private fun stopPip() {
         val p = pip ?: return
         pip = null
+        h.removeCallbacks(pipCodecRun)
         p.setEventListener(null)
         p.stop()
         p.detachViews()

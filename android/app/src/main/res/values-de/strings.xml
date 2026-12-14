@@ -270,6 +270,15 @@
     <string name="km_help_tv">Wählen Sie eine Aktion, um ihr eine Taste zuzuweisen. „Testen“ zeigt die empfangene Taste, ohne etwas auszulösen, und schließt nach 6 s ohne Druck. In Liste und Programm behalten Pfeile, OK und Zurück ihre Funktion.</string>
     <string name="km_test_btn">Testen</string>
     <string name="km_sum">Tasten testen und ihre Funktion wählen</string>
+    <string name="set_ac4_hw">AC-4-Ton: zuerst den Decoder dieses Geräts verwenden</string>
+    <string name="set_ac4_hw_found">Decoder gefunden: %s. Keine Umwandlung; bei einem Fehler übernimmt ffmpeg, falls aktiviert.</string>
+    <string name="set_ac4_hw_none">Dieses Gerät stellt Apps keinen AC-4-Decoder bereit: Die Umwandlung mit ffmpeg ist weiterhin nötig.</string>
+    <string name="ac4_device">AC-4-Ton: Decoder dieses Geräts</string>
+    <string name="set_pip_dec">Dekodierung des PiP-Bildes</string>
+    <string name="about_title">Info und Kontakt</string>
+    <string name="about_sum">Version, Projektseite, Fragen und Fehler</string>
+    <string name="about_contact">Kontakt</string>
+    <string name="about_text">Kostenloser, unabhängiger TV-Player für HDHomeRun-Tuner.\n\nFragen, Fehler und Wünsche:\n%1$s\n\nProjektseite:\n%2$s</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d Aufnahme läuft</item>
         <item quantity="other">%d Aufnahmen laufen</item>
@@ -320,6 +329,11 @@
         <item>32 %</item>
         <item>40 %</item>
         <item>50 %</item>
+    </string-array>
+    <string-array name="pip_dec_labels">
+        <item>Automatisch</item>
+        <item>Hardware</item>
+        <item>Software (bei grünem oder ruckelndem Bild)</item>
     </string-array>
     <string-array name="audio_delay_labels">
         <item>−500 ms</item>

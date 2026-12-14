@@ -82,6 +82,12 @@ class App : Application() {
             vlcKey = key
             return n
         }
+
+        private var vlcPip: LibVLC? = null
+
+        /** Instance de l'encart PIP : sans désentrelacement, coûteux pour le processeur et invisible à cette taille. */
+        fun libVLCPip(ctx: Context): LibVLC = vlcPip ?: LibVLC(ctx.applicationContext,
+            arrayListOf("--http-reconnect", "--no-stats", "--audio-time-stretch", "--deinterlace=0")).also { vlcPip = it }
     }
 }
 
@@ -123,6 +129,8 @@ class Prefs(val sp: SharedPreferences) {
         get() = plUrl(plCur).ifEmpty { if (plCur == 0) DEFAULT_URL else "" }
         set(v) = setPlUrl(plCur, v)
     val caching: Int get() = sp.getString("caching", "1000")!!.toIntOrNull() ?: 1000
+    /** Décodage de l'encart PIP : auto, hw (matériel) ou sw (logiciel). */
+    val pipDecoding: String get() = sp.getString("pip_decoding", "auto") ?: "auto"
     val hwDecoding: Boolean get() = sp.getBoolean("hw_decoding", true)
     val deinterlace: String get() = sp.getString("deinterlace", "yadif")!!
     val aspect: String get() = sp.getString("aspect", "")!!
