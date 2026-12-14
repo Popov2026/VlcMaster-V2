@@ -270,6 +270,15 @@
     <string name="km_help_tv">Escolha uma ação para lhe dar uma tecla ou um botão. «Testar» mostra a tecla recebida sem agir e fecha após 6 s sem premir. Na lista e no guia, as setas, OK e Voltar mantêm a sua função.</string>
     <string name="km_test_btn">Testar</string>
     <string name="km_sum">Testar as teclas e escolher a sua função</string>
+    <string name="set_ac4_hw">Som AC-4: usar primeiro o descodificador do dispositivo</string>
+    <string name="set_ac4_hw_found">Descodificador encontrado: %s. Sem conversão; se falhar, o ffmpeg assume, se estiver ativado.</string>
+    <string name="set_ac4_hw_none">Este dispositivo não oferece nenhum descodificador AC-4 às aplicações: a conversão com ffmpeg continua a ser necessária.</string>
+    <string name="ac4_device">Som AC-4: descodificador do dispositivo</string>
+    <string name="set_pip_dec">Descodificação da imagem do PiP</string>
+    <string name="about_title">Acerca de e contacto</string>
+    <string name="about_sum">Versão, página do projeto, perguntas e erros</string>
+    <string name="about_contact">Contacto</string>
+    <string name="about_text">Leitor de TV gratuito e independente para sintonizadores HDHomeRun.\n\nPerguntas, erros e pedidos:\n%1$s\n\nPágina do projeto:\n%2$s</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d gravação em curso</item>
         <item quantity="other">%d gravações em curso</item>
@@ -320,6 +329,11 @@
         <item>32 %</item>
         <item>40 %</item>
         <item>50 %</item>
+    </string-array>
+    <string-array name="pip_dec_labels">
+        <item>Automática</item>
+        <item>Hardware</item>
+        <item>Software (se a imagem ficar verde ou aos saltos)</item>
     </string-array>
     <string-array name="audio_delay_labels">
         <item>−500 ms</item>

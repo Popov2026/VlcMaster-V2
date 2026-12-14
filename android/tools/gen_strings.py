@@ -314,6 +314,15 @@ S = {
 "km_help_tv": ["Choisissez une action pour lui donner une touche ou un bouton. « Tester » affiche la touche reçue sans agir, et se ferme après 6 s sans appui. Dans la liste et le guide, les flèches, OK et Retour gardent leur rôle.", "Choose an action to give it a key or a button. “Test” shows the key received without acting, and closes after 6 s without a press. In the list and the guide, the arrows, OK and Back keep their role.", "Elija una acción para darle una tecla o un botón. «Probar» muestra la tecla recibida sin actuar y se cierra tras 6 s sin pulsaciones. En la lista y la guía, las flechas, OK y Atrás conservan su función.", "Wählen Sie eine Aktion, um ihr eine Taste zuzuweisen. „Testen“ zeigt die empfangene Taste, ohne etwas auszulösen, und schließt nach 6 s ohne Druck. In Liste und Programm behalten Pfeile, OK und Zurück ihre Funktion.", "Scegliere un'azione per assegnarle un tasto o un pulsante. «Prova» mostra il tasto ricevuto senza agire e si chiude dopo 6 s senza pressioni. Nell'elenco e nella guida, frecce, OK e Indietro mantengono il loro ruolo.", "Escolha uma ação para lhe dar uma tecla ou um botão. «Testar» mostra a tecla recebida sem agir e fecha após 6 s sem premir. Na lista e no guia, as setas, OK e Voltar mantêm a sua função."],
 "km_test_btn": ["Tester", "Test", "Probar", "Testen", "Prova", "Testar"],
 "km_sum": ["Essayer les touches et choisir leur rôle", "Test the keys and choose what they do", "Probar las teclas y elegir su función", "Tasten testen und ihre Funktion wählen", "Provare i tasti e sceglierne il ruolo", "Testar as teclas e escolher a sua função"],
+"set_ac4_hw": ["Son AC-4 : utiliser d'abord le décodeur de l'appareil", "AC-4 sound: use this device's own decoder first", "Sonido AC-4: usar primero el decodificador del dispositivo", "AC-4-Ton: zuerst den Decoder dieses Geräts verwenden", "Audio AC-4: usa prima il decoder del dispositivo", "Som AC-4: usar primeiro o descodificador do dispositivo"],
+"set_ac4_hw_found": ["Décodeur trouvé : %s. Pas de conversion ; ffmpeg prend la suite en cas d'échec, s'il est activé.", "Decoder found: %s. No conversion needed; ffmpeg takes over if it fails and is enabled.", "Decodificador encontrado: %s. Sin conversión; si falla, ffmpeg lo sustituye si está activado.", "Decoder gefunden: %s. Keine Umwandlung; bei einem Fehler übernimmt ffmpeg, falls aktiviert.", "Decoder trovato: %s. Nessuna conversione; se non riesce, subentra ffmpeg, se attivo.", "Descodificador encontrado: %s. Sem conversão; se falhar, o ffmpeg assume, se estiver ativado."],
+"set_ac4_hw_none": ["Cet appareil ne propose aucun décodeur AC-4 aux applications : la conversion par ffmpeg reste nécessaire.", "This device offers no AC-4 decoder to apps: conversion by ffmpeg is still needed.", "Este dispositivo no ofrece ningún decodificador AC-4 a las aplicaciones: sigue siendo necesaria la conversión con ffmpeg.", "Dieses Gerät stellt Apps keinen AC-4-Decoder bereit: Die Umwandlung mit ffmpeg ist weiterhin nötig.", "Questo dispositivo non offre alle app alcun decoder AC-4: la conversione con ffmpeg resta necessaria.", "Este dispositivo não oferece nenhum descodificador AC-4 às aplicações: a conversão com ffmpeg continua a ser necessária."],
+"ac4_device": ["Son AC-4 : décodeur de l'appareil", "AC-4 sound: using this device's decoder", "Sonido AC-4: decodificador del dispositivo", "AC-4-Ton: Decoder dieses Geräts", "Audio AC-4: decoder del dispositivo", "Som AC-4: descodificador do dispositivo"],
+"set_pip_dec": ["Décodage de l'image du PIP", "PiP picture decoding", "Decodificación de la imagen del PiP", "Dekodierung des PiP-Bildes", "Decodifica dell'immagine del PiP", "Descodificação da imagem do PiP"],
+"about_title": ["À propos et contact", "About and contact", "Acerca de y contacto", "Info und Kontakt", "Informazioni e contatti", "Acerca de e contacto"],
+"about_sum": ["Version, page du projet, questions et bugs", "Version, project page, questions and bugs", "Versión, página del proyecto, preguntas y errores", "Version, Projektseite, Fragen und Fehler", "Versione, pagina del progetto, domande e bug", "Versão, página do projeto, perguntas e erros"],
+"about_contact": ["Contact", "Contact", "Contacto", "Kontakt", "Contatti", "Contacto"],
+"about_text": ["Lecteur TV gratuit et indépendant pour les tuners HDHomeRun.\n\nQuestions, bugs et demandes :\n%1$s\n\nPage du projet :\n%2$s", "Free, independent TV player for HDHomeRun tuners.\n\nQuestions, bugs and requests:\n%1$s\n\nProject page:\n%2$s", "Reproductor de TV gratuito e independiente para sintonizadores HDHomeRun.\n\nPreguntas, errores y peticiones:\n%1$s\n\nPágina del proyecto:\n%2$s", "Kostenloser, unabhängiger TV-Player für HDHomeRun-Tuner.\n\nFragen, Fehler und Wünsche:\n%1$s\n\nProjektseite:\n%2$s", "Lettore TV gratuito e indipendente per i sintonizzatori HDHomeRun.\n\nDomande, bug e richieste:\n%1$s\n\nPagina del progetto:\n%2$s", "Leitor de TV gratuito e independente para sintonizadores HDHomeRun.\n\nPerguntas, erros e pedidos:\n%1$s\n\nPágina do projeto:\n%2$s"],
 }
 
 PLURALS = {
@@ -344,6 +353,13 @@ ARRAYS = {
     ["Langue du système", "System language", "Idioma del sistema", "Systemsprache", "Lingua di sistema", "Idioma do sistema"]],
 "hud_labels": [[n, "3 s", "5 s", "8 s", "10 s"] for n in ['aucune (touche I seulement)', 'none (I key only)', 'ninguna (solo tecla I)', 'keine (nur Taste I)', 'nessuna (solo tasto I)', 'nenhuma (só tecla I)']],
 "pip_labels": [["15 %", "20 %", "25 %", "32 %", "40 %", "50 %"]] * 6,
+"pip_dec_labels": [
+    ["Automatique", "Matériel", "Logiciel (si l'image est verte ou saccadée)"],
+    ["Automatic", "Hardware", "Software (if the picture is green or choppy)"],
+    ["Automática", "Hardware", "Software (si la imagen sale verde o a saltos)"],
+    ["Automatisch", "Hardware", "Software (bei grünem oder ruckelndem Bild)"],
+    ["Automatica", "Hardware", "Software (se l'immagine è verde o a scatti)"],
+    ["Automática", "Hardware", "Software (se a imagem ficar verde ou aos saltos)"]],
 "audio_delay_labels": [["−500 ms", "−250 ms", "−100 ms", "0", "+100 ms", "+250 ms", "+500 ms"]] * 6,
 "timefmt_labels": [
     ["Celui du système (automatique)", "24 heures (20:30)", "12 heures (8:30 PM)"],
@@ -357,6 +373,7 @@ ARRAY_VALUES = {
 "timefmt_values": ["0", "1", "2"],
 "hud_values": ["0", "3", "5", "8", "10"],
 "pip_values": ["15", "20", "25", "32", "40", "50"],
+"pip_dec_values": ["auto", "hw", "sw"],
 "audio_delay_values": ["-500", "-250", "-100", "0", "100", "250", "500"],
 "cache_values": ["300", "1000", "2000", "3000", "5000"],
 "deint_values": ["off", "yadif", "yadif2x", "bob", "linear", "blend"],

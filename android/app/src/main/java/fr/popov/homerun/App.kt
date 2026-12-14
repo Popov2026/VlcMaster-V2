@@ -123,6 +123,8 @@ class Prefs(val sp: SharedPreferences) {
         get() = plUrl(plCur).ifEmpty { if (plCur == 0) DEFAULT_URL else "" }
         set(v) = setPlUrl(plCur, v)
     val caching: Int get() = sp.getString("caching", "1000")!!.toIntOrNull() ?: 1000
+    /** Décodage de l'encart PIP : auto, hw (matériel) ou sw (logiciel). */
+    val pipDecoding: String get() = sp.getString("pip_decoding", "auto") ?: "auto"
     val hwDecoding: Boolean get() = sp.getBoolean("hw_decoding", true)
     val deinterlace: String get() = sp.getString("deinterlace", "yadif")!!
     val aspect: String get() = sp.getString("aspect", "")!!

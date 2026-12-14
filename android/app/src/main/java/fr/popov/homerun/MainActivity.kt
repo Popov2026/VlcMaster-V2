@@ -42,6 +42,7 @@ import org.json.JSONObject
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
+import org.videolan.libvlc.interfaces.IMedia
 import org.videolan.libvlc.util.VLCVideoLayout
 import kotlin.math.abs
 
@@ -305,9 +306,9 @@ class MainActivity : AppCompatActivity() {
         mp = null
     }
 
-    private fun newMedia(url: String): Media {
+    private fun newMedia(url: String, hw: Boolean = prefs.hwDecoding): Media {
         val m = Media(libVLC, Uri.parse(url))
-        m.setHWDecoderEnabled(prefs.hwDecoding, false)
+        m.setHWDecoderEnabled(hw, false)
         m.addOption(":network-caching=" + prefs.caching)
         return m
     }
@@ -431,8 +432,8 @@ class MainActivity : AppCompatActivity() {
         val ac4 = try { Ac4.looksLikeAc4(m, ch.name) } finally { m.release() }
         if (!ac4) return
         Ac4.remember(this, ch.url)
-        if (Ac4.enabled(this) && Ac4.binary(this) != null) {
-            flash(getString(R.string.ac4_converting))
+        if (Ac4.ready(this)) {
+            flash(getString(if (Ac4.hwReady(this)) R.string.ac4_device else R.string.ac4_converting))
             playCh(ch, true)
         } else flash(getString(if (Ac4.binary(this) == null) R.string.ac4_unreadable_nobin else R.string.ac4_unreadable), 8000)
     }
@@ -527,7 +528,11 @@ class MainActivity : AppCompatActivity() {
             p.attachViews(pipVideo, null, false, false)
             p.setEventListener { ev ->
                 when (ev.type) {
-                    MediaPlayer.Event.Playing -> pipRetries = 0
+                    MediaPlayer.Event.Playing -> {
+                        pipRetries = 0
+                        h.removeCallbacks(pipCodecRun)
+                        if (!pipHw && prefs.hwDecoding && prefs.pipDecoding == "auto") h.postDelayed(pipCodecRun, 1500)
+                    }
                     MediaPlayer.Event.ESAdded -> if (soundOnPip) scheduleTracks()
                     MediaPlayer.Event.EncounteredError, MediaPlayer.Event.EndReached ->
                         if (pip != null && pipRetries++ < 8) h.postDelayed({ if (pip != null) pipCh?.let { c -> startPip(c) } }, 2000)
@@ -538,7 +543,16 @@ class MainActivity : AppCompatActivity() {
         pipCh = ch
         prefs.pipOn = true
         prefs.pipLast = ch.url
-        val m = newMedia(ch.url)
+        // Deux décodeurs vidéo matériels à la fois : image verte ou saccades sur les puces Amlogic, surtout avec
+        // l'image entrelacée des chaînes ATSC 1.0.  Là, l'encart est décodé par le processeur ; sauf en HEVC
+        // (ATSC 3.0), trop lourd pour lui et bien affiché par ces puces.
+        pipHw = prefs.hwDecoding && when (prefs.pipDecoding) {
+            "hw" -> true; "sw" -> false
+            else -> !Codecs.amlogic || ch.url in pipHevc || Ac4.known(this, ch.url)
+        }
+        h.removeCallbacks(pipCodecRun)
+        Ac4.log("PIP « ${ch.name} » : décodage ${if (pipHw) "matériel" else "logiciel"} (réglage ${prefs.pipDecoding})")
+        val m = newMedia(ch.url, pipHw)
         // petite image : on allège le décodage (filtre anti-blocs sauté)
         m.addOption(":avcodec-skiploopfilter=4")
         p.media = m
@@ -549,6 +563,19 @@ class MainActivity : AppCompatActivity() {
         applyVolume()
         updatePipBorder()
         refreshBadges()
+    }
+
+    private var pipHw = true
+    private val pipHevc = HashSet<String>()
+
+    /** Encart décodé par le processeur : si la chaîne est en HEVC, on repasse au décodeur matériel. */
+    private val pipCodecRun = Runnable {
+        val ch = pipCh ?: return@Runnable
+        val m = pip?.media ?: return@Runnable
+        val hevc = try {
+            (0 until m.trackCount).any { i -> m.getTrack(i)?.let { it.type == IMedia.Track.Type.Video && Ac4.fccName(it.fourcc) == "hevc" } == true }
+        } finally { m.release() }
+        if (hevc) { pipHevc += ch.url; startPip(ch) }
     }
 
     /** Encart laissé ouvert : rouvert au démarrage et au retour dans l'appli.   (↔ PipResume) */
@@ -567,6 +594,7 @@ class MainActivity : AppCompatActivity() {
     private fun stopPip() {
         val p = pip ?: return
         pip = null
+        h.removeCallbacks(pipCodecRun)
         p.setEventListener(null)
         p.stop()
         p.detachViews()

@@ -70,6 +70,14 @@ class SettingsActivity : AppCompatActivity() {
                 isEnabled = hasFfmpeg
                 if (!hasFfmpeg) summary = getString(R.string.set_ac4_nobin)
             }
+            // Décodeur AC-4 de l'appareil : nom affiché, ou grisé s'il n'y en a pas
+            findPreference<Preference>("ac4_hw")?.apply {
+                val name = Codecs.ac4
+                isEnabled = name != null
+                summary = if (name != null) getString(R.string.set_ac4_hw_found, name) else getString(R.string.set_ac4_hw_none)
+                setOnPreferenceChangeListener { _, _ -> Ac4.hwRetry(); true }
+            }
+            findPreference<Preference>("about")?.setOnPreferenceClickListener { showAbout(); true }
             findPreference<Preference>("ac4_license")?.apply {
                 isVisible = Ac4.notice(ctx, "SOURCE.txt") != null
                 setOnPreferenceClickListener { showNotice("SOURCE.txt", true); true }
@@ -246,6 +254,22 @@ class SettingsActivity : AppCompatActivity() {
                 .setPositiveButton(android.R.string.ok, null)
             if (withLicense) b.setNeutralButton(R.string.ac4_show_license) { _, _ -> showNotice("LICENSE.txt", false) }
             b.show()
+        }
+
+        /** Version, page du projet et contact ; adresses en clair : un boîtier TV n'a souvent pas de navigateur. */
+        private fun showAbout() {
+            val ctx = requireContext()
+            val dlg = androidx.appcompat.app.AlertDialog.Builder(ctx)
+                .setTitle("HomeRun Player " + BuildConfig.VERSION_NAME)
+                .setMessage(getString(R.string.about_text, Updater.ISSUES, Updater.SITE))
+                .setPositiveButton(android.R.string.ok, null)
+            val i = Intent(Intent.ACTION_VIEW, Uri.parse(Updater.ISSUES))
+            dlg.setNeutralButton(R.string.about_contact) { _, _ ->
+                runCatching { startActivity(i) }.onFailure {
+                    android.widget.Toast.makeText(ctx, Updater.ISSUES, android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+            dlg.show()
         }
 
         private fun detect(p: Preference) {

@@ -270,6 +270,15 @@
     <string name="km_help_tv">Choose an action to give it a key or a button. “Test” shows the key received without acting, and closes after 6 s without a press. In the list and the guide, the arrows, OK and Back keep their role.</string>
     <string name="km_test_btn">Test</string>
     <string name="km_sum">Test the keys and choose what they do</string>
+    <string name="set_ac4_hw">AC-4 sound: use this device\'s own decoder first</string>
+    <string name="set_ac4_hw_found">Decoder found: %s. No conversion needed; ffmpeg takes over if it fails and is enabled.</string>
+    <string name="set_ac4_hw_none">This device offers no AC-4 decoder to apps: conversion by ffmpeg is still needed.</string>
+    <string name="ac4_device">AC-4 sound: using this device\'s decoder</string>
+    <string name="set_pip_dec">PiP picture decoding</string>
+    <string name="about_title">About and contact</string>
+    <string name="about_sum">Version, project page, questions and bugs</string>
+    <string name="about_contact">Contact</string>
+    <string name="about_text">Free, independent TV player for HDHomeRun tuners.\n\nQuestions, bugs and requests:\n%1$s\n\nProject page:\n%2$s</string>
     <plurals name="rec_notif_title">
         <item quantity="one">%d recording in progress</item>
         <item quantity="other">%d recordings in progress</item>
@@ -321,6 +330,11 @@
         <item>40 %</item>
         <item>50 %</item>
     </string-array>
+    <string-array name="pip_dec_labels">
+        <item>Automatic</item>
+        <item>Hardware</item>
+        <item>Software (if the picture is green or choppy)</item>
+    </string-array>
     <string-array name="audio_delay_labels">
         <item>−500 ms</item>
         <item>−250 ms</item>
@@ -354,6 +368,11 @@
         <item>32</item>
         <item>40</item>
         <item>50</item>
+    </string-array>
+    <string-array name="pip_dec_values" translatable="false">
+        <item>auto</item>
+        <item>hw</item>
+        <item>sw</item>
     </string-array>
     <string-array name="audio_delay_values" translatable="false">
         <item>-500</item>

@@ -10,6 +10,9 @@ import org.json.JSONObject
 object Updater {
     const val REPO = "Popov2026/VlcMaster-V2"
     const val API = "https://api.github.com/repos/$REPO/releases/latest"
+    /** Questions, bugs et demandes. */
+    const val ISSUES = "https://github.com/$REPO/issues"
+    const val SITE = "https://popov2026.github.io/VlcMaster-V2/"
     const val PAGE = "https://github.com/$REPO/releases/latest"
 
     data class Info(val tag: String, val version: String, val apkUrl: String?, val newer: Boolean)

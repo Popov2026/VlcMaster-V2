@@ -102,6 +102,12 @@
             app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
+            app:key="ac4_hw"
+            app:title="@string/set_ac4_hw"
+            app:defaultValue="true"
+            app:singleLineTitle="false"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
             app:key="ac4"
             app:title="@string/set_ac4"
             app:summary="@string/set_ac4_help"
@@ -173,6 +179,15 @@
             app:defaultValue="32"
             app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false" />
+        <ListPreference
+            app:key="pip_decoding"
+            app:title="@string/set_pip_dec"
+            app:entries="@array/pip_dec_labels"
+            app:entryValues="@array/pip_dec_values"
+            app:defaultValue="auto"
+            app:useSimpleSummaryProvider="true"
+            app:singleLineTitle="false"
+            app:iconSpaceReserved="false" />
         <Preference
             app:key="remote"
             app:title="@string/km_tab"
@@ -210,6 +225,11 @@
         <Preference
             app:key="update_now"
             app:title="@string/set_updnow"
+            app:iconSpaceReserved="false" />
+        <Preference
+            app:key="about"
+            app:title="@string/about_title"
+            app:summary="@string/about_sum"
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 </PreferenceScreen>
