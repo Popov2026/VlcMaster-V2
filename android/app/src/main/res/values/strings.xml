@@ -12,7 +12,7 @@
     <string name="no_last_channel">No other channel watched before this one</string>
     <string name="more_menu">More actions</string>
     <string name="keys_title">Shortcuts and gestures</string>
-    <string name="keys_help">TOUCH SCREEN\nTap: list and controls\nSwipe left / right: next / previous channel\nSwipe up or down on the right: volume\nLong press: picture menu\n\nREMOTE\n↑ ↓, CH+ CH−: change channel\n←: list · OK: controls\n→: sound of the main picture or the inset\n0–9: channel number · Last channel: the one before\nPause, Stop, Guide, Rec\nRed: record · Green: PiP\nYellow: languages · Blue: guide\n\nKEYBOARD\nBackspace: last channel · X: stop · D: live\nH or F: list and controls · I: information · M: mute\nG: guide · E: recordings · R: record\nL: languages · V: audio · U: subtitles\nP: picture in picture · S: settings · F1: this list</string>
+    <string name="keys_help">TOUCH SCREEN\nTap: list and controls\nSwipe left / right: next / previous channel\nSwipe up or down on the right: volume\nLong press: picture menu\n\nREMOTE\n↑ ↓, CH+ CH−: change channel\n←: list · OK: controls\n→: sound of the main picture or the inset\n0–9: channel number · Last channel: the one before\nPause, Stop, Guide, Rec\nRed: record · Green: PiP\nYellow: languages · Blue: guide\n\nKEYBOARD\nBackspace: last channel · X: stop · D: live\nH or F: list and controls · I: information · M: mute\nG: guide · E: recordings · R: record\nL: languages · V: audio · U: subtitles\nP: picture in picture\nJ: two pictures side by side\nS: settings · F1: this list</string>
     <string name="app_name">HomeRun Player</string>
     <string name="channels">Channels</string>
     <string name="btn_list">☰ Channels</string>
@@ -54,6 +54,11 @@
     <string name="pip_sound_to_pip">Sound from the inset</string>
     <string name="pip_sound_to_main">Sound from the main picture</string>
     <string name="pip_move">Move the inset</string>
+    <string name="side_on">Two pictures side by side</string>
+    <string name="side_off">Back to the inset</string>
+    <string name="side_sound_left">Sound: left picture</string>
+    <string name="side_sound_right">Sound: right picture</string>
+    <string name="btn_side">◫ Side by side</string>
     <string name="pip_close">Close the inset</string>
     <string name="pip_sound_pip">Sound: inset</string>
     <string name="pip_sound_main">Sound: main picture</string>
@@ -241,6 +246,7 @@
     <string name="km_act_back">Back</string>
     <string name="km_act_list">Show / hide the list</string>
     <string name="km_act_settings">Settings</string>
+    <string name="km_act_side">Two pictures side by side</string>
     <string name="km_act_size">Next picture size</string>
     <string name="km_act_last">Last watched channel</string>
     <string name="km_tab">Gamepad / remote</string>

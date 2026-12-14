@@ -12,7 +12,7 @@
     <string name="no_last_channel">Vorher wurde kein anderer Sender gesehen</string>
     <string name="more_menu">Weitere Aktionen</string>
     <string name="keys_title">Tasten und Gesten</string>
-    <string name="keys_help">TOUCHSCREEN\nTippen: Liste und Bedienleiste\nNach links / rechts wischen: nächster / voriger Sender\nRechts senkrecht wischen: Lautstärke\nLange drücken: Bildmenü\n\nFERNBEDIENUNG\n↑ ↓, CH+ CH−: Sender wechseln\n←: Liste · OK: Bedienleiste\n→: Ton vom Hauptbild oder vom kleinen Bild\n0–9: Sendernummer · Letzter Sender: der vorige\nPause, Stopp, Programm, Aufnahme\nRot: aufnehmen · Grün: PiP\nGelb: Sprachen · Blau: Programm\n\nTASTATUR\nRücktaste: letzter Sender · X: Stopp · D: Live\nH oder F: Liste und Bedienleiste · I: Informationen · M: stumm\nG: Programm · E: Aufnahmen · R: aufnehmen\nL: Sprachen · V: Ton · U: Untertitel\nP: Bild im Bild · S: Einstellungen · F1: diese Liste</string>
+    <string name="keys_help">TOUCHSCREEN\nTippen: Liste und Bedienleiste\nNach links / rechts wischen: nächster / voriger Sender\nRechts senkrecht wischen: Lautstärke\nLange drücken: Bildmenü\n\nFERNBEDIENUNG\n↑ ↓, CH+ CH−: Sender wechseln\n←: Liste · OK: Bedienleiste\n→: Ton vom Hauptbild oder vom kleinen Bild\n0–9: Sendernummer · Letzter Sender: der vorige\nPause, Stopp, Programm, Aufnahme\nRot: aufnehmen · Grün: PiP\nGelb: Sprachen · Blau: Programm\n\nTASTATUR\nRücktaste: letzter Sender · X: Stopp · D: Live\nH oder F: Liste und Bedienleiste · I: Informationen · M: stumm\nG: Programm · E: Aufnahmen · R: aufnehmen\nL: Sprachen · V: Ton · U: Untertitel\nP: Bild im Bild\nJ: zwei Bilder nebeneinander\nS: Einstellungen · F1: diese Liste</string>
     <string name="app_name">HomeRun Player</string>
     <string name="channels">Sender</string>
     <string name="btn_list">☰ Sender</string>
@@ -54,6 +54,11 @@
     <string name="pip_sound_to_pip">Ton vom Bild-im-Bild</string>
     <string name="pip_sound_to_main">Ton vom Hauptbild</string>
     <string name="pip_move">Bild-im-Bild verschieben</string>
+    <string name="side_on">Zwei Bilder nebeneinander</string>
+    <string name="side_off">Zurück zum Bild-im-Bild</string>
+    <string name="side_sound_left">Ton: linkes Bild</string>
+    <string name="side_sound_right">Ton: rechtes Bild</string>
+    <string name="btn_side">◫ Nebeneinander</string>
     <string name="pip_close">Bild-im-Bild schließen</string>
     <string name="pip_sound_pip">Ton: Bild-im-Bild</string>
     <string name="pip_sound_main">Ton: Hauptbild</string>
@@ -241,6 +246,7 @@
     <string name="km_act_back">Zurück</string>
     <string name="km_act_list">Liste ein-/ausblenden</string>
     <string name="km_act_settings">Einstellungen</string>
+    <string name="km_act_side">Zwei Bilder nebeneinander</string>
     <string name="km_act_size">Nächste Bildgröße</string>
     <string name="km_act_last">Zuletzt gesehener Sender</string>
     <string name="km_tab">Gamepad / Fernbedienung</string>

@@ -12,7 +12,7 @@
     <string name="no_last_channel">Pas d\'autre chaîne regardée avant celle-ci</string>
     <string name="more_menu">Autres actions</string>
     <string name="keys_title">Raccourcis et gestes</string>
-    <string name="keys_help">ÉCRAN TACTILE\nToucher : liste et commandes\nGlisser à gauche / à droite : chaîne suivante / précédente\nGlisser verticalement à droite : volume\nAppui long : menu de l\'image\n\nTÉLÉCOMMANDE\n↑ ↓, CH+ CH− : changer de chaîne\n← : liste · OK : commandes\n→ : son de l\'image principale ou de l\'encart\n0–9 : numéro de chaîne · Dernière chaîne : celle d\'avant\nPause, Stop, Guide, Enreg.\nRouge : enregistrer · Verte : PIP\nJaune : langues · Bleue : guide\n\nCLAVIER\nRetour arrière : chaîne d\'avant · X : stop · D : direct\nH ou F : liste et commandes · I : informations · M : muet\nG : guide · E : enregistrements · R : enregistrer\nL : langues · V : audio · U : sous-titres\nP : image dans l\'image · S : paramètres · F1 : cette liste</string>
+    <string name="keys_help">ÉCRAN TACTILE\nToucher : liste et commandes\nGlisser à gauche / à droite : chaîne suivante / précédente\nGlisser verticalement à droite : volume\nAppui long : menu de l\'image\n\nTÉLÉCOMMANDE\n↑ ↓, CH+ CH− : changer de chaîne\n← : liste · OK : commandes\n→ : son de l\'image principale ou de l\'encart\n0–9 : numéro de chaîne · Dernière chaîne : celle d\'avant\nPause, Stop, Guide, Enreg.\nRouge : enregistrer · Verte : PIP\nJaune : langues · Bleue : guide\n\nCLAVIER\nRetour arrière : chaîne d\'avant · X : stop · D : direct\nH ou F : liste et commandes · I : informations · M : muet\nG : guide · E : enregistrements · R : enregistrer\nL : langues · V : audio · U : sous-titres\nP : image dans l\'image\nJ : deux images côte à côte\nS : paramètres · F1 : cette liste</string>
     <string name="app_name">HomeRun Player</string>
     <string name="channels">Chaînes</string>
     <string name="btn_list">☰ Chaînes</string>
@@ -54,6 +54,11 @@
     <string name="pip_sound_to_pip">Son de l\'encart</string>
     <string name="pip_sound_to_main">Son de l\'image principale</string>
     <string name="pip_move">Déplacer l\'encart</string>
+    <string name="side_on">Deux images côte à côte</string>
+    <string name="side_off">Revenir à l\'encart</string>
+    <string name="side_sound_left">Son : image de gauche</string>
+    <string name="side_sound_right">Son : image de droite</string>
+    <string name="btn_side">◫ Côte à côte</string>
     <string name="pip_close">Fermer l\'encart</string>
     <string name="pip_sound_pip">Son : encart</string>
     <string name="pip_sound_main">Son : image principale</string>
@@ -241,6 +246,7 @@
     <string name="km_act_back">Retour</string>
     <string name="km_act_list">Afficher / masquer la liste</string>
     <string name="km_act_settings">Paramètres</string>
+    <string name="km_act_side">Deux images côte à côte</string>
     <string name="km_act_size">Taille d\'image suivante</string>
     <string name="km_act_last">Dernière chaîne regardée</string>
     <string name="km_tab">Manette / télécommande</string>

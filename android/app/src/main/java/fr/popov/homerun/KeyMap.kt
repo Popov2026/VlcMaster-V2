@@ -27,7 +27,7 @@ enum class KeyAction(val label: Int) {
     LAST(R.string.km_act_last), VOLUP(R.string.km_act_volup), VOLDOWN(R.string.km_act_voldown), MUTE(R.string.km_act_mute),
     PAUSE(R.string.km_act_pause), STOP(R.string.km_act_stop), LIVE(R.string.km_act_live), GUIDE(R.string.km_act_guide), RECS(R.string.km_act_recs),
     RECORD(R.string.km_act_record), INFO(R.string.km_act_info), PIP(R.string.km_act_pip), SWAP(R.string.km_act_swap),
-    AUDIO(R.string.km_act_audio), SUBS(R.string.km_act_subs), LIST(R.string.km_act_list), SETTINGS(R.string.km_act_settings);
+    SIDE(R.string.km_act_side), AUDIO(R.string.km_act_audio), SUBS(R.string.km_act_subs), LIST(R.string.km_act_list), SETTINGS(R.string.km_act_settings);
     val repeats get() = this == VOLUP || this == VOLDOWN
 }
 
@@ -56,7 +56,7 @@ object KeyMap {
         KeyEvent.KEYCODE_E to KeyAction.RECS,
         KeyEvent.KEYCODE_MEDIA_RECORD to KeyAction.RECORD, KeyEvent.KEYCODE_R to KeyAction.RECORD, KeyEvent.KEYCODE_PROG_RED to KeyAction.RECORD,
         KeyEvent.KEYCODE_I to KeyAction.INFO, KeyEvent.KEYCODE_INFO to KeyAction.INFO,
-        KeyEvent.KEYCODE_P to KeyAction.PIP, KeyEvent.KEYCODE_PROG_GREEN to KeyAction.PIP,
+        KeyEvent.KEYCODE_P to KeyAction.PIP, KeyEvent.KEYCODE_PROG_GREEN to KeyAction.PIP, KeyEvent.KEYCODE_J to KeyAction.SIDE,
         KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK to KeyAction.AUDIO, KeyEvent.KEYCODE_V to KeyAction.AUDIO, KeyEvent.KEYCODE_L to KeyAction.AUDIO, KeyEvent.KEYCODE_PROG_YELLOW to KeyAction.AUDIO,
         KeyEvent.KEYCODE_CAPTIONS to KeyAction.SUBS, KeyEvent.KEYCODE_U to KeyAction.SUBS,
         KeyEvent.KEYCODE_S to KeyAction.SETTINGS, KeyEvent.KEYCODE_SETTINGS to KeyAction.SETTINGS,

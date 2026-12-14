@@ -12,7 +12,7 @@
     <string name="no_last_channel">Nessun altro canale visto prima di questo</string>
     <string name="more_menu">Altre azioni</string>
     <string name="keys_title">Scorciatoie e gesti</string>
-    <string name="keys_help">SCHERMO TATTILE\nTocco: elenco e comandi\nScorri a sinistra / destra: canale successivo / precedente\nScorri in verticale a destra: volume\nPressione lunga: menu dell\'immagine\n\nTELECOMANDO\n↑ ↓, CH+ CH−: cambia canale\n←: elenco · OK: comandi\n→: audio dell\'immagine principale o del riquadro\n0–9: numero del canale · Ultimo canale: il precedente\nPausa, Stop, Guida, Registra\nRosso: registra · Verde: PiP\nGiallo: lingue · Blu: guida\n\nTASTIERA\nBackspace: ultimo canale visto · X: stop · D: diretta\nH o F: elenco e comandi · I: informazioni · M: muto\nG: guida · E: registrazioni · R: registra\nL: lingue · V: audio · U: sottotitoli\nP: immagine nell\'immagine · S: impostazioni · F1: questo elenco</string>
+    <string name="keys_help">SCHERMO TATTILE\nTocco: elenco e comandi\nScorri a sinistra / destra: canale successivo / precedente\nScorri in verticale a destra: volume\nPressione lunga: menu dell\'immagine\n\nTELECOMANDO\n↑ ↓, CH+ CH−: cambia canale\n←: elenco · OK: comandi\n→: audio dell\'immagine principale o del riquadro\n0–9: numero del canale · Ultimo canale: il precedente\nPausa, Stop, Guida, Registra\nRosso: registra · Verde: PiP\nGiallo: lingue · Blu: guida\n\nTASTIERA\nBackspace: ultimo canale visto · X: stop · D: diretta\nH o F: elenco e comandi · I: informazioni · M: muto\nG: guida · E: registrazioni · R: registra\nL: lingue · V: audio · U: sottotitoli\nP: immagine nell\'immagine\nJ: due immagini affiancate\nS: impostazioni · F1: questo elenco</string>
     <string name="app_name">HomeRun Player</string>
     <string name="channels">Canali</string>
     <string name="btn_list">☰ Canali</string>
@@ -54,6 +54,11 @@
     <string name="pip_sound_to_pip">Audio del riquadro</string>
     <string name="pip_sound_to_main">Audio dell\'immagine principale</string>
     <string name="pip_move">Sposta il riquadro</string>
+    <string name="side_on">Due immagini affiancate</string>
+    <string name="side_off">Torna al riquadro</string>
+    <string name="side_sound_left">Audio: immagine a sinistra</string>
+    <string name="side_sound_right">Audio: immagine a destra</string>
+    <string name="btn_side">◫ Affiancate</string>
     <string name="pip_close">Chiudi il riquadro</string>
     <string name="pip_sound_pip">Audio: riquadro</string>
     <string name="pip_sound_main">Audio: immagine principale</string>
@@ -241,6 +246,7 @@
     <string name="km_act_back">Indietro</string>
     <string name="km_act_list">Mostra / nascondi l\'elenco</string>
     <string name="km_act_settings">Impostazioni</string>
+    <string name="km_act_side">Due immagini affiancate</string>
     <string name="km_act_size">Dimensione immagine successiva</string>
     <string name="km_act_last">Ultimo canale visto</string>
     <string name="km_tab">Gamepad / telecomando</string>

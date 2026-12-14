@@ -6,10 +6,17 @@
     android:layout_height="match_parent"
     android:background="#000000">
 
-    <org.videolan.libvlc.util.VLCVideoLayout
-        android:id="@+id/video"
+    <!-- Image principale : toute la place, ou une moitié en côte à côte (liseré de l'image qui a le son). -->
+    <FrameLayout
+        android:id="@+id/mainBox"
         android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_height="match_parent">
+
+        <org.videolan.libvlc.util.VLCVideoLayout
+            android:id="@+id/video"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+    </FrameLayout>
 
     <!-- Reçoit les gestes (tap, glisser) et le focus quand l'interface est masquée ; sans la surbrillance
          du système, qui voilait toute l'image en gris à la télécommande. -->
@@ -261,6 +268,7 @@
             <Button android:id="@+id/btnLang" style="@style/Ctl" android:text="@string/btn_lang" />
             <Button android:id="@+id/btnRec" style="@style/Ctl" android:text="@string/btn_rec" />
             <Button android:id="@+id/btnPip" style="@style/Ctl" android:text="@string/btn_pip" />
+            <Button android:id="@+id/btnSide" style="@style/Ctl" android:text="@string/btn_side" />
             <Button android:id="@+id/btnRecs" style="@style/Ctl" android:text="@string/btn_recs" />
             <Button android:id="@+id/btnFull" style="@style/Ctl" android:text="@string/btn_full" />
             <Button android:id="@+id/btnMore" style="@style/Ctl" android:text="⋮" android:contentDescription="@string/more_menu" />

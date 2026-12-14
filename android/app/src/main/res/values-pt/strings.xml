@@ -12,7 +12,7 @@
     <string name="no_last_channel">Nenhum outro canal visto antes deste</string>
     <string name="more_menu">Mais ações</string>
     <string name="keys_title">Atalhos e gestos</string>
-    <string name="keys_help">ECRÃ TÁTIL\nTocar: lista e comandos\nDeslizar para a esquerda / direita: canal seguinte / anterior\nDeslizar na vertical à direita: volume\nToque longo: menu da imagem\n\nCOMANDO\n↑ ↓, CH+ CH−: mudar de canal\n←: lista · OK: comandos\n→: som da imagem principal ou da janela\n0–9: número do canal · Último canal: o anterior\nPausa, Stop, Guia, Gravar\nVermelho: gravar · Verde: PiP\nAmarelo: idiomas · Azul: guia\n\nTECLADO\nRetrocesso: último canal visto · X: parar · D: direto\nH ou F: lista e comandos · I: informações · M: sem som\nG: guia · E: gravações · R: gravar\nL: idiomas · V: áudio · U: legendas\nP: imagem na imagem · S: definições · F1: esta lista</string>
+    <string name="keys_help">ECRÃ TÁTIL\nTocar: lista e comandos\nDeslizar para a esquerda / direita: canal seguinte / anterior\nDeslizar na vertical à direita: volume\nToque longo: menu da imagem\n\nCOMANDO\n↑ ↓, CH+ CH−: mudar de canal\n←: lista · OK: comandos\n→: som da imagem principal ou da janela\n0–9: número do canal · Último canal: o anterior\nPausa, Stop, Guia, Gravar\nVermelho: gravar · Verde: PiP\nAmarelo: idiomas · Azul: guia\n\nTECLADO\nRetrocesso: último canal visto · X: parar · D: direto\nH ou F: lista e comandos · I: informações · M: sem som\nG: guia · E: gravações · R: gravar\nL: idiomas · V: áudio · U: legendas\nP: imagem na imagem\nJ: duas imagens lado a lado\nS: definições · F1: esta lista</string>
     <string name="app_name">HomeRun Player</string>
     <string name="channels">Canais</string>
     <string name="btn_list">☰ Canais</string>
@@ -54,6 +54,11 @@
     <string name="pip_sound_to_pip">Som do recorte</string>
     <string name="pip_sound_to_main">Som da imagem principal</string>
     <string name="pip_move">Mover o recorte</string>
+    <string name="side_on">Duas imagens lado a lado</string>
+    <string name="side_off">Voltar ao recorte</string>
+    <string name="side_sound_left">Som: imagem da esquerda</string>
+    <string name="side_sound_right">Som: imagem da direita</string>
+    <string name="btn_side">◫ Lado a lado</string>
     <string name="pip_close">Fechar o recorte</string>
     <string name="pip_sound_pip">Som: recorte</string>
     <string name="pip_sound_main">Som: imagem principal</string>
@@ -241,6 +246,7 @@
     <string name="km_act_back">Voltar</string>
     <string name="km_act_list">Mostrar / ocultar a lista</string>
     <string name="km_act_settings">Definições</string>
+    <string name="km_act_side">Duas imagens lado a lado</string>
     <string name="km_act_size">Tamanho de imagem seguinte</string>
     <string name="km_act_last">Último canal visto</string>
     <string name="km_tab">Comando / telecomando</string>
