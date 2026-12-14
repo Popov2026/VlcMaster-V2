@@ -61,6 +61,10 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
   - position (4 corners) and size (15 to 50 % of the width) in Settings › Interface or by right-clicking the inset; restored at startup;
   - uses a second tuner; works with the VLC engine and with MPC-HC / MPC-BE (a second MPC instance in the inset;
     MPC needs about 443 px of width at least, the inset is widened if needed).
+  - **two pictures side by side** (◫ Side by side button or J key): both channels at the same size, in the middle of the window;
+    J goes back to the inset. The orange border shows the picture that has the sound; Tab, W and X work as with the inset. The
+    choice is kept at startup; a window fitted to the picture takes the shape of both pictures.
+- **About and contact** (bottom of ⚙ Settings): version, project page, address for questions and bugs.
 - **Time-shift pause** (option, ⚙ Settings › Playback): pause keeps live TV in memory; when you resume, the programme
   carries on where you stopped it:
   - a **counter** at the top right of the picture (and in the status bar) shows how far behind live you are:
@@ -180,6 +184,7 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
 | I | Show the HUD |
 | V · U | Next audio track (dubbed, original, audio description…) · next subtitles |
 | X · W · Tab | PIP on / off · swap PIP and main picture · give the sound to the other picture |
+| J | Two pictures side by side / back to the inset (opens the PIP if it is closed) |
 | G | TV guide (in the guide: arrows, Enter = watch, Home = now, Esc = close) |
 | B | Thin border / normal window |
 | T | Next preset size |

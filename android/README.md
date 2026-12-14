@@ -31,6 +31,8 @@ pour tuners HDHomeRun. Téléphones, tablettes et Android TV (télécommande / D
 - **PIP** (P) : seconde chaîne en encart (2ᵉ tuner) ; toucher une image lui donne le son ; inverser, déplacer.
   Resté ouvert, il est rouvert au démarrage ; repères **TV** / **PIP** dans la liste, ♪ sur la chaîne qui a le son.
   Bouton Accueil → PIP système Android.
+  **Côte à côte** (bouton ◫, touche J, ou menu PIP) : les deux chaînes à la même taille, l'une sur l'autre si l'écran est debout ;
+  liseré bleu sur celle qui a le son ; J revient à l'encart. Choix gardé au démarrage.
   Décodage de l'encart : automatique, matériel ou logiciel (⚙). En automatique, les boîtiers à puce Amlogic, dont le
   second décodeur vidéo donne souvent une image verte ou saccadée, décodent l'encart par le processeur, sauf en HEVC.
 - **Tuner** (⚙ › Tuner HDHomeRun) : modèle, firmware, mise à jour disponible, scan des chaînes
@@ -65,7 +67,7 @@ pour tuners HDHomeRun. Téléphones, tablettes et Android TV (télécommande / D
   Les textes sont générés par `tools/gen_strings.py` (repris de `src/lang_table.h`).
 
 Raccourcis clavier/télécommande (F1 les affiche) : S = Paramètres, F ou H = afficher/masquer l'interface, OK = interface,
-X ou touche Stop = arrêt, Retour arrière ou touche Dernière chaîne = chaîne d'avant,
+J = deux images côte à côte, X ou touche Stop = arrêt, Retour arrière ou touche Dernière chaîne = chaîne d'avant,
 D-pad gauche = liste, D-pad droite = son principal/encart, piste suivante / précédente = chaîne.
 
 Manette (Xbox, PlayStation…) : la croix agit comme le D-pad ; A = pause (OK quand la liste est affichée), B = retour,
