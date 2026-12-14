@@ -22,7 +22,7 @@ enum KeyMap {
         ("k.36", .ok), ("k.76", .ok), ("k.126", .chdown), ("k.116", .chdown), ("k.125", .chup), ("k.121", .chup),
         ("k.123", .voldown), ("k.124", .volup), ("c.+", .volup), ("c.=", .volup), ("c.-", .voldown), ("c.m", .mute), ("k.49", .pause),
         ("c.d", .live), ("c.i", .info), ("c.f", .full), ("k.53", .back), ("c.z", .size), ("c.c", .list), ("c.g", .guide), ("c.v", .audio),
-        ("c.u", .subs), ("c.r", .record), ("c.e", .recs), ("c.p", .pip), ("c.j", .side), ("c.s", .settings), ("k.51", .last), ("c.x", .stop),
+        ("c.u", .subs), ("c.r", .record), ("c.e", .recs), ("c.p", .pip), ("c.j", .side), ("c.w", .swap), ("c.s", .settings), ("k.51", .last), ("c.x", .stop),
         ("m.toggle", .pause), ("m.stop", .stop), ("m.next", .chup), ("m.previous", .chdown),
     ]
     private(set) static var user: [String: KeyAction] = {

@@ -57,7 +57,7 @@ macOS 11 Big Sur or newer, Apple Silicon and Intel Macs (universal app arm64 + x
   in the list, "TV" (main picture) and "PIP" badges, "♪" = the one with sound. "Floating window": the main picture
   moves into a small window always on top, on every Space (see limits).
 - **Side by side** (J, ⇧⌘J, ◫ button): both channels at the same size, orange border on the one that has the sound; J goes back
-  to the inset. The choice is kept at startup.
+  to the inset, Tab gives the sound to the other picture, W swaps them. The choice is kept at startup.
 - **About and contact** (HomeRun Player menu, right-click on the picture, bottom of ⚙): version, project page, address for
   questions and bugs.
 - **Tuner** (T, or ⚙ › HDHomeRun tuner): name, model, firmware, available update (installed from the tuner's

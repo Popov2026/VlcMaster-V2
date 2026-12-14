@@ -1972,6 +1972,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         case 124: changeVolume(5); return true       // →
         case 51: playLast(); return true             // Retour arrière
         case 122: showKeys(); return true            // F1
+        case 48:                                     // Tab : le son à l'autre image
+            guard pip != nil else { return false }
+            setSound(pip: !soundOnPip)
+            return true
         case 53:                                     // Échap
             if fullScreen { toggleFullScreen(); return true }
             return false
@@ -2010,6 +2014,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         case "e": openRecordings()
         case "p": pipClicked()
         case "j": toggleSide()
+        case "w": if pip != nil { swapPip() }
         case "t": AppDelegate.shared.showTuner()
         case "s": openSettings()
         default: return false

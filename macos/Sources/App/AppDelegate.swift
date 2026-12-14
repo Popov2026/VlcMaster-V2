@@ -184,7 +184,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let urls = ["https://github.com/\(Updater.repo)/issues", "https://popov2026.github.io/VlcMaster-V2/"]
         let p = NSMutableParagraphStyle()
         p.alignment = .center
-        let t = NSMutableAttributedString(string: L("about_text", urls[0], urls[1]) + "\n\nVLCKit (LGPL 2.1)", attributes: [
+        let t = NSMutableAttributedString(string: L("about_text", urls[0], urls[1]), attributes: [
             .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize), .foregroundColor: NSColor.labelColor, .paragraphStyle: p])
         for u in urls { t.addAttribute(.link, value: u, range: (t.string as NSString).range(of: u)) }
         NSApp.activate(ignoringOtherApps: true)
