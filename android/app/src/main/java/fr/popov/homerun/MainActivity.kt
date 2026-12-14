@@ -326,6 +326,7 @@ class MainActivity : AppCompatActivity() {
         cur = channels.indexOf(ch)
         curCh = ch
         if (!fromRetry) { retries = 0; everPlayed = false }
+        voutUp = false; ac4Waits = 0
         mediaUp = false                     // l'arrêt de l'ancien média qui va suivre est voulu
         failStop = false
         h.removeCallbacks(retryRun)
@@ -411,7 +412,7 @@ class MainActivity : AppCompatActivity() {
                 h.removeCallbacks(ac4Run)
                 if (!ac4Relay) h.postDelayed(ac4Run, 4000)
             }
-            MediaPlayer.Event.Vout -> if (ev.voutCount > 0) { everPlayed = true; hideStatus() }
+            MediaPlayer.Event.Vout -> if (ev.voutCount > 0) { voutUp = true; everPlayed = true; hideStatus() }
             MediaPlayer.Event.ESAdded -> scheduleTracks()
             MediaPlayer.Event.EncounteredError, MediaPlayer.Event.EndReached -> if (playing) { mediaUp = false; scheduleRetry() }
             // Arrêt que personne n'a demandé (flux IPTV injoignable : libVLC abandonne sans signaler
@@ -424,6 +425,8 @@ class MainActivity : AppCompatActivity() {
 
     /** Image principale lue par le relais ffmpeg (son AC-4). */
     private var ac4Relay = false
+    private var voutUp = false
+    private var ac4Waits = 0
     private val ac4Run = Runnable { ac4Check() }
 
     /** Quelques secondes après le début de la lecture : image sans aucun son lisible par VLC → AC-4 ? */
@@ -431,6 +434,9 @@ class MainActivity : AppCompatActivity() {
         val p = mp ?: return
         val ch = curCh ?: return
         if (!playing || ac4Relay || !p.isPlaying) return
+        // Premier lancement après l'installation : VLC prépare ses polices (une dizaine de secondes) avant
+        // d'afficher l'image ; relancer la chaîne à ce moment-là figerait l'appli jusqu'à la fin.
+        if (!voutUp && ac4Waits++ < 30) { h.postDelayed(ac4Run, 1000); return }
         val m = p.media ?: return
         val ac4 = try { Ac4.looksLikeAc4(m, ch.name) } finally { m.release() }
         if (!ac4) return
