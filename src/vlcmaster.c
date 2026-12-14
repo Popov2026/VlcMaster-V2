@@ -3147,7 +3147,7 @@ static int LayoutSettings(int W, int H, BOOL apply)
     if (apply) {
         d = DeferWindowPos(d, U.close, NULL, W - m - SS(120), closeY, SS(120), rh, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
         d = DeferWindowPos(d, U.about, NULL, W - m - SS(310), closeY, SS(180), rh, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
-        d = DeferWindowPos(d, U.hint, NULL, m, closeY + (rh - lh) / 2, W - 2 * m - SS(320), lh, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        d = DeferWindowPos(d, U.hint, NULL, m, closeY + rh / 2 - lh, W - 2 * m - SS(320), 2 * lh, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
         EndDeferWindowPos(d);
         HWND spins[6][2] = { { U.cacheSp, U.cache }, { U.delaySp, U.delay }, { U.hudSp, U.hud }, { U.marginSp, U.margin }, { U.pipSizeSp, U.pipSize }, { U.preSp, U.pre } };
         int spg[6] = { 1, 1, 2, 0, 2, 0 };
@@ -3470,7 +3470,7 @@ static void CreateSettingsControls(HWND h)
     U.kmClr  = Mk(h, WC_BUTTONW, TR(L"Effacer"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_KMCLR);
     U.kmRst  = Mk(h, WC_BUTTONW, TR(L"Tout rétablir"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_KMRST);
     U.hint    = Mk(h, WC_STATICW, TR(L"Réglages appliqués immédiatement · double-clic sur une chaîne pour la regarder"),
-                   SS_LEFT | SS_ENDELLIPSIS | SS_NOPREFIX, 0, -1);
+                   SS_LEFT | SS_NOPREFIX, 0, -1);
     U.about   = Mk(h, WC_BUTTONW, TR(L"À propos et contact…"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_ABOUT);
     U.close   = Mk(h, WC_BUTTONW, TR(L"Fermer"), BS_DEFPUSHBUTTON | WS_TABSTOP, 0, IDS_CLOSE);
 }
