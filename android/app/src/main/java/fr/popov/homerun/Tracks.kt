@@ -73,13 +73,21 @@ object Tracks {
     fun spu(ctx: Context, mp: MediaPlayer?): List<T> =
         mp?.spuTracks.orEmpty().filter { it.id >= 0 }.map { T(it.id, it.name ?: "", pretty(ctx, it.name ?: ""), key(it.name ?: "")) }
 
-    /** Réapplique les choix mémorisés sur une nouvelle chaîne. */
-    fun applyPrefs(ctx: Context, mp: MediaPlayer?) {
+    /** Piste coupée sur l'image qu'on n'écoute pas, pour la remettre si aucune langue n'est choisie. */
+    private val off = java.util.WeakHashMap<MediaPlayer, Int>()
+
+    /** Réapplique les choix mémorisés sur une nouvelle chaîne.  [heard] : image écoutée ; sinon son son n'est pas décodé. */
+    fun applyPrefs(ctx: Context, mp: MediaPlayer?, heard: Boolean = true) {
         mp ?: return
         val p = Prefs.get(ctx)
-        if (p.audioPref.isNotEmpty()) {
-            val t = audio(ctx, mp).firstOrNull { it.key == p.audioPref }
-            if (t != null && mp.audioTrack != t.id) mp.setAudioTrack(t.id)
+        val cur = mp.audioTrack
+        if (!heard) {
+            if (cur >= 0) { off[mp] = cur; mp.setAudioTrack(-1) }
+        } else {
+            val l = audio(ctx, mp)
+            val t = l.firstOrNull { p.audioPref.isNotEmpty() && it.key == p.audioPref }
+                ?: if (cur < 0) l.firstOrNull { it.id == off[mp] } ?: l.firstOrNull() else null
+            if (t != null && cur != t.id) mp.setAudioTrack(t.id)
         }
         val sp = p.spuPref
         if (sp == "off") {

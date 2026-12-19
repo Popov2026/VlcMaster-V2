@@ -131,6 +131,12 @@ class Prefs(val sp: SharedPreferences) {
     val caching: Int get() = sp.getString("caching", "1000")!!.toIntOrNull() ?: 1000
     /** Décodage de l'encart PIP : auto, hw (matériel) ou sw (logiciel). */
     val pipDecoding: String get() = sp.getString("pip_decoding", "auto") ?: "auto"
+    /** Chaînes dont l'image est en HEVC (ATSC 3.0) : leur encart est décodé par la puce dès l'ouverture. */
+    fun isHevc(url: String) = url in sp.getStringSet("hevc_channels", emptySet())!!
+    fun setHevc(url: String, on: Boolean) {
+        val s = HashSet(sp.getStringSet("hevc_channels", emptySet())!!)
+        if (if (on) s.add(url) else s.remove(url)) sp.edit().putStringSet("hevc_channels", s).apply()
+    }
     val hwDecoding: Boolean get() = sp.getBoolean("hw_decoding", true)
     val deinterlace: String get() = sp.getString("deinterlace", "yadif")!!
     val aspect: String get() = sp.getString("aspect", "")!!
