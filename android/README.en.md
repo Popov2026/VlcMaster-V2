@@ -35,6 +35,8 @@ for HDHomeRun tuners. Phones, tablets and Android TV (remote / D-pad), Android 5
   upright; blue border on the one that has the sound; J goes back to the inset. The choice is kept at startup.
   Inset decoding: automatic, hardware or software (⚙). In automatic mode, boxes with an Amlogic chip, whose second
   video decoder often gives a green or choppy picture, decode the inset on the processor, except for HEVC.
+  HEVC channels are remembered: their inset then opens directly with the hardware decoder. The sound of the picture you are
+  not listening to is not decoded. The log (⚙ › AC-4 logs) gives the decoding used and the CPU load with two pictures.
 - **Tuner** (⚙ › HDHomeRun tuner): model, firmware, available update, channel scan
   (`lineup.post?scan=start`, progress from `lineup_status.json`, stop).
 - **AC-4 sound (ATSC 3.0 channels, United States)**: libVLC 3 does not decode Dolby AC-4 (picture without sound).

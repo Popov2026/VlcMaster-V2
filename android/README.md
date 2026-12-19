@@ -35,6 +35,8 @@ pour tuners HDHomeRun. Téléphones, tablettes et Android TV (télécommande / D
   liseré bleu sur celle qui a le son ; J revient à l'encart. Choix gardé au démarrage.
   Décodage de l'encart : automatique, matériel ou logiciel (⚙). En automatique, les boîtiers à puce Amlogic, dont le
   second décodeur vidéo donne souvent une image verte ou saccadée, décodent l'encart par le processeur, sauf en HEVC.
+  Les chaînes HEVC sont retenues : leur encart s'ouvre ensuite directement avec le décodeur matériel. Le son de l'image qu'on
+  n'écoute pas n'est pas décodé. Le journal (⚙ › Journaux AC-4) donne le décodage choisi et la charge du processeur avec deux images.
 - **Tuner** (⚙ › Tuner HDHomeRun) : modèle, firmware, mise à jour disponible, scan des chaînes
   (`lineup.post?scan=start`, suivi `lineup_status.json`, arrêt).
 - **Son AC-4 (chaînes ATSC 3.0, États-Unis)** : libVLC 3 ne décode pas le Dolby AC-4 (image sans son).
