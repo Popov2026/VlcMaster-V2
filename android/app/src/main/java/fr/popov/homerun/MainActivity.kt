@@ -441,7 +441,10 @@ class MainActivity : AppCompatActivity() {
         // d'afficher l'image ; relancer la chaîne à ce moment-là figerait l'appli jusqu'à la fin.
         if (!voutUp && ac4Waits++ < 30) { h.postDelayed(ac4Run, 1000); return }
         val m = p.media ?: return
-        val ac4 = try { Ac4.looksLikeAc4(m, ch.name) } finally { m.release() }
+        val ac4 = try {
+            videoCodec(m)?.let { prefs.setHevc(ch.url, it == "hevc") }       // servira si la chaîne passe dans l'encart
+            Ac4.looksLikeAc4(m, ch.name)
+        } finally { m.release() }
         if (!ac4) return
         Ac4.remember(this, ch.url)
         if (Ac4.ready(this)) {
@@ -480,7 +483,10 @@ class MainActivity : AppCompatActivity() {
         h.postDelayed(retryRun, 1500L * minOf(retries, 6))
     }
 
-    private val tracksRun = Runnable { Tracks.applyPrefs(this, mp); Tracks.applyPrefs(this, pip) }
+    private val tracksRun = Runnable {
+        Tracks.applyPrefs(this, mp, !soundOnPip)
+        Tracks.applyPrefs(this, pip, soundOnPip)
+    }
     private fun scheduleTracks() { h.removeCallbacks(tracksRun); h.postDelayed(tracksRun, 600) }
 
     private fun applyVolume() {
@@ -599,9 +605,11 @@ class MainActivity : AppCompatActivity() {
                     MediaPlayer.Event.Playing -> {
                         pipRetries = 0
                         h.removeCallbacks(pipCodecRun)
-                        if (!pipHw && prefs.hwDecoding && prefs.pipDecoding == "auto") h.postDelayed(pipCodecRun, 1500)
+                        pipCodecTries = 0
+                        h.post(pipCodecRun)
+                        scheduleTracks()
                     }
-                    MediaPlayer.Event.ESAdded -> if (soundOnPip) scheduleTracks()
+                    MediaPlayer.Event.ESAdded -> scheduleTracks()
                     MediaPlayer.Event.EncounteredError, MediaPlayer.Event.EndReached ->
                         if (pip != null && pipRetries++ < 8) h.postDelayed({ if (pip != null) pipCh?.let { c -> startPip(c) } }, 2000)
                 }
@@ -616,7 +624,7 @@ class MainActivity : AppCompatActivity() {
         // (ATSC 3.0), trop lourd pour lui et bien affiché par ces puces.
         pipHw = prefs.hwDecoding && when (prefs.pipDecoding) {
             "hw" -> true; "sw" -> false
-            else -> !Codecs.amlogic || ch.url in pipHevc || Ac4.known(this, ch.url)
+            else -> !Codecs.amlogic || prefs.isHevc(ch.url) || Ac4.known(this, ch.url)
         }
         h.removeCallbacks(pipCodecRun)
         Ac4.log("PIP « ${ch.name} » : décodage ${if (pipHw) "matériel" else "logiciel"} (réglage ${prefs.pipDecoding})")
@@ -631,19 +639,59 @@ class MainActivity : AppCompatActivity() {
         applyVolume()
         sideLayout()
         refreshBadges()
+        cpuFrom = 0
+        h.removeCallbacks(cpuRun)
+        h.postDelayed(cpuRun, 20_000)
     }
 
     private var pipHw = true
-    private val pipHevc = HashSet<String>()
+    private var pipCodecTries = 0
 
-    /** Encart décodé par le processeur : si la chaîne est en HEVC, on repasse au décodeur matériel. */
-    private val pipCodecRun = Runnable {
+    /** Codec de l'image (« hevc », « h264 », « mpgv »…), null s'il n'est pas encore connu. */
+    private fun videoCodec(m: IMedia): String? = (0 until m.trackCount).firstNotNullOfOrNull { i ->
+        m.getTrack(i)?.takeIf { it.type == IMedia.Track.Type.Video }?.let { Ac4.fccName(it.fourcc) }
+    }
+
+    /** Charge du processeur avec deux images, mesurée sur 10 s : pour le journal (100 % = un cœur occupé). */
+    private var cpuFrom = 0L
+    private var cpuApp = 0L
+    private var cpuFf = 0L
+    private val cpuRun: Runnable = Runnable {
+        if (pip == null) return@Runnable
+        val now = android.os.SystemClock.elapsedRealtime()
+        val app = android.os.Process.getElapsedCpuTime()
+        val ff = Ac4.ffCpuMs()
+        if (cpuFrom == 0L) {
+            cpuFrom = now; cpuApp = app; cpuFf = ff ?: 0
+            h.postDelayed(cpuRun, 10_000)
+        } else {
+            val dt = (now - cpuFrom).coerceAtLeast(1)
+            Ac4.log("processeur, ${if (sideOn) "côte à côte" else "encart"} : appli ${(app - cpuApp) * 100 / dt} %, conversion du son " +
+                (if (ff != null && ff >= cpuFf) "${(ff - cpuFf) * 100 / dt} %" else "aucune") +
+                " (100 % = un cœur sur ${Runtime.getRuntime().availableProcessors()}) ; « ${pipCh?.name} » en décodage ${if (pipHw) "matériel" else "logiciel"}")
+        }
+    }
+
+    /**
+     * Codec de l'encart, dès que le lecteur annonce une piste vidéo (certaines chaînes mettent plusieurs secondes).
+     * HEVC décodé par le processeur : on passe au décodeur matériel.  Le média garde la première liste de pistes
+     * qu'on lui demande : ne pas la lire avant.
+     */
+    private val pipCodecRun: Runnable = Runnable {
         val ch = pipCh ?: return@Runnable
-        val m = pip?.media ?: return@Runnable
-        val hevc = try {
-            (0 until m.trackCount).any { i -> m.getTrack(i)?.let { it.type == IMedia.Track.Type.Video && Ac4.fccName(it.fourcc) == "hevc" } == true }
-        } finally { m.release() }
-        if (hevc) { pipHevc += ch.url; startPip(ch) }
+        val p = pip ?: return@Runnable
+        if (p.videoTracksCount <= 0) {
+            if (pipCodecTries++ < 100) h.postDelayed(pipCodecRun, 300)
+            return@Runnable
+        }
+        val m = p.media ?: return@Runnable
+        val codec = try { videoCodec(m) } finally { m.release() } ?: return@Runnable
+        val hevc = codec == "hevc"
+        prefs.setHevc(ch.url, hevc)
+        Ac4.log("PIP « ${ch.name} » : image $codec")
+        // plus en HEVC, ou repéré maintenant : le décodeur qui convient
+        val want = hevc || Ac4.known(this, ch.url)
+        if (Codecs.amlogic && prefs.hwDecoding && prefs.pipDecoding == "auto" && want != pipHw) startPip(ch)
     }
 
     /** Encart laissé ouvert : rouvert au démarrage et au retour dans l'appli.   (↔ PipResume) */
@@ -663,12 +711,13 @@ class MainActivity : AppCompatActivity() {
         val p = pip ?: return
         pip = null
         h.removeCallbacks(pipCodecRun)
+        h.removeCallbacks(cpuRun)
         p.setEventListener(null)
         p.stop()
         p.detachViews()
         p.release()
         pipCh = null
-        if (soundOnPip) { soundOnPip = false; applyVolume() }
+        if (soundOnPip) { soundOnPip = false; applyVolume(); tracksRun.run() }
         pipBox.visibility = View.GONE
         sideLayout()
         refreshBadges()
@@ -681,7 +730,7 @@ class MainActivity : AppCompatActivity() {
         applyVolume()
         updatePipBorder()
         refreshBadges()
-        scheduleTracks()
+        tracksRun.run()
         flash(if (sideOn) sideSound(onPip) else getString(if (onPip) R.string.pip_sound_pip else R.string.pip_sound_main))
     }
 

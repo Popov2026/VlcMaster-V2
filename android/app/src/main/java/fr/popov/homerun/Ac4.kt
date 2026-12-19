@@ -72,6 +72,13 @@ object Ac4 {
         if (s.add(url)) sp.edit().putStringSet(KEY_CHANNELS, s).apply()
     }
 
+    /** Temps de processeur pris par le ffmpeg du relais depuis son lancement (ms), ou null s'il ne tourne pas. */
+    fun ffCpuMs(): Long? = runCatching {
+        val id = pid(proc ?: return null) ?: return null
+        val f = File("/proc/$id/stat").readText().substringAfterLast(')').trim().split(' ')      // utime, stime : champs 14 et 15
+        (f[11].toLong() + f[12].toLong()) * 1000 / android.system.Os.sysconf(android.system.OsConstants._SC_CLK_TCK)
+    }.getOrNull()
+
     /** Licence / source de ffmpeg (assets/ffmpeg-ac4/), ou null. */
     fun notice(ctx: Context, name: String): String? =
         runCatching { ctx.assets.open("ffmpeg-ac4/$name").use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull()
