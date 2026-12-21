@@ -317,18 +317,18 @@ static LRESULT PipMouse(HWND h, UINT msg, WPARAM w, LPARAM l)
 {
     switch (msg) {
     case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
-    case WM_NCHITTEST: if (SideOn() && NearMainEdge(l)) return HTTRANSPARENT; break;   /* bords de la fenêtre principale */
-    case WM_SETCURSOR: if (SideOn() && LOWORD(l) == HTCLIENT && FitCursor()) return TRUE; break;
+    case WM_NCHITTEST: if (NearMainEdge(l)) return HTTRANSPARENT; break;   /* bords de la fenêtre principale */
+    case WM_SETCURSOR: if (LOWORD(l) == HTCLIENT && FitCursor()) return TRUE; break;   /* encart posé sur un coin : aussi */
     case WM_LBUTTONDOWN: {
-        int c = SideOn() ? FitCorner(h, l) : 0;
-        if (c) {                                   /* coin des images : redimensionner la fenêtre */
+        int c = FitCorner(h, l);
+        if (c) {                                   /* coin ou bord des images : redimensionner la fenêtre */
             POINT p = { GET_X_LPARAM(l), GET_Y_LPARAM(l) }; ClientToScreen(h, &p);
             SendMessageW(g_main, WM_NCLBUTTONDOWN, (WPARAM)c, MAKELPARAM(p.x, p.y));
             return 0;
         }
         PipSetActive(1);
         return 0; }
-    case WM_LBUTTONDBLCLK: if (!SideOn() || !FitCorner(h, l)) PipSwap(); return 0;
+    case WM_LBUTTONDBLCLK: if (!FitCorner(h, l)) PipSwap(); return 0;
     case WM_RBUTTONUP: { POINT p; GetCursorPos(&p); PipMenu(p.x, p.y); return 0; }
     case WM_MOUSEWHEEL: SetVolume(C.volume + (GET_WHEEL_DELTA_WPARAM(w) > 0 ? 5 : -5)); return 0;
     }

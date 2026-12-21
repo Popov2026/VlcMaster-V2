@@ -143,7 +143,7 @@ static int FitCorner(HWND h, LPARAM l)
     RECT i = c;                                                               /* image, centrée entre ses bandes noires */
     if (c.right > c.bottom * ar) InflateRect(&i, -(int)((c.right - c.bottom * ar) / 2), 0);
     else InflateRect(&i, 0, -(int)((c.bottom - c.right / ar) / 2));
-    int g = S(18);
+    int g = S(18), e = S(7);
     const RECT *rs[2] = { &i, &c };
     for (int k = 0; k < 2; k++) {
         int L = abs(x - rs[k]->left) <= g, R = abs(x - rs[k]->right) <= g, T = abs(y - rs[k]->top) <= g, B = abs(y - rs[k]->bottom) <= g;
@@ -151,6 +151,14 @@ static int FitCorner(HWND h, LPARAM l)
         if (T && R) return HTTOPRIGHT;
         if (B && L) return HTBOTTOMLEFT;
         if (B && R) return HTBOTTOMRIGHT;
+    }
+    for (int k = 0; k < 2; k++) {                                             /* bords de l'image : un seul côté */
+        const RECT *r = rs[k];
+        int inX = x > r->left && x < r->right, inY = y > r->top && y < r->bottom;
+        if (inY && x >= r->left - e && x <= r->left + e) return HTLEFT;
+        if (inY && x >= r->right - e && x <= r->right + e) return HTRIGHT;
+        if (inX && y >= r->top - e && y <= r->top + e) return HTTOP;
+        if (inX && y >= r->bottom - e && y <= r->bottom + e) return HTBOTTOM;
     }
     return 0;
 }
@@ -161,6 +169,7 @@ static int FitCursor(void)
     POINT p; GetCursorPos(&p); ScreenToClient(g_main, &p);
     int c = FitCorner(g_main, MAKELPARAM(p.x, p.y));
     if (!c) return 0;
-    SetCursor(LoadCursorW(NULL, c == HTTOPLEFT || c == HTBOTTOMRIGHT ? IDC_SIZENWSE : IDC_SIZENESW));
+    SetCursor(LoadCursorW(NULL, c == HTTOPLEFT || c == HTBOTTOMRIGHT ? IDC_SIZENWSE : c == HTTOPRIGHT || c == HTBOTTOMLEFT ? IDC_SIZENESW :
+                                c == HTLEFT || c == HTRIGHT ? IDC_SIZEWE : IDC_SIZENS));
     return 1;
 }

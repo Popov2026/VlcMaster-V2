@@ -2517,7 +2517,7 @@ static LRESULT CALLBACK HostProc(HWND h, UINT msg, WPARAM w, LPARAM l)
     case WM_LBUTTONDOWN: {
         SetFocus(g_main);
         int c = FitCorner(h, l);
-        if (c) {                                   /* coin de l'image : redimensionner la fenêtre */
+        if (c) {                                   /* coin ou bord de l'image : redimensionner la fenêtre */
             POINT p = { GET_X_LPARAM(l), GET_Y_LPARAM(l) }; ClientToScreen(h, &p);
             SendMessageW(g_main, WM_NCLBUTTONDOWN, (WPARAM)c, MAKELPARAM(p.x, p.y));
             return 0;

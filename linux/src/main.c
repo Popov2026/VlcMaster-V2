@@ -1662,16 +1662,29 @@ static gboolean fit_start(gpointer p)                      /* taille de départ,
     return G_SOURCE_REMOVE;
 }
 
-/* Coin de l'image (ou de la zone vidéo) sous le point : bit 0 droite, bit 1 bas ; -1 ailleurs. */
+/* Curseur de chaque bord (GdkSurfaceEdge). */
+static const char *const EDGE_CURSOR[8] = { "nwse-resize", "ns-resize", "nesw-resize", "ew-resize", "ew-resize", "nesw-resize", "ns-resize", "nwse-resize" };
+
+/* Coin ou bord de l'image (ou de la zone vidéo) sous le point : GdkSurfaceEdge ; -1 ailleurs. */
 static int fit_corner(double x, double y)
 {
     if (!fit_free_window()) return -1;
     double W = gtk_widget_get_width(ui.overlay), H = gtk_widget_get_height(ui.overlay);
-    double r = fit_ratio(), bx = 0, by = 0, g = 18;
+    double r = fit_ratio(), bx = 0, by = 0, g = 18, e = 7;
     if (W > H * r) bx = (W - H * r) / 2; else by = (H - W / r) / 2;
-    for (int k = 0; k < 2; k++, bx = by = 0) {
-        gboolean l = ABS(x - bx) <= g, rr = ABS(x - (W - bx)) <= g, t = ABS(y - by) <= g, b = ABS(y - (H - by)) <= g;
-        if ((l || rr) && (t || b)) return (rr ? 1 : 0) | (b ? 2 : 0);
+    double rx[2] = { bx, 0 }, ry[2] = { by, 0 };
+    for (int k = 0; k < 2; k++) {
+        gboolean l = ABS(x - rx[k]) <= g, rr = ABS(x - (W - rx[k])) <= g, t = ABS(y - ry[k]) <= g, b = ABS(y - (H - ry[k])) <= g;
+        if ((l || rr) && (t || b))
+            return t ? (rr ? GDK_SURFACE_EDGE_NORTH_EAST : GDK_SURFACE_EDGE_NORTH_WEST)
+                     : (rr ? GDK_SURFACE_EDGE_SOUTH_EAST : GDK_SURFACE_EDGE_SOUTH_WEST);
+    }
+    for (int k = 0; k < 2; k++) {                          /* bords de l'image : un seul côté */
+        gboolean inx = x > rx[k] && x < W - rx[k], iny = y > ry[k] && y < H - ry[k];
+        if (iny && ABS(x - rx[k]) <= e) return GDK_SURFACE_EDGE_WEST;
+        if (iny && ABS(x - (W - rx[k])) <= e) return GDK_SURFACE_EDGE_EAST;
+        if (inx && ABS(y - ry[k]) <= e) return GDK_SURFACE_EDGE_NORTH;
+        if (inx && ABS(y - (H - ry[k])) <= e) return GDK_SURFACE_EDGE_SOUTH;
     }
     return -1;
 }
@@ -1720,13 +1733,12 @@ static void on_edge_begin(GtkGestureDrag *d, double x, double y, gpointer ud)
 static void on_edge_motion(GtkEventControllerMotion *c, double x, double y, gpointer ud)
 {
     (void)c; (void)ud;
-    static const char *cur[8] = { "nwse-resize", "ns-resize", "nesw-resize", "ew-resize", "ew-resize", "nesw-resize", "ns-resize", "nwse-resize" };
     static int last = -1;
     int e = thin_edge(x, y);
     if (e == last) return;
     last = e;
     if (e < 0) gtk_widget_set_cursor(GTK_WIDGET(app.win), NULL);
-    else gtk_widget_set_cursor_from_name(GTK_WIDGET(app.win), cur[e]);
+    else gtk_widget_set_cursor_from_name(GTK_WIDGET(app.win), EDGE_CURSOR[e]);
 }
 
 static void on_fit_begin(GtkGestureDrag *d, double x, double y, gpointer ud)
@@ -1742,7 +1754,7 @@ static void on_fit_begin(GtkGestureDrag *d, double x, double y, gpointer ud)
     }
     if (c < 0) { gtk_gesture_set_state(GTK_GESTURE(d), GTK_EVENT_SEQUENCE_DENIED); return; }
     gtk_gesture_set_state(GTK_GESTURE(d), GTK_EVENT_SEQUENCE_CLAIMED);
-    if (c == 3) {                                          /* bas droit : nous-mêmes, en direct */
+    if (c == GDK_SURFACE_EDGE_SOUTH_EAST) {                /* bas droit : nous-mêmes, en direct */
         fit.drag = TRUE;
         fit.x0 = x;
         fit.y0 = y;
@@ -1750,8 +1762,7 @@ static void on_fit_begin(GtkGestureDrag *d, double x, double y, gpointer ud)
         fit.dy = gtk_widget_get_height(ui.overlay) - y;
         return;
     }
-    static const GdkSurfaceEdge edge[3] = { GDK_SURFACE_EDGE_NORTH_WEST, GDK_SURFACE_EDGE_NORTH_EAST, GDK_SURFACE_EDGE_SOUTH_WEST };
-    wm_drag(d, ui.overlay, x, y, edge[c]);
+    wm_drag(d, ui.overlay, x, y, c);                       /* autres coins et bords : le gestionnaire de fenêtres */
 }
 
 static void on_fit_update(GtkGestureDrag *d, double ox, double oy, gpointer ud)
@@ -1817,7 +1828,7 @@ static void on_motion(GtkEventControllerMotion *c, double x, double y, gpointer 
     if (ABS(x - lx) < 2 && ABS(y - ly) < 2) return;
     lx = x; ly = y;
     int corner = fit_corner(x, y);
-    if (corner >= 0) gtk_widget_set_cursor_from_name(ui.overlay, corner == 0 || corner == 3 ? "nwse-resize" : "nesw-resize");
+    if (corner >= 0) gtk_widget_set_cursor_from_name(ui.overlay, EDGE_CURSOR[corner]);
     else gtk_widget_set_cursor(ui.overlay, NULL);
     if (!auto_bar()) return;
     if (!gtk_window_is_fullscreen(app.win) && !ui.ui_hidden && y < gtk_widget_get_height(ui.overlay) - 70) return;   /* bordure fine : près du bas */
@@ -2712,7 +2723,7 @@ static void build_ui(void)
     GtkEventController *sc = gtk_event_controller_scroll_new(GTK_EVENT_CONTROLLER_SCROLL_VERTICAL);
     g_signal_connect(sc, "scroll", G_CALLBACK(on_scroll), NULL);
     gtk_widget_add_controller(ui.overlay, sc);
-    GtkGesture *fg = gtk_gesture_drag_new();               /* coins de l'image : redimensionner la fenêtre */
+    GtkGesture *fg = gtk_gesture_drag_new();               /* coins et bords de l'image : redimensionner la fenêtre */
     gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(fg), GTK_PHASE_CAPTURE);
     g_signal_connect(fg, "drag-begin", G_CALLBACK(on_fit_begin), NULL);
     g_signal_connect(fg, "drag-update", G_CALLBACK(on_fit_update), NULL);

@@ -28,7 +28,7 @@ macOS 11 Big Sur or newer, Apple Silicon and Intel Macs (universal app arm64 + x
   picture, the control bar hides and comes back when the mouse nears the bottom (option in ⚙ › Interface); **▣ Size** (button or Z = next size, ⌥-click or right-click the picture = list): the picture takes exactly
   a preset size, in screen pixels (`1080p, 720p, 480p, 240p` by default, or `1280x720`…, ⚙ › Interface), within
   the screen's limit (message "limited by the screen").
-  Dragging a **corner of the picture** (or a window edge) sets its size while keeping the proportions of the picture shown;
+  Dragging a **corner or an edge of the picture** (the pointer turns into arrows), or a window edge, sets its size while keeping the proportions of the picture shown;
   a window adjusted this way stays so when the picture format, the list or the border change. Narrow window: the bar's
   buttons turn into icons. **H** hides the list and the bar (H or C brings them back).
 - **TV guide** (G): `discover.json` → `DeviceAuth` → `api.hdhomerun.com/api/guide.php`, pages chained

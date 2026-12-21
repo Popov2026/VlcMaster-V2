@@ -38,7 +38,7 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
   (fenêtre sans barre de titre), T = taille prédéfinie suivante de l'image (« 1080p, 720p, 480p, 240p » par
   défaut, ⚙ › Interface ; aussi au clic droit sur l'image) : la fenêtre est redimensionnée pour que l'image ait
   exactement cette taille, sans dépasser l'écran.  Tirer le coin bas droit de l'image à la souris
-  redimensionne la fenêtre aux proportions de l'image affichée ; par les autres coins ou les bords, la fenêtre prend ces
+  redimensionne la fenêtre aux proportions de l'image affichée ; par les autres coins ou les bords de l'image (le curseur se change en flèches sur chacun) ou de la fenêtre, la fenêtre prend ces
   proportions dès que la souris s'arrête (GTK 4 ne permet pas de les imposer pendant le geste).  Une fenêtre ainsi
   ajustée le reste quand le format de l'image, la liste ou le cadre changent.  HUD (I) affiché 3 s à chaque chaîne, durée réglable (0 = jamais).
   En bordure fine, les bords de la fenêtre restent utilisables à la souris, glisser l'image la déplace, et la barre de

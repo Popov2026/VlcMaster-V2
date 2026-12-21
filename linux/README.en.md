@@ -37,7 +37,7 @@ Features and texts follow the Windows version (`src/`) and the Android version (
   (window without a title bar), T = next preset picture size ("1080p, 720p, 480p, 240p" by default,
   ⚙ › Interface; also by right-clicking the picture): the window is resized so the picture has exactly that
   size, without going past the screen.  Dragging the bottom-right corner of the picture resizes
-  the window in the proportions of the picture shown; with the other corners or the edges, the window takes those
+  the window in the proportions of the picture shown; with the other corners or the edges of the picture (the pointer turns into arrows over all of them) or of the window, the window takes those
   proportions as soon as the mouse stops (GTK 4 cannot enforce them during the drag).  A window adjusted this way stays so
   when the picture format, the list or the border change.  HUD (I) shown for 3 s on each channel, adjustable duration (0 = never).
   With the thin border, the window edges still work with the mouse, dragging the picture moves the window, and the control

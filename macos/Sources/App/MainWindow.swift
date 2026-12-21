@@ -1224,7 +1224,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
             let p = TVPlayer()
             p.view.onClick = { [weak self] _ in self?.setSound(pip: true) }
             p.view.onDoubleClick = { [weak self] in self?.swapPip() }
-            p.view.onCorner = { [weak self] e in self?.sideOn == true && self?.dragCorner(e) == true }
+            p.view.onCorner = { [weak self] e in self?.dragCorner(e) == true }   // encart posé sur un coin ou un bord : aussi
             p.view.onRightClick = { [weak self] e in
                 guard let self = self else { return }
                 NSMenu.popUpContextMenu(self.pipMenu(), with: e, for: p.view)
@@ -1615,18 +1615,27 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
     // MARK: fenêtre aux proportions de l'image   (↔ fitwin.h)
 
-    /** Coin de l'image (ou de la zone vidéo) : côté droit ? côté haut ? */
-    private struct Corner { let right: Bool, top: Bool }
+    /** Coin ou bord de l'image (ou de la zone vidéo) : x -1 gauche, 1 droite, 0 aucun ; y -1 bas, 1 haut, 0 aucun. */
+    private struct Corner { let x: Int, y: Int }
 
-    /** Coin de l'image sous le point (coordonnées de la fenêtre), nil ailleurs ou si la fenêtre n'est pas libre. */
+    /** Coin ou bord de l'image sous le point (coordonnées de la fenêtre), nil ailleurs ou si la fenêtre n'est pas libre. */
     private func corner(at p: NSPoint) -> Corner? {
         guard !fullScreen, floatPanel == nil, let w = window, !w.isZoomed else { return nil }
-        let q = video.convert(p, from: nil), b = video.bounds, g: CGFloat = 18
+        let q = video.convert(p, from: nil), b = video.bounds, g: CGFloat = 18, e: CGFloat = 7
+        guard b.insetBy(dx: -2, dy: -2).contains(q) else { return nil }
         let iw = min(b.width, b.height * fitRatio), ih = min(b.height, b.width / fitRatio)
-        for r in [NSRect(x: b.midX - iw / 2, y: b.midY - ih / 2, width: iw, height: ih), b] {
+        let rs = [NSRect(x: b.midX - iw / 2, y: b.midY - ih / 2, width: iw, height: ih), b]
+        for r in rs {
             let l = abs(q.x - r.minX) <= g, rr = abs(q.x - r.maxX) <= g
             let bot = abs(q.y - r.minY) <= g, top = abs(q.y - r.maxY) <= g
-            if b.insetBy(dx: -2, dy: -2).contains(q), l || rr, bot || top { return Corner(right: rr, top: top) }
+            if l || rr, bot || top { return Corner(x: rr ? 1 : -1, y: top ? 1 : -1) }
+        }
+        for r in rs {                                            // bords de l'image : un seul côté
+            let inX = q.x > r.minX && q.x < r.maxX, inY = q.y > r.minY && q.y < r.maxY
+            if inY, abs(q.x - r.minX) <= e { return Corner(x: -1, y: 0) }
+            if inY, abs(q.x - r.maxX) <= e { return Corner(x: 1, y: 0) }
+            if inX, abs(q.y - r.maxY) <= e { return Corner(x: 0, y: 1) }
+            if inX, abs(q.y - r.minY) <= e { return Corner(x: 0, y: -1) }
         }
         return nil
     }
@@ -1645,7 +1654,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         return NSSize(width: x + ex, height: (x / fitRatio).rounded() + ey)
     }
 
-    /** Tirer un coin de l'image redimensionne la fenêtre, le coin opposé restant en place. */
+    /** Tirer un coin ou un bord de l'image redimensionne la fenêtre, le côté opposé restant en place. */
     private func dragCorner(_ e: NSEvent) -> Bool {
         guard let w = window, e.window === w, let c = corner(at: e.locationInWindow) else { return false }
         barPeekEnd()
@@ -1653,11 +1662,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         var moved = false
         while let ev = w.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]), ev.type != .leftMouseUp {
             let m = NSEvent.mouseLocation
-            let dx = (m.x - from.x) * (c.right ? 1 : -1), dy = (m.y - from.y) * (c.top ? 1 : -1)
+            let dx = (m.x - from.x) * CGFloat(c.x), dy = (m.y - from.y) * CGFloat(c.y)
             if !moved, abs(dx) < 3, abs(dy) < 3 { continue }
             moved = true
-            let s = fitSize(max(v0.width + dx, (v0.height + dy) * fitRatio))
-            w.setFrame(NSRect(x: c.right ? f0.minX : f0.maxX - s.width, y: c.top ? f0.minY : f0.maxY - s.height,
+            let byW = v0.width + dx, byH = (v0.height + dy) * fitRatio
+            let s = fitSize(c.y == 0 ? byW : c.x == 0 ? byH : max(byW, byH))
+            w.setFrame(NSRect(x: c.x < 0 ? f0.maxX - s.width : c.x > 0 ? f0.minX : f0.midX - s.width / 2,
+                              y: c.y > 0 ? f0.minY : f0.maxY - s.height,      // bord gauche/droit seul : le haut reste en place
                               width: s.width, height: s.height), display: true)
             w.layoutIfNeeded()
         }
@@ -1713,16 +1724,33 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         fitDone()
     }
 
-    /** Curseur diagonal sur les coins de l'image. */
+    /** Curseur de redimensionnement sur les coins et les bords de l'image. */
     private func cornerCursor() {
         guard let w = window else { return }
         if let c = corner(at: w.mouseLocationOutsideOfEventStream) {
             onCornerCursor = true
             if #available(macOS 15.0, *) {
-                let pos: NSCursor.FrameResizePosition = c.top ? (c.right ? .topRight : .topLeft) : (c.right ? .bottomRight : .bottomLeft)
+                let pos: NSCursor.FrameResizePosition
+                switch (c.x, c.y) {
+                case (-1, 1): pos = .topLeft
+                case (1, 1): pos = .topRight
+                case (-1, -1): pos = .bottomLeft
+                case (1, -1): pos = .bottomRight
+                case (-1, _): pos = .left
+                case (1, _): pos = .right
+                case (_, 1): pos = .top
+                default: pos = .bottom
+                }
                 NSCursor.frameResize(position: pos, directions: .all).set()
+            } else if c.y == 0 {
+                NSCursor.resizeLeftRight.set()
+            } else if c.x == 0 {
+                NSCursor.resizeUpDown.set()
             } else {
-                NSCursor.crosshair.set()
+                // flèches diagonales du système (macOS 14 et avant : pas d'accès public)
+                let sel = NSSelectorFromString(c.x == c.y ? "_windowResizeNorthEastSouthWestCursor" : "_windowResizeNorthWestSouthEastCursor")
+                if NSCursor.responds(to: sel), let cur = NSCursor.perform(sel)?.takeUnretainedValue() as? NSCursor { cur.set() }
+                else { NSCursor.crosshair.set() }
             }
         } else if onCornerCursor {
             onCornerCursor = false
