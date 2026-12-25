@@ -57,6 +57,8 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
   - **clic sur une image = son de cette image** (liseré orange sur l'encart quand il a le son ; Tab bascule) ;
   - le zapping, la saisie du numéro et la liste agissent sur l'image qui a le son ; double-clic sur l'encart (ou W) pour échanger les deux chaînes ;
   - dans la liste, badges « TV » (image principale) et « PIP », ♪ sur celle qui a le son ; clic droit sur une chaîne › *Regarder en PIP* ;
+  - **à la souris** : tirez l'encart, il se cale dans le coin le plus proche ; au survol, une barre « ◀ chaîne ▾ ▶ » change la
+    chaîne de l'encart sans toucher au son (un clic sur le nom ouvre la liste) ;
   - position (4 coins) et taille (15 à 50 % de la largeur) dans Paramètres › Interface ou par clic droit sur l'encart ; repris au démarrage ;
   - utilise un second tuner ; avec le moteur VLC comme avec MPC-HC / MPC-BE (une seconde instance de MPC dans l'encart ;
     MPC impose environ 443 px de large minimum, l'encart est élargi si besoin).

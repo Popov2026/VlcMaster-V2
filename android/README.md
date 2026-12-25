@@ -31,6 +31,8 @@ pour tuners HDHomeRun. Téléphones, tablettes et Android TV (télécommande / D
 - **PIP** (P) : seconde chaîne en encart (2ᵉ tuner) ; toucher une image lui donne le son ; inverser, déplacer.
   Resté ouvert, il est rouvert au démarrage ; repères **TV** / **PIP** dans la liste, ♪ sur la chaîne qui a le son.
   Bouton Accueil → PIP système Android.
+  **Au doigt ou à la souris** : tirer l'encart le cale dans le coin le plus proche ; toucher son étiquette (ou le survoler à la
+  souris) montre la barre « ◀ chaîne ▾ ▶ », qui change sa chaîne sans toucher au son (nom = liste).
   **Côte à côte** (bouton ◫, touche J, ou menu PIP) : les deux chaînes à la même taille, l'une sur l'autre si l'écran est debout ;
   liseré bleu sur celle qui a le son ; J revient à l'encart. Choix gardé au démarrage.
   Décodage de l'encart : automatique, matériel ou logiciel (⚙). En automatique, les boîtiers à puce Amlogic, dont le

@@ -75,7 +75,7 @@
 
             <TextView
                 android:id="@+id/pipPrev"
-                android:layout_width="38dp"
+                android:layout_width="34dp"
                 android:layout_height="match_parent"
                 android:background="?android:attr/selectableItemBackground"
                 android:focusable="false"
@@ -95,13 +95,13 @@
                 android:focusable="false"
                 android:gravity="center"
                 android:maxLines="1"
-                android:ellipsize="middle"
+                android:ellipsize="end"
                 android:textColor="#FFFFFF"
                 android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/pipNext"
-                android:layout_width="38dp"
+                android:layout_width="34dp"
                 android:layout_height="match_parent"
                 android:background="?android:attr/selectableItemBackground"
                 android:focusable="false"

@@ -31,6 +31,8 @@ for HDHomeRun tuners. Phones, tablets and Android TV (remote / D-pad), Android 5
 - **PIP** (P): second channel in an inset (2nd tuner); touching a picture gives it the sound; swap, move.
   If left open, it is reopened at startup; **TV** / **PIP** marks in the list, with ♪ on the channel you hear.
   Home button → Android system PIP.
+  **With a finger or a mouse**: drag the inset and it snaps to the nearest corner; tap its label (or hover it with a mouse) to
+  show the "◀ channel ▾ ▶" bar, which changes its channel without touching the sound (name = list).
   **Side by side** (◫ button, J key, or the PIP menu): both channels at the same size, one above the other if the screen is
   upright; blue border on the one that has the sound; J goes back to the inset. The choice is kept at startup.
   Inset decoding: automatic, hardware or software (⚙). In automatic mode, boxes with an Amlogic chip, whose second

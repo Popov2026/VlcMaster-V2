@@ -54,6 +54,7 @@ static void PipRequest(int stop)
 
 static int  FitCorner(HWND h, LPARAM l);     /* fitwin.h */
 static int  FitCursor(void);
+static void SideGrow(void);
 static int  NearMainEdge(LPARAM l);
 
 /* Déplacement de l'encart à la souris : g_pdArm = bouton enfoncé, g_pdOn = l'encart suit la souris. */
@@ -116,7 +117,7 @@ static void PipRefresh(void)
 /* Encart <-> côte à côte : l'image principale change de taille, puis la fenêtre ajustée prend les bonnes proportions. */
 static void SideLayout(void)
 {
-    LayoutMain(); FitApply(); PipPlace();
+    LayoutMain(); FitApply(); SideGrow(); PipPlace();     /* MPC : fenêtre trop étroite pour ses deux images */
     if (g_hud && IsWindowVisible(g_hud)) HudPlace();
     TsBadgeUpdate();
 }
