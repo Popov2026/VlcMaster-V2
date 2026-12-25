@@ -58,6 +58,8 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
   - **click a picture = sound from that picture** (orange border on the inset when it has the sound; Tab switches);
   - zapping, number entry and the list act on the picture that has the sound; double-click the inset (or W) to swap the two channels;
   - in the list, "TV" (main picture) and "PIP" badges, ♪ on the one with sound; right-click a channel › *Watch in PIP*;
+  - **with the mouse**: drag the inset and it snaps to the nearest corner; hover it and a "◀ channel ▾ ▶" bar changes the inset's
+    channel without touching the sound (click the name for the list);
   - position (4 corners) and size (15 to 50 % of the width) in Settings › Interface or by right-clicking the inset; restored at startup;
   - uses a second tuner; works with the VLC engine and with MPC-HC / MPC-BE (a second MPC instance in the inset;
     MPC needs about 443 px of width at least, the inset is widened if needed).

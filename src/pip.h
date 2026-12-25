@@ -8,6 +8,9 @@
  * la saisie du numéro et la liste des chaînes.  Double-clic sur l'encart (ou W) :
  * échange des deux chaînes.
  *
+ * Tirer l'encart à la souris le déplace ; lâché, il se cale dans le coin le plus proche.  Au passage de la
+ * souris, une barre « ◀ chaîne ▾ ▶ » s'y affiche : elle change la chaîne de l'encart sans toucher au son.
+ *
  * Inclus par vlcmaster.c après record.h.  État : g_pipOn, g_pipCh, g_pipActive.
  */
 static const wchar_t *PIP_POS_NAMES[4] = { L"En haut à gauche", L"En haut à droite", L"En bas à gauche", L"En bas à droite" };
@@ -51,10 +54,24 @@ static void PipRequest(int stop)
 
 static int  FitCorner(HWND h, LPARAM l);     /* fitwin.h */
 static int  FitCursor(void);
+static void SideGrow(void);
 static int  NearMainEdge(LPARAM l);
 
-/* Encart dans le coin choisi de la zone vidéo, ou moitié droite en côte à côte (suit fenêtre, plein écran, bordure fine). */
+/* Déplacement de l'encart à la souris : g_pdArm = bouton enfoncé, g_pdOn = l'encart suit la souris. */
+static int   g_pdArm, g_pdOn;
+static POINT g_pdFrom, g_pdOrg;               /* souris et encart au début (écran) */
+static void  PipBarPlace(void);
+
+static void PipPlaceBox(void);
+/* Encart et sa barre de chaînes (suivent fenêtre, plein écran, bordure fine). */
 static void PipPlace(void)
+{
+    PipPlaceBox();
+    PipBarPlace();
+}
+
+/* Encart dans le coin choisi de la zone vidéo, ou moitié droite en côte à côte. */
+static void PipPlaceBox(void)
 {
     if (!g_pip) return;
     if (!g_pipOn || g_quitting || !IsWindowVisible(g_main) || IsIconic(g_main) || !IsWindowVisible(g_host)) {
@@ -71,6 +88,7 @@ static void PipPlace(void)
         if (g_hud && IsWindowVisible(g_hud)) SetWindowPos(g_hud, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         return;
     }
+    if (g_pdOn) return;                                 /* tenu par la souris : placé quand on le lâche */
     int W = r.right - r.left, H = r.bottom - r.top, m = S(14), b = S(3);
     int w = W * C.pipSize / 100;
     if (w < S(160)) w = S(160);
@@ -99,7 +117,7 @@ static void PipRefresh(void)
 /* Encart <-> côte à côte : l'image principale change de taille, puis la fenêtre ajustée prend les bonnes proportions. */
 static void SideLayout(void)
 {
-    LayoutMain(); FitApply(); PipPlace();
+    LayoutMain(); FitApply(); SideGrow(); PipPlace();     /* MPC : fenêtre trop étroite pour ses deux images */
     if (g_hud && IsWindowVisible(g_hud)) HudPlace();
     TsBadgeUpdate();
 }
@@ -131,7 +149,9 @@ static void PipOff(void)
     g_pipOn = 0; C.pip = 0; g_pipActive = 0; g_pipPlaying = 0;
     KillTimer(g_main, TMR_PIPRETRY);
     PipRequest(1);
+    g_pdArm = g_pdOn = 0;
     if (g_pip) ShowWindow(g_pip, SW_HIDE);
+    PipBarPlace();
     if (side) SideLayout();
     ApplyAudio();
     ListSelect(g_cur);
@@ -215,6 +235,19 @@ static void PlayActive(int ch)
     else PlayChannel(ch);
 }
 
+/* Chaîne précédente (-1) ou suivante (+1) dans l'encart, sans toucher au son ; celle de l'image principale est sautée. */
+static void PipZap(int step)
+{
+    if (!g_pipOn || !g_nvis) return;
+    int p = VisPos(g_pipCh);
+    if (p < 0) p = step > 0 ? -1 : 0;
+    for (int k = 0; k < g_nvis; k++) {
+        p = (p + step + g_nvis) % g_nvis;
+        if (g_fileMode || g_vis[p] != g_cur) break;
+    }
+    if (g_vis[p] != g_pipCh) PipPlay(g_vis[p]);
+}
+
 /* Événement du lecteur du PIP : état, nouvelle tentative en cas d'erreur. */
 static void OnPipEvent(int type, int val)
 {
@@ -273,10 +306,26 @@ static void PipSoundItems(HMENU m)
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
 }
 
+/* Liste des chaînes affichées (celle de l'encart est cochée). */
+static HMENU PipChMenu(void)
+{
+    HMENU m = CreatePopupMenu();
+    for (int v = 0; v < g_nvis && v < PIPCH_MAX; v++) {
+        const Channel *c = &g_ch[g_vis[v]];
+        wchar_t t[200], e[400]; int n = 0;
+        swprintf(t, 200, L"%ls  %ls", c->num, c->name);
+        for (const wchar_t *q = t; *q; q++) { if (*q == L'&') e[n++] = L'&'; e[n++] = *q; }
+        e[n] = 0;
+        AppendMenuW(m, MF_STRING | (g_vis[v] == g_pipCh ? MF_CHECKED : 0), IDM_PIPCH0 + v, e);
+    }
+    return m;
+}
+
 static void PipMenu(int x, int y)
 {
     HMENU m = CreatePopupMenu(), pos = CreatePopupMenu(), sz = CreatePopupMenu();
     PipSoundItems(m);
+    AppendMenuW(m, MF_POPUP, (UINT_PTR)PipChMenu(), TR(L"Changer de chaîne"));
     AppendMenuW(m, MF_STRING | (g_fileMode ? MF_GRAYED : 0), IDM_PIPSWAP, TR(L"Inverser avec l'image principale\tW"));
     AppendMenuW(m, MF_STRING | (C.pipSide ? MF_CHECKED : 0), IDM_PIPSIDE, TR(L"Deux images côte à côte\tJ"));
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
@@ -297,6 +346,7 @@ static void PipMenu(int x, int y)
 /* Commandes PIP (menus, bouton) ; renvoie 1 si traitée. */
 static int PipCommand(int id)
 {
+    if (id >= IDM_PIPCH0 && id < IDM_PIPCH0 + PIPCH_MAX) { if (id - IDM_PIPCH0 < g_nvis) PipPlay(g_vis[id - IDM_PIPCH0]); return 1; }
     if (id == IDM_PIPCH) { PipPlay(g_menuCh); return 1; }
     if (id == IDM_PIPSWAP) { PipSwap(); return 1; }
     if (id == IDM_PIPSIDE) { SideToggle(); return 1; }
@@ -311,8 +361,137 @@ static int PipCommand(int id)
 }
 
 /* ------------------------------------------------------------------ */
+/* Barre de l'encart : ◀ chaîne ▾ ▶, au passage de la souris           */
+/* ------------------------------------------------------------------ */
+static HWND  g_pipBar;                        /* par-dessus la vidéo : fenêtre à part, comme le HUD */
+static int   g_pipBarHot = -1;                /* zone sous la souris : 0 = ◀, 1 = nom, 2 = ▶ */
+static int   g_pipBarOn;
+
+/* Zone (0, 1, 2) de l'abscisse x. */
+static int PipBarZone(int x)
+{
+    RECT c; GetClientRect(g_pipBar, &c);
+    int a = S(38);
+    return x < a ? 0 : x >= c.right - a ? 2 : 1;
+}
+
+/* En bas de l'image de l'encart ; cachée avec lui, ou pendant qu'on le déplace. */
+static void PipBarPlace(void)
+{
+    if (!g_pipBar) return;
+    if (!g_pipOn) g_pipBarOn = 0;
+    if (!g_pipBarOn || g_pdOn || !IsWindowVisible(g_pip)) { ShowWindow(g_pipBar, SW_HIDE); return; }
+    RECT r; GetWindowRect(g_pipVid, &r);
+    int h = S(30);
+    SetWindowPos(g_pipBar, HWND_TOP, r.left, r.bottom - h, r.right - r.left, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    InvalidateRect(g_pipBar, NULL, FALSE);
+}
+
+/* La souris a bougé sur l'encart ou sur la barre : la montrer, puis la cacher 2,5 s après le dernier mouvement. */
+static void PipBarWake(HWND h, LPARAM l)
+{
+    static POINT last = { -1, -1 };
+    POINT p = { GET_X_LPARAM(l), GET_Y_LPARAM(l) }; ClientToScreen(h, &p);
+    if (p.x == last.x && p.y == last.y) return;   /* Windows renvoie WM_MOUSEMOVE quand une fenêtre apparaît */
+    last = p;
+    SetTimer(g_main, TMR_PIPBAR, 2500, NULL);
+    if (!g_pipBarOn) { g_pipBarOn = 1; g_pipBarHot = -1; PipBarPlace(); }
+}
+
+static void PipBarHide(void)
+{
+    KillTimer(g_main, TMR_PIPBAR);
+    g_pipBarOn = 0;
+    PipBarPlace();
+}
+
+static void PipBarPaint(HDC dc, RECT rc)
+{
+    HBRUSH b = CreateSolidBrush(RGB(16, 17, 22)); FillRect(dc, &rc, b); DeleteObject(b);
+    int a = S(38);
+    RECT z[3] = { { 0, 0, a, rc.bottom }, { a, 0, rc.right - a, rc.bottom }, { rc.right - a, 0, rc.right, rc.bottom } };
+    if (g_pipBarHot >= 0) { b = CreateSolidBrush(RGB(62, 66, 82)); FillRect(dc, &z[g_pipBarHot], b); DeleteObject(b); }
+    wchar_t t[200] = L"";
+    if (g_pipCh >= 0 && g_pipCh < g_nch) swprintf(t, 200, L"%ls  %ls", g_ch[g_pipCh].num, g_ch[g_pipCh].name);
+    SetBkMode(dc, TRANSPARENT); SetTextColor(dc, RGB(245, 245, 250));
+    HGDIOBJ of = SelectObject(dc, g_font);
+    UINT f = DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX;
+    DrawTextW(dc, L"\u25C0", -1, &z[0], f);
+    DrawTextW(dc, L"\u25B6", -1, &z[2], f);
+    RECT d = z[1]; d.left = d.right - S(18);                 /* ▾ : un clic ouvre la liste */
+    DrawTextW(dc, L"\u25BE", -1, &d, f);
+    z[1].left += S(4); z[1].right = d.left;
+    DrawTextW(dc, t, -1, &z[1], f | DT_END_ELLIPSIS);
+    SelectObject(dc, of);
+}
+
+static LRESULT CALLBACK PipBarProc(HWND h, UINT msg, WPARAM w, LPARAM l)
+{
+    switch (msg) {
+    case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+    case WM_ERASEBKGND: return 1;
+    case WM_MOUSEMOVE: {
+        PipBarWake(h, l);
+        int z = PipBarZone(GET_X_LPARAM(l));
+        if (z != g_pipBarHot) { g_pipBarHot = z; InvalidateRect(h, NULL, FALSE); }
+        return 0; }
+    case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: {     /* clics rapides : chacun compte */
+        int z = PipBarZone(GET_X_LPARAM(l));
+        SetTimer(g_main, TMR_PIPBAR, 2500, NULL);
+        if (z != 1) { PipZap(z ? 1 : -1); InvalidateRect(h, NULL, FALSE); return 0; }
+        RECT r; GetWindowRect(h, &r);
+        HMENU m = PipChMenu();
+        TrackPopupMenu(m, TPM_LEFTBUTTON | TPM_BOTTOMALIGN, r.left + S(38), r.top, 0, g_main, NULL);
+        DestroyMenu(m);
+        return 0; }
+    case WM_RBUTTONUP: { POINT p = { GET_X_LPARAM(l), GET_Y_LPARAM(l) }; ClientToScreen(h, &p); PipMenu(p.x, p.y); return 0; }
+    case WM_PAINT: {
+        PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps);
+        RECT rc; GetClientRect(h, &rc);
+        HDC md = CreateCompatibleDC(dc);
+        HBITMAP bm = CreateCompatibleBitmap(dc, rc.right, rc.bottom);
+        HGDIOBJ ob = SelectObject(md, bm);
+        PipBarPaint(md, rc);
+        BitBlt(dc, 0, 0, rc.right, rc.bottom, md, 0, 0, SRCCOPY);
+        SelectObject(md, ob); DeleteObject(bm); DeleteDC(md);
+        EndPaint(h, &ps);
+        return 0; }
+    }
+    return DefWindowProcW(h, msg, w, l);
+}
+
+/* ------------------------------------------------------------------ */
 /* Fenêtres : cadre (liseré orange quand le PIP a le son) + zone vidéo */
 /* ------------------------------------------------------------------ */
+/* L'encart suit la souris (p : écran), sans sortir de l'image principale. */
+static void PipDrag(POINT p)
+{
+    int dx = p.x - g_pdFrom.x, dy = p.y - g_pdFrom.y;
+    if (!g_pdOn) {
+        if (SideOn() || (abs(dx) <= GetSystemMetrics(SM_CXDRAG) && abs(dy) <= GetSystemMetrics(SM_CYDRAG))) return;
+        g_pdOn = 1;
+        PipBarPlace();
+    }
+    SetCursor(LoadCursorW(NULL, IDC_SIZEALL));
+    RECT h, r; GetWindowRect(g_host, &h); GetWindowRect(g_pip, &r);
+    int w = r.right - r.left, ht = r.bottom - r.top;
+    int x = Clamp(g_pdOrg.x + dx, h.left, max(h.left, h.right - w)), y = Clamp(g_pdOrg.y + dy, h.top, max(h.top, h.bottom - ht));
+    SetWindowPos(g_pip, NULL, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+/* Bouton relâché : l'encart se cale dans le coin le plus proche ; sans déplacement, c'était un clic (son). */
+static void PipDrop(void)
+{
+    int on = g_pdOn, arm = g_pdArm;
+    g_pdOn = g_pdArm = 0;
+    if (arm) ReleaseCapture();
+    if (on) {
+        RECT h, r; GetWindowRect(g_host, &h); GetWindowRect(g_pip, &r);
+        C.pipCorner = (r.left + r.right > h.left + h.right ? 1 : 0) | (r.top + r.bottom > h.top + h.bottom ? 2 : 0);
+        PipPlace(); SettingsSync();
+    } else if (arm) PipSetActive(1);
+}
+
 static LRESULT PipMouse(HWND h, UINT msg, WPARAM w, LPARAM l)
 {
     switch (msg) {
@@ -326,8 +505,19 @@ static LRESULT PipMouse(HWND h, UINT msg, WPARAM w, LPARAM l)
             SendMessageW(g_main, WM_NCLBUTTONDOWN, (WPARAM)c, MAKELPARAM(p.x, p.y));
             return 0;
         }
-        PipSetActive(1);
+        RECT r; GetWindowRect(g_pip, &r);
+        g_pdFrom.x = GET_X_LPARAM(l); g_pdFrom.y = GET_Y_LPARAM(l); ClientToScreen(h, &g_pdFrom);
+        g_pdOrg.x = r.left; g_pdOrg.y = r.top;
+        g_pdArm = 1; SetCapture(h);
         return 0; }
+    case WM_MOUSEMOVE:
+        if (g_pdArm && (w & MK_LBUTTON)) {
+            POINT p = { GET_X_LPARAM(l), GET_Y_LPARAM(l) }; ClientToScreen(h, &p);
+            PipDrag(p);
+        } else if (!g_pdArm) PipBarWake(h, l);
+        return 0;
+    case WM_LBUTTONUP: PipDrop(); return 0;
+    case WM_CAPTURECHANGED: if (g_pdArm) { g_pdArm = g_pdOn = 0; PipPlace(); } return 0;   /* interrompu : il revient */
     case WM_LBUTTONDBLCLK: if (!FitCorner(h, l)) PipSwap(); return 0;
     case WM_RBUTTONUP: { POINT p; GetCursorPos(&p); PipMenu(p.x, p.y); return 0; }
     case WM_MOUSEWHEEL: SetVolume(C.volume + (GET_WHEEL_DELTA_WPARAM(w) > 0 ? 5 : -5)); return 0;
@@ -389,6 +579,9 @@ static void PipRegister(HINSTANCE hi)
     wc.lpfnWndProc = PipVidProc; wc.lpszClassName = L"HrpPipVideo";
     wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
     RegisterClassExW(&wc);
+    wc.lpfnWndProc = PipBarProc; wc.lpszClassName = L"HrpPipBar";
+    wc.hbrBackground = NULL;
+    RegisterClassExW(&wc);
 }
 
 /* Créé caché avant le démarrage de libVLC (le second lecteur dessine dans g_pipVid). */
@@ -398,4 +591,7 @@ static void PipCreate(HWND owner)
                             0, 0, 10, 10, owner, NULL, g_hi, NULL);
     if (g_pip) g_pipVid = CreateWindowExW(0, L"HrpPipVideo", NULL, WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN,
                                           0, 0, 10, 10, g_pip, NULL, g_hi, NULL);
+    g_pipBar = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"HrpPipBar", NULL, WS_POPUP,
+                               0, 0, 10, 10, owner, NULL, g_hi, NULL);
+    if (g_pipBar) SetLayeredWindowAttributes(g_pipBar, 0, 225, LWA_ALPHA);
 }

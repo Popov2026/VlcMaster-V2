@@ -22,6 +22,8 @@ static struct {
     GtkWidget *paned, *side, *list, *count_lbl, *overlay, *frame, *pic, *status, *flash;
     GtkWidget *hud, *hud_title, *hud_prog, *hud_bar, *hud_next, *rec_ind;
     GtkWidget *pip_box, *pip_frame, *pip_pic, *pip_lbl;
+    GtkWidget *pip_bar, *pip_name;        /* « ◀ chaîne ▾ ▶ » au survol de l'encart */
+    guint pip_bar_id;
     GtkWidget *bar, *chan_lbl, *vol, *btn_mute, *btn_rec, *btn_pip, *btn_lang, *banner;
     GPtrArray *row_prog;      /* GtkLabel « programme en cours » de chaque ligne */
     GtkWidget *bdg[2];        /* repères « TV » et « PIP » posés sur leurs lignes (♪ = a le son) */
@@ -888,6 +890,7 @@ void app_start_pip(int idx)
     libvlc_media_player_play(app.pip);
     char *l = ch_label(idx);
     gtk_label_set_text(GTK_LABEL(ui.pip_lbl), l);
+    gtk_label_set_text(GTK_LABEL(ui.pip_name), l);
     g_free(l);
     gtk_widget_set_visible(ui.pip_box, TRUE);
     if (opened) side_layout();
@@ -943,6 +946,98 @@ static void channel_chooser(GtkWidget *anchor, MenuFn fn)
         g_free(l);
     }
     menu_popup(m);
+}
+
+/* ---- encart à la souris : barre de chaînes et déplacement ---- */
+/* Chaîne précédente ou suivante dans l'encart, sans toucher au son ; celle de l'image principale est sautée.   (↔ PipZap) */
+static void pip_zap(int d)
+{
+    if (app.pip_idx < 0 || ui.nvis <= 0) return;
+    int p = -1;
+    for (int k = 0; k < ui.nvis; k++) if (ui.vis[k] == app.pip_idx) p = k;
+    if (p < 0) p = d > 0 ? -1 : 0;
+    for (int k = 0; k < ui.nvis; k++) {
+        p = (p + d + ui.nvis) % ui.nvis;
+        if (ui.vis[p] != app.cur) break;
+    }
+    if (ui.vis[p] != app.pip_idx) app_start_pip(ui.vis[p]);
+}
+
+static gboolean pip_bar_off(gpointer p)
+{
+    (void)p;
+    ui.pip_bar_id = 0;
+    gtk_widget_set_visible(ui.pip_bar, FALSE);
+    gtk_widget_set_visible(ui.pip_lbl, TRUE);
+    return G_SOURCE_REMOVE;
+}
+
+/* Montre la barre, cachée 2,5 s après le dernier mouvement. */
+static void pip_bar_wake(void)
+{
+    if (ui.pip_bar_id) g_source_remove(ui.pip_bar_id);
+    ui.pip_bar_id = g_timeout_add(2500, pip_bar_off, NULL);
+    gtk_widget_set_visible(ui.pip_bar, TRUE);
+    gtk_widget_set_visible(ui.pip_lbl, FALSE);             /* le nom est dans la barre */
+}
+
+static struct { gboolean on; double x0, y0; } pdrag;       /* encart tiré ; point saisi, dans l'encart */
+
+static void on_pip_motion(GtkEventControllerMotion *c, double x, double y, gpointer ud)
+{
+    (void)c; (void)ud;
+    static double lx = -1, ly = -1;
+    if (pdrag.on || (ABS(x - lx) < 1 && ABS(y - ly) < 1)) return;
+    lx = x; ly = y;
+    pip_bar_wake();
+}
+
+static void on_pip_step(GtkButton *b, gpointer ud) { (void)b; pip_bar_wake(); pip_zap(GPOINTER_TO_INT(ud)); }
+static void on_pip_name(GtkButton *b, gpointer ud) { (void)b; (void)ud; channel_chooser(ui.pip_box, on_pip_pick); }
+
+static void on_pip_drag_begin(GtkGestureDrag *g, double x, double y, gpointer ud)
+{
+    (void)ud;
+    pdrag.on = FALSE;
+    pdrag.x0 = x;
+    pdrag.y0 = y;
+    if (side_shown()) gtk_gesture_set_state(GTK_GESTURE(g), GTK_EVENT_SEQUENCE_DENIED);
+}
+
+static void on_pip_drag_update(GtkGestureDrag *g, double ox, double oy, gpointer ud)
+{
+    (void)ud;
+    if (!pdrag.on) {
+        if (ABS(ox) < 8 && ABS(oy) < 8) return;            /* simple clic : le son */
+        pdrag.on = TRUE;
+        gtk_gesture_set_state(GTK_GESTURE(g), GTK_EVENT_SEQUENCE_CLAIMED);
+        gtk_widget_set_cursor_from_name(ui.pip_box, "grabbing");
+        gtk_widget_set_halign(ui.pip_box, GTK_ALIGN_START);
+        gtk_widget_set_valign(ui.pip_box, GTK_ALIGN_START);
+    }
+    graphene_point_t in = GRAPHENE_POINT_INIT((float)(pdrag.x0 + ox), (float)(pdrag.y0 + oy)), out;
+    if (!gtk_widget_compute_point(ui.pip_box, ui.overlay, &in, &out)) return;
+    int mx = gtk_widget_get_width(ui.overlay) - gtk_widget_get_width(ui.pip_box);
+    int my = gtk_widget_get_height(ui.overlay) - gtk_widget_get_height(ui.pip_box);
+    gtk_widget_set_margin_end(ui.pip_box, 0);
+    gtk_widget_set_margin_bottom(ui.pip_box, 0);
+    gtk_widget_set_margin_start(ui.pip_box, CLAMP((int)(out.x - pdrag.x0), 0, MAX(mx, 0)));
+    gtk_widget_set_margin_top(ui.pip_box, CLAMP((int)(out.y - pdrag.y0), 0, MAX(my, 0)));
+}
+
+/* Lâché : l'encart se cale dans le coin le plus proche.   (↔ PipDrop) */
+static void on_pip_drag_end(GtkGestureDrag *g, double ox, double oy, gpointer ud)
+{
+    (void)g; (void)ox; (void)oy; (void)ud;
+    if (!pdrag.on) return;
+    pdrag.on = FALSE;
+    gtk_widget_set_cursor(ui.pip_box, NULL);
+    int cx = 2 * gtk_widget_get_margin_start(ui.pip_box) + gtk_widget_get_width(ui.pip_box);
+    int cy = 2 * gtk_widget_get_margin_top(ui.pip_box) + gtk_widget_get_height(ui.pip_box);
+    cfg.pip_corner = (cx > gtk_widget_get_width(ui.overlay) ? 1 : 0) | (cy > gtk_widget_get_height(ui.overlay) ? 2 : 0);
+    if (hr_debug) g_message("encart déplacé à la souris : coin %d", cfg.pip_corner);
+    place_pip();
+    cfg_save();
 }
 
 static void pip_change(gpointer p) { (void)p; channel_chooser(ui.btn_pip, on_pip_pick); }
@@ -1746,6 +1841,13 @@ static void on_fit_begin(GtkGestureDrag *d, double x, double y, gpointer ud)
     (void)ud;
     int c = fit_corner(x, y);
     fit.move = FALSE;
+    if (c < 0 && app.pip_idx >= 0) {                       /* sur l'encart : c'est lui qu'on tire */
+        GtkWidget *u = gtk_widget_pick(ui.overlay, x, y, GTK_PICK_DEFAULT);
+        if (u && (u == ui.pip_box || gtk_widget_is_ancestor(u, ui.pip_box))) {
+            gtk_gesture_set_state(GTK_GESTURE(d), GTK_EVENT_SEQUENCE_DENIED);
+            return;
+        }
+    }
     if (c < 0 && cfg.thin && fit_free_window()) {          /* bordure fine : glisser l'image déplace la fenêtre */
         fit.move = TRUE;
         fit.x0 = x;
@@ -2448,13 +2550,21 @@ static void on_video_click(GtkGestureClick *g, int n, double x, double y, gpoint
     gtk_widget_grab_focus(ui.overlay);
 }
 
+static void on_pip_press(GtkGestureClick *g, int n, double x, double y, gpointer ud)
+{
+    (void)n; (void)x; (void)y; (void)ud;
+    if (gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(g)) != GDK_BUTTON_SECONDARY) return;
+    gtk_gesture_set_state(GTK_GESTURE(g), GTK_EVENT_SEQUENCE_CLAIMED);
+    pip_menu(ui.pip_box);
+}
+
+/* Bouton relâché sans avoir tiré l'encart : le son. */
 static void on_pip_click(GtkGestureClick *g, int n, double x, double y, gpointer ud)
 {
     (void)n; (void)x; (void)y; (void)ud;
-    guint btn = gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(g));
+    if (gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(g)) != GDK_BUTTON_PRIMARY || pdrag.on) return;
     gtk_gesture_set_state(GTK_GESTURE(g), GTK_EVENT_SEQUENCE_CLAIMED);   /* ne pas transmettre à l'image principale */
-    if (btn == GDK_BUTTON_SECONDARY) pip_menu(ui.pip_box);
-    else if (!side_shown()) set_sound(!app.sound_on_pip);
+    if (!side_shown()) set_sound(!app.sound_on_pip);
     else if (!app.sound_on_pip) set_sound(TRUE);
 }
 
@@ -2521,6 +2631,10 @@ static const char *CSS =
     ".sideimg { border: 2px solid rgba(255,255,255,0.35); }\n"
     ".sideimg.active { border-color: #ffb300; }\n"
     ".pip .piplbl { color: white; background: rgba(0,0,0,0.6); padding: 2px 6px; font-size: 9pt; }\n"
+    ".pipbar { background: rgba(16,17,22,0.88); }\n"
+    ".pipbar button { color: #f5f5fa; background: none; border: none; box-shadow: none; border-radius: 0; min-height: 28px;"
+    " min-width: 0; padding: 0 10px; font-size: 10pt; font-weight: normal; }\n"
+    ".pipbar button:hover { background: rgba(255,255,255,0.18); }\n"
     ".chname { font-weight: bold; }\n"
     ".chprog { font-size: 9pt; opacity: 0.7; }\n"
     ".compact button { min-width: 0; padding-left: 8px; padding-right: 8px; }\n"
@@ -2704,14 +2818,46 @@ static void build_ui(void)
     gtk_widget_set_valign(ui.pip_lbl, GTK_ALIGN_START);
     gtk_widget_set_can_target(ui.pip_lbl, FALSE);
     gtk_overlay_add_overlay(GTK_OVERLAY(ui.pip_box), ui.pip_lbl);
+    ui.pip_bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    gtk_widget_add_css_class(ui.pip_bar, "pipbar");
+    gtk_widget_set_valign(ui.pip_bar, GTK_ALIGN_END);
+    GtkWidget *pb[3] = { gtk_button_new_with_label("◀"), gtk_button_new(), gtk_button_new_with_label("▶") };
+    GtkWidget *nb = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    ui.pip_name = gtk_label_new("");
+    gtk_label_set_ellipsize(GTK_LABEL(ui.pip_name), PANGO_ELLIPSIZE_END);
+    gtk_widget_set_hexpand(ui.pip_name, TRUE);
+    gtk_box_append(GTK_BOX(nb), ui.pip_name);
+    gtk_box_append(GTK_BOX(nb), gtk_label_new("▾"));
+    gtk_button_set_child(GTK_BUTTON(pb[1]), nb);
+    gtk_widget_set_hexpand(pb[1], TRUE);
+    for (int i = 0; i < 3; i++) {
+        gtk_widget_set_focusable(pb[i], FALSE);            /* le clavier reste au zapping */
+        gtk_widget_set_focus_on_click(pb[i], FALSE);
+        gtk_box_append(GTK_BOX(ui.pip_bar), pb[i]);
+    }
+    gtk_widget_set_tooltip_text(pb[1], T(S_pip_change));
+    g_signal_connect(pb[0], "clicked", G_CALLBACK(on_pip_step), GINT_TO_POINTER(-1));
+    g_signal_connect(pb[1], "clicked", G_CALLBACK(on_pip_name), NULL);
+    g_signal_connect(pb[2], "clicked", G_CALLBACK(on_pip_step), GINT_TO_POINTER(1));
+    gtk_widget_set_visible(ui.pip_bar, FALSE);
+    gtk_overlay_add_overlay(GTK_OVERLAY(ui.pip_box), ui.pip_bar);
     gtk_widget_set_visible(ui.pip_box, FALSE);
     gtk_overlay_add_overlay(GTK_OVERLAY(ui.overlay), ui.pip_box);
     gtk_widget_insert_after(ui.pip_box, ui.overlay, ui.frame);      /* sous les messages et les informations */
     place_pip();
     GtkGesture *pg = gtk_gesture_click_new();
     gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(pg), 0);
-    g_signal_connect(pg, "pressed", G_CALLBACK(on_pip_click), NULL);
+    g_signal_connect(pg, "pressed", G_CALLBACK(on_pip_press), NULL);
+    g_signal_connect(pg, "released", G_CALLBACK(on_pip_click), NULL);
     gtk_widget_add_controller(ui.pip_box, GTK_EVENT_CONTROLLER(pg));
+    GtkGesture *pd = gtk_gesture_drag_new();               /* tirer l'encart d'un coin à l'autre */
+    g_signal_connect(pd, "drag-begin", G_CALLBACK(on_pip_drag_begin), NULL);
+    g_signal_connect(pd, "drag-update", G_CALLBACK(on_pip_drag_update), NULL);
+    g_signal_connect(pd, "drag-end", G_CALLBACK(on_pip_drag_end), NULL);
+    gtk_widget_add_controller(ui.pip_box, GTK_EVENT_CONTROLLER(pd));
+    GtkEventController *pm = gtk_event_controller_motion_new();
+    g_signal_connect(pm, "motion", G_CALLBACK(on_pip_motion), NULL);
+    gtk_widget_add_controller(ui.pip_box, pm);
 
     GtkWidget *vw[2] = { ui.frame, base };                 /* l'image, et le noir autour des deux images */
     for (int i = 0; i < 2; i++) {

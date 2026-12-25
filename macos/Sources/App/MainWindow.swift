@@ -34,6 +34,55 @@ final class VideoContainer: NSView {
     }
 }
 
+/** Barre « ◀ chaîne ▾ ▶ » de l'encart, montrée au passage de la souris.   (↔ PipBarProc de src/pip.h) */
+final class PipBar: NSView {
+    var onStep: ((Int) -> Void)?
+    var onList: (() -> Void)?
+    private let prev = NSButton(), name = NSButton(), next = NSButton()
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.backgroundColor = NSColor(red: 16 / 255, green: 17 / 255, blue: 22 / 255, alpha: 0.88).cgColor
+        for (b, a) in [(prev, #selector(prevClicked)), (name, #selector(nameClicked)), (next, #selector(nextClicked))] {
+            b.isBordered = false
+            b.refusesFirstResponder = true                 // le clavier reste au zapping
+            b.lineBreakMode = .byTruncatingTail
+            b.target = self
+            b.action = a
+            addSubview(b)
+        }
+        label(prev, "◀")
+        label(next, "▶")
+        name.toolTip = L("pip_change")
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    private func label(_ b: NSButton, _ t: String) {
+        let p = NSMutableParagraphStyle()
+        p.alignment = .center
+        p.lineBreakMode = .byTruncatingTail
+        b.attributedTitle = NSAttributedString(string: t, attributes: [.foregroundColor: NSColor.white, .font: NSFont.systemFont(ofSize: 12), .paragraphStyle: p])
+    }
+
+    func setName(_ t: String) { label(name, t + " ▾") }
+
+    override func layout() {
+        super.layout()
+        let a: CGFloat = 34, w = bounds.width, h = bounds.height
+        prev.frame = NSRect(x: 0, y: 0, width: a, height: h)
+        name.frame = NSRect(x: a, y: 0, width: max(0, w - 2 * a), height: h)
+        next.frame = NSRect(x: w - a, y: 0, width: a, height: h)
+    }
+
+    override func mouseDown(with event: NSEvent) {}        // entre les boutons : ne pas transmettre à l'image
+
+    @objc private func prevClicked() { onStep?(-1) }
+    @objc private func nextClicked() { onStep?(1) }
+    @objc private func nameClicked() { onList?() }
+}
+
 /** Fine barre d'avancement de l'émission en cours (sous chaque chaîne de la liste). */
 final class ProgressLine: NSView {
     var fraction: Double = 0 { didSet { needsDisplay = true } }
@@ -120,6 +169,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     private var volWidth: NSLayoutConstraint!
     private var soundOnPip = false
     private var pipCorner = Prefs.pipCorner
+    private let pipBar = PipBar(frame: .zero)
+    private var pipDragging = false
     private var volume = Prefs.volume
     private var muted = Prefs.muted
     private var digits = ""
@@ -423,6 +474,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     }
 
     private func layoutVideo() {
+        defer { placePipBar() }
         let b = video.bounds
         if sideOn, let p = pip {                                               // côte à côte : deux 16:9 au milieu de la zone
             let e: CGFloat = 3                                                 // liseré de l'image qui a le son
@@ -435,7 +487,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
             return
         }
         if main.view.superview === video { main.view.frame = b }
-        guard let p = pip else { return }
+        guard let p = pip, !pipDragging else { return }                         // tenu par la souris : placé quand on le lâche
         let w = max(120, b.width * CGFloat(Prefs.pipSize) / 100), h = w * 9 / 16, m: CGFloat = 16
         var r = NSRect(x: b.maxX - w - m, y: m, width: w, height: h)          // bas droite
         switch pipCorner {
@@ -1222,7 +1274,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     func openPip(_ ch: Channel) {
         if pip == nil {
             let p = TVPlayer()
-            p.view.onClick = { [weak self] _ in self?.setSound(pip: true) }
+            p.view.onClick = { [weak self] e in self?.pressPip(e) }
             p.view.onDoubleClick = { [weak self] in self?.swapPip() }
             p.view.onCorner = { [weak self] e in self?.dragCorner(e) == true }   // encart posé sur un coin ou un bord : aussi
             p.view.onRightClick = { [weak self] e in
@@ -1239,9 +1291,18 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
             p.view.layer?.borderColor = NSColor.white.withAlphaComponent(0.7).cgColor
             p.view.layer?.borderWidth = 1
             video.addSubview(p.view, positioned: .below, relativeTo: osd)
+            pipBar.isHidden = true
+            pipBar.onStep = { [weak self] d in self?.pipBarWake(); self?.zapPip(d) }
+            pipBar.onList = { [weak self] in
+                guard let self = self else { return }
+                let m = self.channelsMenu { [weak self] ch in self?.openPip(ch) }
+                m.popUp(positioning: m.items.first { $0.state == .on }, at: NSPoint(x: 34, y: self.pipBar.bounds.height), in: self.pipBar)
+            }
+            video.addSubview(pipBar, positioned: .above, relativeTo: p.view)
             pip = p
         }
         pipChannel = ch
+        pipBar.setName(ch.label)
         Prefs.pipOn = true
         Prefs.pipLast = ch.url
         pip?.rebuildIfNeeded()
@@ -1283,6 +1344,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         if forget { Prefs.pipOn = false }
         pip?.close()
         pip?.view.removeFromSuperview()
+        pipBar.removeFromSuperview()
         pip = nil
         pipChannel = nil
         soundOnPip = false
@@ -1305,6 +1367,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         guard let p = pip, let pc = pipChannel, let mc = current else { return }
         p.play(mc.url)
         pipChannel = mc
+        pipBar.setName(mc.label)
         Prefs.pipLast = mc.url
         previousURL = mc.url
         current = pc
@@ -1315,6 +1378,62 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         pipListChanged()
         updateTitle()
         updateRecBadge()
+    }
+
+    /** Chaîne précédente ou suivante dans l'encart, sans toucher au son ; celle de l'image principale est sautée.   (↔ PipZap) */
+    private func zapPip(_ d: Int) {
+        guard pip != nil, !channels.isEmpty else { return }
+        let n = channels.count
+        var i = channels.firstIndex { $0.url == pipChannel?.url } ?? (d > 0 ? -1 : 0)
+        for _ in 0..<n {
+            i = (i + d + n) % n
+            if channels[i].url != current?.url { break }
+        }
+        if channels[i].url != pipChannel?.url { openPip(channels[i]) }
+    }
+
+    /** Barre de l'encart en bas de son image. */
+    private func placePipBar() {
+        guard let p = pip, pipBar.superview != nil else { return }
+        let f = p.view.frame, e: CGFloat = soundOnPip ? 3 : 1
+        pipBar.frame = NSRect(x: f.minX + e, y: f.minY + e, width: max(0, f.width - 2 * e), height: 26)
+        if pipDragging { pipBar.isHidden = true }
+    }
+
+    /** Montre la barre, cachée 2,5 s après le dernier mouvement. */
+    private func pipBarWake() {
+        guard pip != nil, !pipDragging else { return }
+        placePipBar()
+        pipBar.isHidden = false
+        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(pipBarOff), object: nil)
+        perform(#selector(pipBarOff), with: nil, afterDelay: 2.5)
+    }
+
+    @objc private func pipBarOff() { pipBar.isHidden = true }
+
+    /** Clic sur l'encart : le son.  Tiré, il suit la souris et se cale dans le coin le plus proche.   (↔ PipDrag, PipDrop) */
+    private func pressPip(_ e: NSEvent) {
+        guard let w = window, e.window === w, let p = pip, !sideOn else { setSound(pip: true); return }
+        let from = NSEvent.mouseLocation, org = p.view.frame.origin
+        while let ev = w.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]), ev.type != .leftMouseUp {
+            let m = NSEvent.mouseLocation, dx = m.x - from.x, dy = m.y - from.y
+            if !pipDragging, abs(dx) < 4, abs(dy) < 4 { continue }
+            guard pip === p else { break }                                     // encart fermé entre-temps
+            pipDragging = true
+            pipBar.isHidden = true
+            NSCursor.closedHand.set()
+            let b = video.bounds, s = p.view.frame.size
+            p.view.setFrameOrigin(NSPoint(x: min(max(org.x + dx, 0), max(0, b.width - s.width)),
+                                          y: min(max(org.y + dy, 0), max(0, b.height - s.height))))
+        }
+        guard pipDragging else { setSound(pip: true); return }
+        pipDragging = false
+        NSCursor.arrow.set()
+        let f = p.view.frame, b = video.bounds
+        let right = f.midX > b.midX, top = f.midY > b.midY
+        pipCorner = top ? (right ? 3 : 2) : (right ? 0 : 1)                     // mêmes numéros que layoutVideo
+        Prefs.pipCorner = pipCorner
+        layoutVideo()
     }
 
     private func channelsMenu(_ pick: @escaping (Channel) -> Void) -> NSMenu {
@@ -1760,6 +1879,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
     private func mouseMoved() {
         cornerCursor()
+        if let p = pip, let w = window, p.view.frame.contains(video.convert(w.mouseLocationOutsideOfEventStream, from: nil)) { pipBarWake() }
         guard barAuto, let w = window else { return }
         // Bordure fine : seulement près du bas de l'image
         if !fullScreen && !uiHidden && !barPeek && video.convert(w.mouseLocationOutsideOfEventStream, from: nil).y > 70 { return }

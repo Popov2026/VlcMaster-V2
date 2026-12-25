@@ -92,7 +92,7 @@
 /* Identifiants                                                        */
 /* ------------------------------------------------------------------ */
 enum { WM_APP_VLCREADY = WM_APP + 1, WM_APP_VLCEVENT, WM_APP_PLAYLIST, WM_APP_WORKERDONE, WM_APP_GUIDE, WM_APP_REC, WM_APP_PIPEVENT, WM_APP_TUNER, WM_APP_SCAN, WM_APP_UPD, WM_APP_DISC, WM_APP_AC4DL };
-enum { TMR_FS = 1, TMR_DIGITS, TMR_RETRY, TMR_REPLAY, TMR_FORCEQUIT, TMR_FLASH, TMR_SIZE, TMR_HUD, TMR_GUIDE, TMR_MINUTE, TMR_REC, TMR_MPC, TMR_PIPRETRY, TMR_TRACKS, TMR_UPDCHECK, TMR_SCHED, TMR_TS, TMR_AC4, TMR_NAV, TMR_PAD, TMR_KM };
+enum { TMR_FS = 1, TMR_DIGITS, TMR_RETRY, TMR_REPLAY, TMR_FORCEQUIT, TMR_FLASH, TMR_SIZE, TMR_HUD, TMR_GUIDE, TMR_MINUTE, TMR_REC, TMR_MPC, TMR_PIPRETRY, TMR_TRACKS, TMR_UPDCHECK, TMR_SCHED, TMR_TS, TMR_AC4, TMR_NAV, TMR_PAD, TMR_KM, TMR_PIPBAR };
 
 enum {
     IDC_HOST = 100, IDC_LIST, IDC_PREV, IDC_NEXT, IDC_PAUSE, IDC_STOP, IDC_VOL,
@@ -117,7 +117,8 @@ enum {
     IDM_SIZEDEF = 499, IDM_SIZE0 = 500, IDM_THIN = 600, IDM_MINIMIZE, IDM_QUIT, IDM_GUIDE, IDM_TSLIVE, IDM_HIDEUI, IDM_KEYS, IDM_ABOUT,
     IDM_RECEND = 650, IDM_RECINF, IDM_RECCH, IDM_RECDUR0 = 660, IDM_RECSTOP0 = 670,
     IDM_PIPCH = 900, IDM_PIPSWAP, IDM_PIPOFF, IDM_PIPSOUND, IDM_PIPTOGGLE, IDM_PIPSNDMAIN, IDM_PIPSNDPIP, IDM_PIPSIDE, IDM_PIPPOS0 = 910, IDM_PIPSIZE0 = 920,
-    IDM_AUD0 = 930, IDM_SPU0 = 970
+    IDM_AUD0 = 930, IDM_SPU0 = 970,
+    IDM_PIPCH0 = 30000, PIPCH_MAX = 2000         /* chaînes du menu de l'encart */
 };
 
 /* ------------------------------------------------------------------ */
@@ -2888,6 +2889,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         case TMR_FS: FsTick(); break;
         case TMR_DIGITS: CommitDigits(); break;
         case TMR_NAV: NavClose(); break;
+        case TMR_PIPBAR: PipBarHide(); break;
         case TMR_PAD: PadTick(); break;
         case TMR_RETRY: KillTimer(h, TMR_RETRY); g_retries++; g_mediaUp = 0;
             g_tsWhy = "nouvelle tentative automatique après une coupure du flux (libVLC : fin ou erreur)"; RequestPlayCur(); break;
@@ -2979,7 +2981,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         if (g_set) DestroyWindow(g_set);
         if (g_gw) DestroyWindow(g_gw);
         if (g_rw) DestroyWindow(g_rw);
-        if (g_pip) ShowWindow(g_pip, SW_HIDE);
+        if (g_pip) { ShowWindow(g_pip, SW_HIDE); PipBarHide(); }
         FilePosSave();
         SaveConfig();
         g_quitting = 1;
@@ -4058,7 +4060,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmd, int show)
         if (msg.message == WM_MOUSEWHEEL && g_main && GetAncestor(msg.hwnd, GA_ROOT) == g_main) {
             POINT pt = { GET_X_LPARAM(msg.lParam), GET_Y_LPARAM(msg.lParam) };
             HWND u = WindowFromPoint(pt);
-            if (u == g_host || IsChild(g_host, u) || (g_pip && (u == g_pip || IsChild(g_pip, u)))) {
+            if (u == g_host || IsChild(g_host, u) || (g_pip && (u == g_pip || u == g_pipBar || IsChild(g_pip, u)))) {
                 SetVolume(C.volume + (GET_WHEEL_DELTA_WPARAM(msg.wParam) > 0 ? 5 : -5));
                 continue;
             }

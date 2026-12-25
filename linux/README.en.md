@@ -68,6 +68,8 @@ Features and texts follow the Windows version (`src/`) and the Android version (
   delete (moved to the Trash), open the folder (by default `~/Videos/HomeRun`).
 - **PIP** (X): second channel in an inset; click the inset (or Tab) = inset sound; W = swap the pictures;
   move, close; size 15…50 % of the picture width (⚙ › Interface).
+  **With the mouse**: drag the inset and it snaps to the nearest corner; when hovered, the "◀ channel ▾ ▶" bar changes its
+  channel without touching the sound (click the name for the list).
 - **Side by side** (J, ◫ button): both channels at the same size, orange border on the one that has the sound; J goes back to
   the inset. The choice is kept at startup.
 - **About and contact** (bottom of ⚙): version, project page, address for questions and bugs.

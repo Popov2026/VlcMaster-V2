@@ -636,6 +636,7 @@ class MainActivity : AppCompatActivity() {
         p.play()
         pipBox.visibility = View.VISIBLE
         pipLabel.text = ch.label
+        pipName.text = "${ch.label} ▾"
         applyVolume()
         sideLayout()
         refreshBadges()
@@ -755,6 +756,88 @@ class MainActivity : AppCompatActivity() {
         val b = pipCh ?: return
         playCh(b)
         startPip(a)
+    }
+
+    // ---- encart au doigt ou à la souris : barre de chaînes et déplacement ----
+
+    private lateinit var pipBar: View
+    private lateinit var pipName: TextView
+    private val pipBarOff = Runnable { pipBar.visibility = View.GONE; pipLabel.visibility = View.VISIBLE }
+
+    /** Montre « ◀ chaîne ▾ ▶ » en bas de l'encart, pendant 4 s. */
+    private fun pipBarWake() {
+        if (pip == null || inSystemPip) return
+        h.removeCallbacks(pipBarOff)
+        h.postDelayed(pipBarOff, 4000)
+        pipBar.visibility = View.VISIBLE
+        pipLabel.visibility = View.GONE                        // le nom est dans la barre
+    }
+
+    /** Chaîne précédente ou suivante dans l'encart, sans toucher au son ; celle de l'image principale est sautée.   (↔ PipZap) */
+    private fun zapPip(d: Int) {
+        if (pip == null || channels.isEmpty()) return
+        val n = channels.size
+        var i = channels.indexOfFirst { it.url == pipCh?.url }
+        if (i < 0) i = if (d > 0) -1 else 0
+        for (k in 0 until n) {
+            i = (i + d + n) % n
+            if (channels[i].url != curCh?.url) break
+        }
+        if (channels[i].url != pipCh?.url) startPip(channels[i])
+    }
+
+    /** Toucher : le son ; appui long : le menu ; tirer : l'encart suit le doigt et se cale dans le coin le plus proche.   (↔ PipDrag, PipDrop) */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupPipTouch() {
+        pipBar = findViewById(R.id.pipBar)
+        pipName = findViewById(R.id.pipName)
+        findViewById<View>(R.id.pipPrev).setOnClickListener { pipBarWake(); zapPip(-1) }
+        findViewById<View>(R.id.pipNext).setOnClickListener { pipBarWake(); zapPip(1) }
+        pipName.setOnClickListener { chooseChannel(getString(R.string.pip_choose)) { startPip(channels[it]) } }
+        pipLabel.setOnClickListener { pipBarWake() }           // la barre, sans changer le son
+        val t = findViewById<View>(R.id.pipTouch)
+        t.setOnClickListener { setSound(true) }
+        t.setOnLongClickListener { pipMenu(); true }
+        t.setOnHoverListener { _, _ -> pipBarWake(); false }
+        val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+        var x0 = 0f
+        var y0 = 0f
+        var drag = false
+        t.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; drag = false; pipBarWake(); false }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = e.rawX - x0
+                    val dy = e.rawY - y0
+                    if (!drag && !sideOn && (abs(dx) > slop || abs(dy) > slop)) {
+                        drag = true
+                        val c = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
+                        v.onTouchEvent(c)                      // ni clic ni appui long
+                        c.recycle()
+                    }
+                    if (drag) {
+                        val root = findViewById<View>(R.id.root)
+                        pipBox.translationX = dx.coerceIn(-pipBox.left.toFloat(), (root.width - pipBox.right).toFloat().coerceAtLeast(-pipBox.left.toFloat()))
+                        pipBox.translationY = dy.coerceIn(-pipBox.top.toFloat(), (root.height - pipBox.bottom).toFloat().coerceAtLeast(-pipBox.top.toFloat()))
+                    }
+                    drag
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (drag) dropPip(e.actionMasked == MotionEvent.ACTION_UP)
+                    drag.also { drag = false }
+                }
+                else -> drag
+            }
+        }
+    }
+
+    private fun dropPip(save: Boolean) {
+        val root = findViewById<View>(R.id.root)
+        val right = pipBox.x + pipBox.width / 2f > root.width / 2f
+        val bottom = pipBox.y + pipBox.height / 2f > root.height / 2f
+        if (save) prefs.sp.edit().putInt("pip_corner", (if (right) 1 else 0) or (if (bottom) 2 else 0)).apply()
+        root.requestLayout()
+        pipBox.post { pipBox.post { pipBox.translationX = 0f; pipBox.translationY = 0f } }   // après la nouvelle place
     }
 
     private fun pipMenu() {
@@ -1079,8 +1162,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnFull).setOnClickListener { hideUi() }
         findViewById<Button>(R.id.btnMore).setOnClickListener { videoMenu() }
         findViewById<Button>(R.id.btnSettings).setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
-        findViewById<View>(R.id.pipTouch).setOnClickListener { setSound(true) }
-        findViewById<View>(R.id.pipTouch).setOnLongClickListener { pipMenu(); true }
+        setupPipTouch()
         controls.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol) controls.post { fitControls() } }
     }
 

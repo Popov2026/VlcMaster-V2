@@ -56,6 +56,8 @@ macOS 11 Big Sur or newer, Apple Silicon and Intel Macs (universal app arm64 + x
   ⚙ › Interface), corner and size restored at startup; orange edge when the inset has the sound;
   in the list, "TV" (main picture) and "PIP" badges, "♪" = the one with sound. "Floating window": the main picture
   moves into a small window always on top, on every Space (see limits).
+  **With the mouse**: drag the inset and it snaps to the nearest corner; when hovered, the "◀ channel ▾ ▶" bar changes its
+  channel without touching the sound (click the name for the list).
 - **Side by side** (J, ⇧⌘J, ◫ button): both channels at the same size, orange border on the one that has the sound; J goes back
   to the inset, Tab gives the sound to the other picture, W swaps them. The choice is kept at startup.
 - **About and contact** (HomeRun Player menu, right-click on the picture, bottom of ⚙): version, project page, address for

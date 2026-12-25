@@ -70,6 +70,8 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
   lire depuis le début, supprimer (mis à la Corbeille), ouvrir le dossier (par défaut `~/Vidéos/HomeRun`).
 - **PIP** (X) : seconde chaîne en encart ; clic sur l'encart (ou Tab) = son de l'encart ; W = échanger les images ;
   déplacer, fermer ; taille 15…50 % de la largeur de l'image (⚙ › Interface).
+  **À la souris** : tirer l'encart le cale dans le coin le plus proche ; au survol, la barre « ◀ chaîne ▾ ▶ » change sa
+  chaîne sans toucher au son (clic sur le nom = liste).
 - **Côte à côte** (J, bouton ◫) : les deux chaînes à la même taille, liseré orange sur celle qui a le son ; J revient à
   l'encart. Choix gardé au démarrage.
 - **À propos et contact** (en bas de ⚙) : version, page du projet, adresse pour les questions et les bugs.

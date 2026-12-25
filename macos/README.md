@@ -59,6 +59,8 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
   sur l'encart ou ⚙ › Interface), coin et taille repris au démarrage ; liseré orange quand l'encart a le son ;
   dans la liste, badges « TV » (image principale) et « PIP », « ♪ » = celle qui a le son. « Fenêtre flottante » : l'image principale passe dans une
   petite fenêtre toujours au-dessus, sur tous les espaces (voir limites).
+  **À la souris** : tirer l'encart le cale dans le coin le plus proche ; au survol, la barre « ◀ chaîne ▾ ▶ » change sa
+  chaîne sans toucher au son (clic sur le nom = liste).
 - **Côte à côte** (J, ⇧⌘J, bouton ◫) : les deux chaînes à la même taille, liseré orange sur celle qui a le son ; J revient à
   l'encart, Tab donne le son à l'autre image, W échange les deux. Choix gardé au démarrage.
 - **À propos et contact** (menu HomeRun Player, clic droit sur l'image, bas de ⚙) : version, page du projet, adresse pour les
