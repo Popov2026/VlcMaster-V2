@@ -60,6 +60,58 @@
             android:paddingVertical="2dp"
             android:textColor="#FFFFFF"
             android:textSize="12sp" />
+
+        <!-- Au toucher ou au passage de la souris : chaîne de l'encart, sans toucher au son. -->
+        <LinearLayout
+            android:id="@+id/pipBar"
+            android:layout_width="match_parent"
+            android:layout_height="36dp"
+            android:layout_gravity="bottom"
+            android:background="#E0101116"
+            android:clickable="true"
+            android:focusable="false"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/pipPrev"
+                android:layout_width="38dp"
+                android:layout_height="match_parent"
+                android:background="?android:attr/selectableItemBackground"
+                android:focusable="false"
+                android:gravity="center"
+                android:maxLines="1"
+                android:contentDescription="@string/btn_prev"
+                android:text="◀"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/pipName"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="match_parent"
+                android:background="?android:attr/selectableItemBackground"
+                android:focusable="false"
+                android:gravity="center"
+                android:maxLines="1"
+                android:ellipsize="middle"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/pipNext"
+                android:layout_width="38dp"
+                android:layout_height="match_parent"
+                android:background="?android:attr/selectableItemBackground"
+                android:focusable="false"
+                android:gravity="center"
+                android:maxLines="1"
+                android:contentDescription="@string/btn_next"
+                android:text="▶"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp" />
+        </LinearLayout>
     </FrameLayout>
 
     <TextView
