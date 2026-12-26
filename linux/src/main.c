@@ -420,9 +420,18 @@ static void update_rec_ui(void)
 
 void app_rec_changed(void) { update_rec_ui(); sched_power(); }
 
+/* Chaîne chiffrée choisie : message, sans toucher à ce qui est regardé. */
+gboolean app_drm_refuse(int idx)
+{
+    if (idx < 0 || idx >= app.ch.n || !app.ch.v[idx].drm) return FALSE;
+    app_flash_for(T(S_drm_locked), 5000);
+    select_row(app.cur);
+    return TRUE;
+}
+
 static void play_ex(int idx, gboolean from_retry)
 {
-    if (idx < 0 || idx >= app.ch.n || !app.mp) return;
+    if (idx < 0 || idx >= app.ch.n || !app.mp || app_drm_refuse(idx)) return;
     if (!from_retry) {
         ui.retries = 0;
         ui.ever_played = FALSE;
@@ -512,6 +521,7 @@ static void zap(int d)
     if (!ui.nvis) return;
     int p = vis_pos(app.cur);
     p = p < 0 ? (d > 0 ? 0 : ui.nvis - 1) : (p + d + ui.nvis) % ui.nvis;
+    for (int k = 0; k < ui.nvis && app.ch.v[ui.vis[p]].drm; k++) p = (p + d + ui.nvis) % ui.nvis;
     app_play(ui.vis[p]);
 }
 
@@ -870,7 +880,7 @@ static gboolean pip_size_cb(gpointer p)
 
 void app_start_pip(int idx)
 {
-    if (idx < 0 || idx >= app.ch.n || !app.pip) return;
+    if (idx < 0 || idx >= app.ch.n || !app.pip || app_drm_refuse(idx)) return;
     gboolean fresh = app.pip_idx != idx, opened = app.pip_idx < 0;
     app.pip_idx = idx;
     if (fresh) {
@@ -958,7 +968,7 @@ static void pip_zap(int d)
     if (p < 0) p = d > 0 ? -1 : 0;
     for (int k = 0; k < ui.nvis; k++) {
         p = (p + d + ui.nvis) % ui.nvis;
-        if (ui.vis[p] != app.cur) break;
+        if (ui.vis[p] != app.cur && !app.ch.v[ui.vis[p]].drm) break;
     }
     if (ui.vis[p] != app.pip_idx) app_start_pip(ui.vis[p]);
 }
@@ -1080,7 +1090,9 @@ static void side_toggle(gpointer p)
         int i = playlist_find_url(&app.ch, cfg.pip_last);
         if (i < 0 || i == app.cur || app.ch.v[i].hidden) {
             int pos = vis_pos(app.cur);
-            i = ui.nvis ? ui.vis[(pos + 1) % ui.nvis] : -1;
+            i = -1;
+            for (int k = 1; i < 0 && k <= ui.nvis; k++)
+                if (!app.ch.v[ui.vis[(pos + k) % ui.nvis]].drm) i = ui.vis[(pos + k) % ui.nvis];
         }
         if (i < 0) return;
         cfg.pip_side = TRUE;
@@ -1198,7 +1210,7 @@ static void build_list(void)
     update_badges();
 }
 
-typedef struct { char *url, *text, *err; } PlJob;
+typedef struct { char *url, *text, *err; char *json; } PlJob;
 
 /* ---- Chaînes renommées, masquées, réordonnées ---------------------------------------------------------
    ~/.config/homerun-player/channels.ini, groupes [names] [hidden] [order] comme [Noms] [Masquees] [Ordre] de
@@ -1316,6 +1328,13 @@ static void pl_work(gpointer p)
 {
     PlJob *j = p;
     j->text = net_get(j->url, 10000, &j->err);
+    char *ju = j->text ? lineup_json_url(j->url) : NULL;       /* HDHomeRun : ses chaînes chiffrées */
+    if (ju) {
+        char *e = NULL;
+        j->json = net_get(ju, 5000, &e);
+        g_free(e);
+        free(ju);
+    }
 }
 
 /* Démarrage : l'adresse par défaut ne répond pas et l'utilisateur n'en a jamais saisi → détection silencieuse,
@@ -1336,6 +1355,7 @@ static void pl_done(gpointer p)
     if (g_strcmp0(j->url, cfg.playlist_url)) {         /* playlist changée pendant le chargement : la nouvelle */
         g_free(j->url);
         g_free(j->text);
+    g_free(j->json);
         g_free(j->err);
         g_free(j);
         app_reload_playlist();
@@ -1344,6 +1364,7 @@ static void pl_done(gpointer p)
     if (j->text) {
         ChannelList l;
         playlist_parse(j->text, &l);
+        if (j->json) playlist_add_drm(&l, j->json);
         playlist_free(&app.ch);
         app.ch = l;
         app.cur = app.last = -1;
@@ -1363,7 +1384,7 @@ static void pl_done(gpointer p)
             /* dernière chaîne (si elle est dans la liste affichée), sinon la première ; rien sans lecture auto */
             int i = cfg.resume ? playlist_find_url(&app.ch, cfg.last_channel) : -1;
             if (i >= 0 && vis_pos(i) < 0) i = -1;
-            if (i < 0 && ui.nvis) i = ui.vis[0];
+            for (int v = 0; i < 0 && v < ui.nvis; v++) if (!app.ch.v[ui.vis[v]].drm) i = ui.vis[v];
             if (!cfg.autoplay) i = -1;
             if (i >= 0 && app.mp) { app_play(i); resume_pip(); }
             else if (!app.mp) show_status(T(S_vlc_failed));
@@ -1384,6 +1405,7 @@ static void pl_done(gpointer p)
     }
     g_free(j->url);
     g_free(j->text);
+    g_free(j->json);
     g_free(j->err);
     g_free(j);
 }

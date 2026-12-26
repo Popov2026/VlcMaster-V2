@@ -36,7 +36,7 @@ class GuideActivity : AppCompatActivity() {
             val r = withContext(Dispatchers.IO) {
                 runCatching {
                     // chaînes affichées dans la liste (groupe choisi, liens web masqués)
-                    val pl = Playlist.loadFull(prefs.playlistUrl)
+                    val pl = Playlist.loadFull(prefs.playlistUrl, prefs.showDrm)
                     val all = ChEdit.apply(pl.channels, ChEdit.load(this@GuideActivity))
                     val l = Iptv.visible(all, Iptv.groups(all), prefs.group, prefs.showWeb)
                     val src = Guide.xmlSrc(prefs, pl.tvg)
@@ -76,7 +76,8 @@ class GuideActivity : AppCompatActivity() {
             p.episode?.let { msg.append("\n").append(it) }
             p.synopsis?.let { msg.append("\n\n").append(it) }
             b.setTitle("${ch.label} — ${p.title}").setMessage(msg)
-            if (now >= p.start && now < p.end) {
+            if (ch.drm) msg.append("\n\n").append(getString(R.string.drm_norec)).also { b.setMessage(msg) }
+            else if (now >= p.start && now < p.end) {
                 b.setNeutralButton(R.string.guide_record) { _, _ ->
                     val end = p.end + Prefs.get(this).recPost
                     RecordService.start(this, ch, p.title, end)

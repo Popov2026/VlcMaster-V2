@@ -65,6 +65,13 @@ for HDHomeRun tuners. Phones, tablets and Android TV (remote / D-pad), Android 5
     first, without ffmpeg (can be turned off in ⚙): `Ac4Remux.kt` replaces the AC-4 tracks of the stream with PCM
     (SMPTE 302M) that libVLC can read. If it fails, ffmpeg takes over, if enabled. Recordings always go through
     ffmpeg. The AC-4 log lists the device's decoders.
+- **Encrypted ATSC 3.0 channels** (United States, experimental): missing from `lineup.m3u`, they are read from
+  `lineup.json` (`DashStreamURL`) and shown with a padlock 🔒 (can be hidden in ⚙).  They only play if the manufacturer
+  put the ATSC 3.0 Widevine licences on the device; otherwise a message says so.  The app decrypts nothing itself: the
+  device's Widevine module does.  `Dash.kt` receives the tuner's "dashstream" archive, `DashPlayer.kt` plays it with
+  Media3; other channels stay on libVLC.  Main picture only: no inset, side by side, recording or live pause.  AC-4 sound:
+  only if the device has a decoder.  Everything is written to the AC-4 log.  Tried with
+  `tools/fake_tuner.py 8090 --dash folder` (unencrypted stream); no real encrypted channel was tried.
 - **About and contact** (bottom of ⚙): version, project page, address for questions and bugs.
 - **Updates**: banner if the latest GitHub release is newer and contains an APK.
 - **6 languages** (fr, en, es, de, it, pt); choice in ⚙ › Language (or the app's Android settings).

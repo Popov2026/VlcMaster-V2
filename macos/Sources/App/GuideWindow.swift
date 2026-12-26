@@ -332,6 +332,8 @@ final class GuideWindowController: NSWindowController {
         } else if r == 1 && p.end > now {
             if let s = sched {
                 Recorder.shared.cancel(s)
+            } else if mw.drmRefuse(ch) {
+                return
             } else if future {
                 Recorder.shared.schedule(Sched(chName: ch.name, chURL: ch.url, title: p.title, start: p.start, end: p.end))
                 mw.showOSD(L("rec_scheduled_osd", p.title, hm(p.start)))

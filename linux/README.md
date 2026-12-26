@@ -80,6 +80,9 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
   `lineup_status.json`, arrêt) ; la playlist est relue à la fin.
 - **Mises à jour** : bandeau si la dernière release GitHub (`Popov2026/VlcMaster-V2`) est plus récente et
   contient un paquet Linux (`.deb`, `.AppImage` ou `*linux*.tar.gz`) ; « ✕ » = ne plus signaler cette version.
+- **Chaînes ATSC 3.0 chiffrées** (États-Unis) : montrées avec un cadenas 🔒 d'après `lineup.json`, mais illisibles ici : elles
+  ne sont lisibles que sur un appareil qui a les licences ATSC 3.0.  La version Android sait les lire sur un tel appareil (à l'essai).
+  Le zapping les saute ; ⚙ › Chaînes permet de les masquer.
 - **Son des chaînes ATSC 3.0 (AC-4, États-Unis)** : VLC 3 ne décode pas le Dolby AC-4 (image sans son).
   Pourquoi un ffmpeg séparé ? Le décodage du Dolby AC-4 est soumis à une licence Dolby payante : si HomeRun Player intégrait ce décodeur, il ne pourrait pas rester gratuit. L'appli n'en contient donc aucun : c'est l'outil ffmpeg, programme séparé
   installé seulement à la demande, qui décode l'AC-4.

@@ -530,10 +530,36 @@ static void test_real_m3u(const char *path)
     free(txt);
 }
 
+/* Chaînes ATSC 3.0 chiffrées : seulement dans lineup.json. */
+static void test_drm(void)
+{
+    ChannelList l;
+    playlist_parse("#EXTM3U\n#EXTINF:-1 channel-number=\"5.1\",5.1 KTVU\nhttp://h:5004/auto/v5.1\n"
+                   "#EXTINF:-1 channel-number=\"107.1\",107.1 KGO\nhttp://h:5004/auto/v107.1\n", &l);
+    playlist_add_drm(&l, "[{\"GuideNumber\":\"5.1\",\"GuideName\":\"KTVU\",\"URL\":\"http://h/auto/v5.1\"},"
+        "{\"GuideNumber\":\"105.1\",\"GuideName\":\"KPIX\",\"DashStreamURL\":\"http://h/auto/v105.1?format=dashstream\"},"
+        "{\"GuideNumber\":\"105.2\",\"DashStreamURL\":\"http://h/auto/v105.2?format=dashstream\"},"
+        "{\"GuideNumber\":\"107.1\",\"URL\":\"http://h/auto/v107.1\",\"DashStreamURL\":\"http://h/x\"}]");
+    CHECK(l.n == 4);
+    CHECKS(l.v[1].num, "105.1");
+    CHECKS(l.v[1].name, "🔒 KPIX");
+    CHECKS(l.v[2].name, "🔒 105.2");
+    CHECKS(l.v[3].num, "107.1");
+    CHECK(!l.v[0].drm && l.v[1].drm && l.v[2].drm && !l.v[3].drm);
+    playlist_add_drm(&l, "pas du JSON");
+    CHECK(l.n == 4 && l.v[3].src == 3);
+    playlist_free(&l);
+    char *u = lineup_json_url("http://192.168.1.90/lineup.m3u");
+    CHECKS(u, "http://192.168.1.90/lineup.json");
+    free(u);
+    CHECK(!lineup_json_url("http://iptv/list.m3u") && !lineup_json_url("/tmp/lineup.m3u"));
+}
+
 int main(int argc, char **argv)
 {
     test_json();
     test_playlist();
+    test_drm();
     test_guide();
     test_tracks();
     test_misc();

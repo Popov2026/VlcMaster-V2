@@ -37,6 +37,13 @@
     <string name="playlist_empty">La playlist ne contient aucune chaîne</string>
     <string name="playlist_error">%s\n\nVérifiez l\'adresse de la playlist dans ⚙ Paramètres.</string>
     <string name="retrying">Flux interrompu — nouvelle tentative (%d)…</string>
+    <string name="set_showdrm">Montrer les chaînes chiffrées (ATSC 3.0)</string>
+    <string name="set_showdrm_sum">🔒 Lisibles seulement si le fabricant de l\'appareil y a installé les licences ATSC 3.0</string>
+    <string name="drm_nolic">🔒 « %1$s » est chiffrée, et cet appareil n\'a pas la licence ATSC 3.0 demandée (%2$s).\nElle ne peut être installée que par le fabricant.</string>
+    <string name="drm_error">🔒 Lecture de la chaîne chiffrée « %1$s » impossible (%2$s)</string>
+    <string name="drm_nosound">Son AC-4 : cet appareil n\'a pas de décodeur pour les chaînes chiffrées</string>
+    <string name="drm_norec">🔒 Une chaîne chiffrée ne peut pas être enregistrée</string>
+    <string name="drm_nopip">🔒 Pas de seconde image avec une chaîne chiffrée</string>
     <string name="cannot_play">Impossible de lire « %s ».\nTous les tuners sont peut-être occupés.</string>
     <string name="volume_pct">Volume %d %%</string>
     <string name="muted">Son coupé</string>

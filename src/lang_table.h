@@ -624,4 +624,5 @@
 { { L"Masquer l'interface\tH", L"Hide the interface\tH", L"Ocultar la interfaz\tH", L"Oberfläche ausblenden\tH", L"Nascondi l'interfaccia\tH", L"Ocultar a interface\tH" } },
 { { L"Pas d'autre chaîne regardée avant celle-ci", L"No other channel watched before this one", L"Ningún otro canal visto antes de este", L"Vor diesem Sender wurde kein anderer gesehen", L"Nessun altro canale visto prima di questo", L"Nenhum outro canal visto antes deste" } },
 { { L"Reprise à %ls", L"Resume at %ls", L"Continuar en %ls", L"Fortsetzen bei %ls", L"Riprendi da %ls", L"Retomar em %ls" } },
+{ { L"🔒 Chiffrée : lisible seulement sous Android avec licences ATSC 3.0", L"🔒 Encrypted: only plays on Android with the ATSC 3.0 licenses", L"🔒 Cifrado: solo se ve en Android con las licencias ATSC 3.0", L"🔒 Verschlüsselt: nur auf Android mit ATSC-3.0-Lizenzen", L"🔒 Cifrato: visibile solo su Android con le licenze ATSC 3.0", L"🔒 Encriptado: só se vê em Android com as licenças ATSC 3.0" } },
 { { L"Lire depuis le début", L"Play from the start", L"Reproducir desde el principio", L"Von Anfang an abspielen", L"Riproduci dall'inizio", L"Reproduzir desde o início" } },

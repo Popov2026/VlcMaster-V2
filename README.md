@@ -104,6 +104,9 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
     enregistrement lit ce fichier (un seul tuner, un seul ffmpeg) ; à la fin de l'enregistrement, le relais reprend.
   - même option sous Linux (⚙ Paramètres › Lecture, x86_64) et macOS (Apple et Intel) avec leur propre ffmpeg téléchargé ;
     sous Android, ffmpeg est inclus dans l'apk (arm64, armv7, x86_64) et l'option s'active dans les paramètres.
+- **Chaînes ATSC 3.0 chiffrées** (États-Unis) : montrées avec un cadenas 🔒 d'après `lineup.json`, mais illisibles ici : elles
+  ne sont lisibles que sur un appareil qui a les licences ATSC 3.0.  La version Android sait les lire sur un tel appareil (à l'essai).
+  Le zapping les saute ; ⚙ › Chaînes permet de les masquer.
 - **Moteur de lecture au choix** (⚙ Paramètres › Moteur de lecture) : **VLC** (libVLC intégré, par défaut), **MPC-HC** ou **MPC-BE** :
   - MPC est lancé en mode piloté (`/slave`) et son image est incrustée dans la fenêtre, sans ses barres ; ses propres réglages ne sont pas modifiés (rendu vidéo, décodage LAV, madVR… se règlent dans MPC) ;
   - tout le reste est identique : liste, guide, HUD, enregistrement, lecture des enregistrements avec déplacement, bordure fine, tailles ;

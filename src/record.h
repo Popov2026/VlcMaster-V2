@@ -286,6 +286,7 @@ static void RecChanged(void)
 static void RecStartEx(int ch, long long endAt, const wchar_t *title)
 {
     if (ch < 0 || ch >= g_nch) { Flash(TR(L"Choisissez d'abord une chaîne à enregistrer")); return; }
+    if (DrmRefuse(ch)) return;
     if (RecForCh(ch) >= 0) { Flash(TR(L"Cette chaîne est déjà en cours d'enregistrement")); return; }
     const Channel *c = &g_ch[ch];
     if (_strnicmp(c->url, "http://", 7) && _strnicmp(c->url, "https://", 8)) {

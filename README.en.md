@@ -105,6 +105,9 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
     file (a single tuner, a single ffmpeg); when the recording ends, the relay takes over again.
   - same option on Linux (⚙ Settings › Playback, x86_64) and macOS (Apple and Intel) with their own downloaded ffmpeg;
     on Android, ffmpeg is included in the apk (arm64, armv7, x86_64) and the option is turned on in the settings.
+- **Encrypted ATSC 3.0 channels** (United States): shown with a padlock 🔒, from `lineup.json`, but not playable here: they
+  only play on devices that hold the ATSC 3.0 licences.  The Android version can play them on such a device (experimental).
+  Zapping skips them; ⚙ › Channels can hide them.
 - **Choice of playback engine** (⚙ Settings › Playback engine): **VLC** (built-in libVLC, default), **MPC-HC** or **MPC-BE**:
   - MPC is started in remote-control mode (`/slave`) and its picture is embedded in the window, without its bars; its own settings are not changed (video renderer, LAV decoding, madVR… are set in MPC);
   - everything else is the same: list, guide, HUD, recording, playing recordings with seeking, thin border, sizes;

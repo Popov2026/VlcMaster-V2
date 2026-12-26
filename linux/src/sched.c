@@ -139,7 +139,7 @@ char *sched_when(gint64 t)
 /* Programme / déprogramme une émission du guide (chaîne idx).  Émission en cours : enregistrée tout de suite. */
 void sched_toggle(int idx, const Prog *p)
 {
-    if (idx < 0 || idx >= app.ch.n || !p) return;
+    if (idx < 0 || idx >= app.ch.n || !p || app_drm_refuse(idx)) return;
     const Channel *c = &app.ch.v[idx];
     gint64 now = now_s();
     if (p->end <= now) { app_flash(T(S_sched_ended)); return; }

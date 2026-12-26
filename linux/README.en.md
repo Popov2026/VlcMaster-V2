@@ -78,6 +78,9 @@ Features and texts follow the Windows version (`src/`) and the Android version (
   playlist is read again at the end.
 - **Updates**: banner if the latest GitHub release (`Popov2026/VlcMaster-V2`) is newer and contains a Linux
   package (`.deb`, `.AppImage` or `*linux*.tar.gz`); "✕" = don't report this version again.
+- **Encrypted ATSC 3.0 channels** (United States): shown with a padlock 🔒, from `lineup.json`, but not playable here: they
+  only play on devices that hold the ATSC 3.0 licences.  The Android version can play them on such a device (experimental).
+  Zapping skips them; ⚙ › Channels can hide them.
 - **ATSC 3.0 channel sound (AC-4, United States)**: VLC 3 does not decode Dolby AC-4 (picture without sound).
   Why a separate ffmpeg? Decoding Dolby AC-4 requires a paid Dolby licence: if HomeRun Player built in this
   decoder, it could not stay free. The app therefore contains none: AC-4 is decoded by ffmpeg, a separate program

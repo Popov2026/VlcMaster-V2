@@ -125,7 +125,7 @@ static void SideLayout(void)
 /* Ouvre le PIP (si besoin) sur la chaîne ch. */
 static void PipPlay(int ch)
 {
-    if (ch < 0 || ch >= g_nch) return;
+    if (ch < 0 || ch >= g_nch || DrmRefuse(ch)) return;
     int opened = !g_pipOn;
     g_pipOn = 1; C.pip = 1;
     if (opened && C.pipSide) SideLayout();
@@ -164,10 +164,11 @@ static void PipOff(void)
 static int PipDefaultCh(void)
 {
     if (C.pipKey)
-        for (int v = 0; v < g_nvis; v++) if (g_ch[g_vis[v]].key == C.pipKey && g_vis[v] != g_cur) return g_vis[v];
+        for (int v = 0; v < g_nvis; v++) if (g_ch[g_vis[v]].key == C.pipKey && g_vis[v] != g_cur && !g_ch[g_vis[v]].drm) return g_vis[v];
     if (!g_nvis) return -1;
     int p = VisPos(g_cur);
-    return g_vis[(p < 0 ? 0 : p + 1) % g_nvis];
+    for (int k = 1; k <= g_nvis; k++) if (!g_ch[g_vis[(p + k) % g_nvis]].drm) return g_vis[(p + k) % g_nvis];
+    return -1;
 }
 
 /* Bouton / touche X : ouvre ou ferme le PIP. */
@@ -243,7 +244,7 @@ static void PipZap(int step)
     if (p < 0) p = step > 0 ? -1 : 0;
     for (int k = 0; k < g_nvis; k++) {
         p = (p + step + g_nvis) % g_nvis;
-        if (g_fileMode || g_vis[p] != g_cur) break;
+        if ((g_fileMode || g_vis[p] != g_cur) && !g_ch[g_vis[p]].drm) break;
     }
     if (g_vis[p] != g_pipCh) PipPlay(g_vis[p]);
 }

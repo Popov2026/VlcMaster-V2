@@ -37,6 +37,13 @@
     <string name="playlist_empty">The playlist contains no channels</string>
     <string name="playlist_error">%s\n\nCheck the playlist address in ⚙ Settings.</string>
     <string name="retrying">Stream interrupted — retrying (%d)…</string>
+    <string name="set_showdrm">Show encrypted channels (ATSC 3.0)</string>
+    <string name="set_showdrm_sum">🔒 Playable only if the device maker installed the ATSC 3.0 licenses on it</string>
+    <string name="drm_nolic">🔒 “%1$s” is encrypted, and this device does not have the ATSC 3.0 license it needs (%2$s).\nOnly the device maker can install it.</string>
+    <string name="drm_error">🔒 Cannot play the encrypted channel “%1$s” (%2$s)</string>
+    <string name="drm_nosound">AC-4 sound: this device has no decoder for encrypted channels</string>
+    <string name="drm_norec">🔒 An encrypted channel cannot be recorded</string>
+    <string name="drm_nopip">🔒 No second picture with an encrypted channel</string>
     <string name="cannot_play">Cannot play “%s”.\nAll tuners may be busy.</string>
     <string name="volume_pct">Volume %d %%</string>
     <string name="muted">Sound muted</string>

@@ -134,6 +134,7 @@ typedef struct {
 extern App app;
 
 void app_play(int idx);
+gboolean app_drm_refuse(int idx);              /* chaîne chiffrée : message, TRUE */
 void app_play_url(const char *url);
 void app_flash(const char *msg);
 void app_flash_for(const char *msg, int ms);

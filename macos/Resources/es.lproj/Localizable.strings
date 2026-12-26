@@ -217,6 +217,7 @@
 "ts_paused" = "En pausa  ·  diferido −%@";
 "ts_delay" = "Diferido −%@   ·   Directo ▶";
 "ts_live" = "Volver al directo";
+"drm_locked" = "🔒 Cifrado: solo se ve en Android con las licencias ATSC 3.0";
 "ts_max" = "Diferido máximo (30 min) alcanzado: la reproducción continúa";
 "set_ts" = "Pausa en diferido: la pausa guarda el directo en memoria (30 min como máximo)";
 "set_ts_help" = "Al reanudar (Espacio), el programa continúa donde lo dejó. Un contador indica el retraso respecto al directo; tecla D o clic en el contador: volver al directo. Se guarda en un archivo temporal que se borra sobre la marcha. Canales del sintonizador, un solo sintonizador.";

@@ -180,6 +180,8 @@ class Prefs(val sp: SharedPreferences) {
     val timeFmt: Int get() = (sp.getString("time_fmt", "0")!!.toIntOrNull() ?: 0).coerceIn(0, 2)
     /** Liens YouTube / Dailymotion / Twitch affichés dans la liste (masqués par défaut). */
     val showWeb: Boolean get() = sp.getBoolean("show_web", false)
+    /** Chaînes ATSC 3.0 chiffrées dans la liste, avec un cadenas. */
+    val showDrm: Boolean get() = sp.getBoolean("show_drm", true)
     /** Groupe affiché de la playlist IPTV (« » = jamais choisi, « * » = toutes les chaînes). */
     var group: String
         get() = sp.getString(k("pl_group", "pl_group", plCur), "")!!

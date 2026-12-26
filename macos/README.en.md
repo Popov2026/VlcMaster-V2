@@ -79,6 +79,9 @@ macOS 11 Big Sur or newer, Apple Silicon and Intel Macs (universal app arm64 + x
 - **One tuner to watch and record**: the channel you watch while it records is read from the recording file
   (≈ 0.5 s behind live), and pause keeps the time-shift even without the option; when the recording ends, the
   tuner takes over with no gap (not on the AC-4 relay).
+- **Encrypted ATSC 3.0 channels** (United States): shown with a padlock 🔒, from `lineup.json`, but not playable here: they
+  only play on devices that hold the ATSC 3.0 licences.  The Android version can play them on such a device (experimental).
+  Zapping skips them; ⚙ › Channels can hide them.
 - **ATSC 3.0 sound (AC-4, United States)**: Why a separate ffmpeg? Decoding Dolby AC-4 requires a paid Dolby
   licence: if HomeRun Player built in this decoder, it could not stay free. The app therefore contains none: AC-4
   is decoded by ffmpeg, a separate program installed only when you ask for it.  VLCKit 3 does not decode Dolby

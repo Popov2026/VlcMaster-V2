@@ -18,6 +18,7 @@ typedef struct {
     char *num, *name, *url;
     char *group;          /* group-title (pays, thème…), "" si aucun */
     char *tvg_id, *tvg_name, *country;   /* tvg-id, tvg-name, tvg-country (« FR », « FR;BE »…) */
+    int drm;              /* chaîne ATSC 3.0 chiffrée : illisible ici, montrée avec un cadenas */
     int web;              /* lien de page web (YouTube, Dailymotion, Twitch) : souvent illisible par libVLC */
     int gi;               /* chaîne du guide reliée (guide_link), -1 si aucune */
     char *orig;           /* nom donné par la playlist (name peut être renommé par l'utilisateur) */
@@ -31,6 +32,10 @@ typedef struct {
 
 /* Analyse lineup.m3u (texte UTF-8) ; renvoie le nombre de chaînes. */
 int playlist_parse(const char *text, ChannelList *out);
+/* Ajoute à la lineup d'un HDHomeRun ses chaînes chiffrées, absentes de lineup.m3u (json : lineup.json). */
+void playlist_add_drm(ChannelList *l, const char *json);
+/* Adresse de lineup.json pour une playlist « http…/lineup.m3u » (à libérer), sinon NULL. */
+char *lineup_json_url(const char *url);
 void playlist_free(ChannelList *l);
 /* Index de la chaîne d'adresse url (-1 si absente). */
 int playlist_find_url(const ChannelList *l, const char *url);

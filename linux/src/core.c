@@ -148,6 +148,7 @@ int playlist_parse(const char *text, ChannelList *out)
             ch->tvg_name = xstrdup(tname);
             ch->country = xstrdup(cty);
             ch->web = is_web_link(line);
+            ch->drm = 0;
             ch->gi = -1;
             ch->orig = xstrdup(name);
             ch->hidden = 0;
@@ -160,6 +161,54 @@ int playlist_parse(const char *text, ChannelList *out)
     }
     if (!out->tvg_list) out->tvg_list = xstrdup("");
     return out->n;
+}
+
+char *lineup_json_url(const char *url)
+{
+    size_t n = url ? strlen(url) : 0;
+    if (n < 11 || strncasecmp(url, "http", 4) || strcasecmp(url + n - 11, "/lineup.m3u")) return NULL;
+    char *r = malloc(n + 2);
+    if (r) { memcpy(r, url, n - 3); strcpy(r + n - 3, "json"); }
+    return r;
+}
+
+/* Dans lineup.json, une chaîne chiffrée a DashStreamURL mais pas URL.  Elle est mise à sa place, après la chaîne
+   qui la précède chez le tuner.                                             (↔ DrmMerge de src/vlcmaster.c) */
+void playlist_add_drm(ChannelList *l, const char *json)
+{
+    JVal *a = json ? json_parse(json) : NULL;
+    int at = 0;
+    for (int i = 0; a && i < a->cnt && a->t == J_ARR; i++) {
+        const JVal *o = json_at(a, i);
+        const char *num = json_str(o, "GuideNumber"), *nm = json_str(o, "GuideName");
+        const char *u = json_str(o, "URL"), *d = json_str(o, "DashStreamURL");
+        if (!num) continue;
+        int k = 0;
+        while (k < l->n && (l->v[k].drm || strcmp(l->v[k].num, num))) k++;
+        if (u || !d || !*d) { if (k < l->n) at = k + 1; continue; }
+        if (k < l->n) continue;
+        Channel *nv = realloc(l->v, sizeof *nv * (size_t)(l->n + 1));
+        if (!nv) break;
+        l->v = nv;
+        memmove(&nv[at + 1], &nv[at], sizeof *nv * (size_t)(l->n - at));
+        l->n++;
+        Channel *c = &nv[at++];
+        char t[512];
+        snprintf(t, sizeof t, "🔒 %s", nm && *nm ? nm : num);
+        memset(c, 0, sizeof *c);
+        c->num = xstrdup(num);
+        c->name = xstrdup(t);
+        c->orig = xstrdup(t);
+        c->url = xstrdup(d);
+        c->group = xstrdup("");
+        c->tvg_id = xstrdup("");
+        c->tvg_name = xstrdup("");
+        c->country = xstrdup("");
+        c->drm = 1;
+        c->gi = c->order = -1;
+    }
+    for (int i = 0; i < l->n; i++) l->v[i].src = i;
+    if (a) json_free(a);
 }
 
 void playlist_free(ChannelList *l)

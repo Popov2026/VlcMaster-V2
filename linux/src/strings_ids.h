@@ -237,6 +237,7 @@ enum {
     S_ts_badge_paused,
     S_ts_badge_live,
     S_ts_back_live,
+    S_drm_locked,
     S_ts_max,
     S_ts_option,
     S_ts_help,
