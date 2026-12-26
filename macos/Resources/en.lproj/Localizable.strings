@@ -217,6 +217,7 @@
 "ts_paused" = "Paused  ·  delay −%@";
 "ts_delay" = "Delay −%@   ·   Live ▶";
 "ts_live" = "Back to live";
+"drm_locked" = "🔒 Encrypted: only plays on Android with the ATSC 3.0 licenses";
 "ts_max" = "Maximum delay (30 min) reached: playback resumes";
 "set_ts" = "Time-shift pause: pausing keeps the live stream in memory (up to 30 min)";
 "set_ts_help" = "When you resume (Space), the programme continues where you stopped it. A counter shows how far behind live you are; press D or click the counter to go back to live. Kept in a temporary file, deleted as you watch. Tuner channels, one tuner only.";

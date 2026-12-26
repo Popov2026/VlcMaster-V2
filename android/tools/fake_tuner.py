@@ -13,6 +13,11 @@ Les flux des chaînes renvoient l'adresse du vrai tuner (lecture seule).
     python tools/fake_tuner.py 8090 muet.ts    ajoute la chaîne « 99 Muet » : muet.ts rejoué en
                                                 boucle (~10 Mbit/s), pour tester le son AC-4 (une
                                                 image sans son lisible déclenche la détection).
+
+    python tools/fake_tuner.py 8090 --dash dossier [ffmpeg]
+                                                deux chaînes ATSC 3.0 chiffrées (seulement dans lineup.json) :
+                                                105.1 en clair malgré le cadenas, 107.1 déclarée chiffrée
+                                                (voir dash_feed.py).  « dossier » reçoit les segments.
 """
 import json
 import sys
@@ -22,6 +27,7 @@ from urllib.parse import parse_qs, urlparse
 
 REAL = "http://192.168.1.90:5004/auto"
 CHANNELS = [("1", "TF1"), ("2", "France 2"), ("3", "France 3"), ("5", "France 5"), ("6", "M6"), ("7", "Arte")]
+DASH = None     # dossier des segments « dashstream » (--dash)
 SILENT = None   # fichier .ts de la chaîne « 99 Muet » (2e argument)
 scan = {"start": 0.0, "abort": False}
 SCAN_SECONDS = 20
@@ -65,6 +71,23 @@ class H(BaseHTTPRequestHandler):
                 lines.append('#EXTINF:-1 channel-id="99" channel-number="99" tvg-name="Muet",99 Muet')
                 lines.append(f"http://{host}/silent.ts")
             self.send(200, "\n".join(lines) + "\n", "audio/x-mpegurl")
+        elif u.path == "/lineup.json":
+            l = [{"GuideNumber": n, "GuideName": name, "URL": f"{REAL}/v{n}"} for n, name in CHANNELS]
+            if DASH:
+                l[2:2] = [{"GuideNumber": n, "GuideName": name, "VideoCodec": "HEVC", "AudioCodec": "AC4", "HD": 1, "DRM": 1,
+                           "DashStreamURL": f"http://{host}/auto/v{n}?format=dashstream"}
+                          for n, name in (("105.1", "Mire DASH"), ("107.1", "Chiffrée"))]
+            self.send(200, json.dumps(l))
+        elif DASH and u.path in ("/auto/v105.1", "/auto/v107.1"):
+            import dash_feed
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-tar;profile=dashstream")
+            self.end_headers()
+            print("dashstream", u.path, flush=True)
+            try:
+                dash_feed.stream(DASH, self.wfile.write, u.path.endswith("107.1"))
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                print("dashstream fermé", u.path, flush=True)
         elif u.path == "/silent.ts" and SILENT:
             self.send_response(200)
             self.send_header("Content-Type", "video/mp2t")
@@ -98,6 +121,12 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8090
+    if "--dash" in sys.argv:
+        import dash_feed
+        i = sys.argv.index("--dash")
+        DASH = sys.argv[i + 1]
+        dash_feed.make(DASH, *sys.argv[i + 2:i + 3])
+        sys.argv = sys.argv[:i]
     SILENT = sys.argv[2] if len(sys.argv) > 2 else None
     print(f"Faux tuner sur http://0.0.0.0:{port}/")
     ThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()

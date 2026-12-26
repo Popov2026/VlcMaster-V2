@@ -113,7 +113,7 @@ static void SchedDay(long long t, wchar_t *o, int cap)
 /* Programme / déprogramme une émission du guide (chaîne ci).  Émission en cours : enregistrée tout de suite. */
 static void SchedToggle(int ci, const Prog *p)
 {
-    if (ci < 0 || ci >= g_nch || !p) return;
+    if (ci < 0 || ci >= g_nch || !p || DrmRefuse(ci)) return;
     long long now = NowEpoch();
     if (p->en <= now) { Flash(TR(L"Cette émission est terminée")); return; }
     if (p->st <= now) {                                   /* en cours */

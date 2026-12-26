@@ -16,6 +16,14 @@
             android:id="@+id/video"
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
+
+        <!-- Chaînes chiffrées (Media3) : une SurfaceView, obligatoire pour une image protégée. -->
+        <SurfaceView
+            android:id="@+id/dashVideo"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            android:visibility="gone" />
     </FrameLayout>
 
     <!-- Reçoit les gestes (tap, glisser) et le focus quand l'interface est masquée ; sans la surbrillance

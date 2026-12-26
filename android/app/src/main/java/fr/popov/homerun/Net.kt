@@ -45,8 +45,10 @@ object Net {
 data class Channel(val num: String, val name: String, val url: String, val group: String = "",
                    val tvgId: String = "", val tvgName: String = "", val country: String = "",
                    /** nom donné par la playlist (avant renommage) ; chaîne masquée de la liste */
-                   val orig: String = name, val hidden: Boolean = false) {
-    val label: String get() = if (num.isNotEmpty()) "$num  $name" else name
+                   val orig: String = name, val hidden: Boolean = false,
+                   /** chaîne ATSC 3.0 chiffrée : [url] est un flux « dashstream », lu par DashPlayer */
+                   val drm: Boolean = false) {
+    val label: String get() = (if (num.isNotEmpty()) "$num  " else "") + (if (drm) "🔒 " else "") + name
     /** Lien vers une page YouTube / Dailymotion / Twitch (pas un flux : souvent illisible). */
     val web: Boolean get() = Iptv.isWebLink(url)
 }
@@ -99,8 +101,38 @@ object Playlist {
         return Parsed(out, tvg)
     }
 
-    fun loadFull(url: String): Parsed = parseFull(
-        if (Prefs.isFile(url)) decode(Xmltv.open(url).use { it.readBytes() }) else Net.get(url, 15000))
+    fun loadFull(url: String, drm: Boolean = false): Parsed {
+        val p = parseFull(if (Prefs.isFile(url)) decode(Xmltv.open(url).use { it.readBytes() }) else Net.get(url, 15000))
+        // tuner HDHomeRun : ses chaînes chiffrées ne sont que dans lineup.json
+        if (!drm || !isLineup(url)) return p
+        val json = runCatching { Net.get(url.dropLast(3) + "json", 5000) }.getOrNull() ?: return p
+        return Parsed(runCatching { addEncrypted(p.channels, json, URL(url).host) }.getOrDefault(p.channels), p.tvg)
+    }
+
+    fun isLineup(url: String) = url.startsWith("http", true) && url.endsWith("/lineup.m3u", true)
+
+    /**
+     * Ajoute les chaînes ATSC 3.0 chiffrées : dans lineup.json, elles ont DashStreamURL mais pas URL.  Chacune est
+     * mise à sa place, après la chaîne qui la précède chez le tuner.  [host] remplace un nom en « .local », que
+     * beaucoup d'appareils Android ne savent pas résoudre.                         (↔ LineupDrm de src/vlcmaster.c)
+     */
+    fun addEncrypted(l: List<Channel>, json: String, host: String): List<Channel> {
+        val out = l.toMutableList()
+        val a = org.json.JSONArray(json)
+        var at = 0
+        for (i in 0 until a.length()) {
+            val o = a.optJSONObject(i) ?: continue
+            val num = o.optString("GuideNumber", "")
+            val dash = o.optString("DashStreamURL", "")
+            val k = out.indexOfFirst { it.num == num && !it.drm }
+            if (o.optString("URL", "").isNotEmpty() || dash.isEmpty()) { if (k >= 0) at = k + 1; continue }
+            if (k >= 0 || out.any { it.url == dash }) continue
+            val u = localHost.replace(dash) { m -> m.groupValues[1] + host + m.groupValues[2] }
+            out.add(at++, Channel(num, o.optString("GuideName", "").ifEmpty { num }, u, drm = true))
+        }
+        return out
+    }
+    private val localHost = Regex("^(https?://)[^/:]+\\.local([:/])", RegexOption.IGNORE_CASE)
 
     /** Texte d'un fichier choisi : UTF-8, à défaut Windows-1252 (playlists faites à la main). */
     fun decode(b: ByteArray): String = try {

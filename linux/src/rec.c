@@ -253,7 +253,7 @@ static gboolean rec_finished(gpointer p)
 
 void rec_start(int idx, const char *title, gint64 end_at)
 {
-    if (idx < 0 || idx >= app.ch.n) return;
+    if (idx < 0 || idx >= app.ch.n || app_drm_refuse(idx)) return;
     const Channel *ch = &app.ch.v[idx];
     char *dir = cfg_rec_dir();
     if (g_mkdir_with_parents(dir, 0755) != 0) {
@@ -366,7 +366,7 @@ static void add_rc(GtkWidget *m, const char *label, int idx, const char *title, 
 
 void rec_menu(GtkWidget *anchor, int idx)
 {
-    if (idx < 0 || idx >= app.ch.n) return;
+    if (idx < 0 || idx >= app.ch.n || app_drm_refuse(idx)) return;
     const Channel *ch = &app.ch.v[idx];
     GtkWidget *m = menu_new(anchor);
     for (GList *l = g_recs; l; l = l->next) {

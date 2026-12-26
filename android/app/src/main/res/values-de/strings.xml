@@ -37,6 +37,13 @@
     <string name="playlist_empty">Die Playlist enthält keine Sender</string>
     <string name="playlist_error">%s\n\nPrüfen Sie die Playlist-Adresse unter ⚙ Einstellungen.</string>
     <string name="retrying">Stream unterbrochen — neuer Versuch (%d)…</string>
+    <string name="set_showdrm">Verschlüsselte Sender anzeigen (ATSC 3.0)</string>
+    <string name="set_showdrm_sum">🔒 Nur abspielbar, wenn der Gerätehersteller die ATSC-3.0-Lizenzen installiert hat</string>
+    <string name="drm_nolic">🔒 „%1$s“ ist verschlüsselt, und diesem Gerät fehlt die nötige ATSC-3.0-Lizenz (%2$s).\nNur der Hersteller kann sie installieren.</string>
+    <string name="drm_error">🔒 Der verschlüsselte Sender „%1$s“ kann nicht wiedergegeben werden (%2$s)</string>
+    <string name="drm_nosound">AC-4-Ton: Dieses Gerät hat keinen Decoder für verschlüsselte Sender</string>
+    <string name="drm_norec">🔒 Ein verschlüsselter Sender kann nicht aufgenommen werden</string>
+    <string name="drm_nopip">🔒 Kein zweites Bild mit einem verschlüsselten Sender</string>
     <string name="cannot_play">„%s“ kann nicht wiedergegeben werden.\nMöglicherweise sind alle Tuner belegt.</string>
     <string name="volume_pct">Lautstärke %d %%</string>
     <string name="muted">Ton aus</string>

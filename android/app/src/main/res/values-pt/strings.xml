@@ -37,6 +37,13 @@
     <string name="playlist_empty">A lista não contém canais</string>
     <string name="playlist_error">%s\n\nVerifique o endereço da lista em ⚙ Definições.</string>
     <string name="retrying">Fluxo interrompido — nova tentativa (%d)…</string>
+    <string name="set_showdrm">Mostrar os canais encriptados (ATSC 3.0)</string>
+    <string name="set_showdrm_sum">🔒 Só se veem se o fabricante instalou as licenças ATSC 3.0 no aparelho</string>
+    <string name="drm_nolic">🔒 «%1$s» está encriptado e este aparelho não tem a licença ATSC 3.0 necessária (%2$s).\nSó o fabricante a pode instalar.</string>
+    <string name="drm_error">🔒 Não é possível reproduzir o canal encriptado «%1$s» (%2$s)</string>
+    <string name="drm_nosound">Som AC-4: este aparelho não tem descodificador para os canais encriptados</string>
+    <string name="drm_norec">🔒 Um canal encriptado não pode ser gravado</string>
+    <string name="drm_nopip">🔒 Sem segunda imagem com um canal encriptado</string>
     <string name="cannot_play">Não é possível reproduzir «%s».\nTalvez todos os sintonizadores estejam ocupados.</string>
     <string name="volume_pct">Volume %d %%</string>
     <string name="muted">Som cortado</string>

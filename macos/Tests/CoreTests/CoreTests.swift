@@ -96,6 +96,23 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(Naming.freeFile(dir: dir, base: "a") { taken.contains($0.path) }.lastPathComponent, "a.ts")
     }
 
+    /** Chaînes ATSC 3.0 chiffrées : seulement dans lineup.json. */
+    func testEncryptedLineup() throws {
+        let l = Playlist.parse("#EXTM3U\n#EXTINF:-1 channel-number=\"5.1\",5.1 KTVU\nhttp://h:5004/auto/v5.1\n"
+            + "#EXTINF:-1 channel-number=\"107.1\",107.1 KGO\nhttp://h:5004/auto/v107.1\n")
+        let j = """
+        [{"GuideNumber":"5.1","GuideName":"KTVU","URL":"http://h/auto/v5.1"},
+         {"GuideNumber":"105.1","GuideName":"KPIX","DashStreamURL":"http://h/auto/v105.1?format=dashstream"},
+         {"GuideNumber":"107.1","URL":"http://h/auto/v107.1","DashStreamURL":"http://h/x"}]
+        """
+        let a = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(j.utf8)) as? [[String: Any]])
+        let r = Playlist.addEncrypted(l, a)
+        XCTAssertEqual(r.map(\.num), ["5.1", "105.1", "107.1"])
+        XCTAssertEqual(r.map(\.drm), [false, true, false])
+        XCTAssertEqual(r[1].label, "105.1  🔒 KPIX")
+        XCTAssertEqual(r[2], l[1])
+    }
+
     func testTrackNames() {
         XCTAssertEqual(TrackNames.key("Track 1 - [French]"), "french")
         XCTAssertEqual(TrackNames.key("Piste 3 - [qad] audio description"), "qad|ad")

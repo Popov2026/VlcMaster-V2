@@ -217,6 +217,7 @@
 "ts_paused" = "Pause  ·  zeitversetzt −%@";
 "ts_delay" = "Zeitversetzt −%@   ·   Live ▶";
 "ts_live" = "Zurück zum Live-Bild";
+"drm_locked" = "🔒 Verschlüsselt: nur auf Android mit ATSC-3.0-Lizenzen";
 "ts_max" = "Maximale Verzögerung (30 min) erreicht: Wiedergabe läuft weiter";
 "set_ts" = "Zeitversetzte Pause: Die Pause speichert das Live-Bild (höchstens 30 min)";
 "set_ts_help" = "Beim Fortsetzen (Leertaste) läuft die Sendung dort weiter, wo Sie angehalten haben. Ein Zähler zeigt den Rückstand zum Live-Bild; Taste D oder Klick auf den Zähler: zurück zum Live-Bild. Gespeichert in einer temporären Datei, die laufend gelöscht wird. Tuner-Sender, nur ein Tuner.";

@@ -37,6 +37,13 @@
     <string name="playlist_empty">La playlist non contiene canali</string>
     <string name="playlist_error">%s\n\nVerificate l\'indirizzo della playlist in ⚙ Impostazioni.</string>
     <string name="retrying">Flusso interrotto — nuovo tentativo (%d)…</string>
+    <string name="set_showdrm">Mostra i canali cifrati (ATSC 3.0)</string>
+    <string name="set_showdrm_sum">🔒 Visibili solo se il produttore ha installato le licenze ATSC 3.0 sul dispositivo</string>
+    <string name="drm_nolic">🔒 «%1$s» è cifrato e questo dispositivo non ha la licenza ATSC 3.0 necessaria (%2$s).\nSolo il produttore può installarla.</string>
+    <string name="drm_error">🔒 Impossibile riprodurre il canale cifrato «%1$s» (%2$s)</string>
+    <string name="drm_nosound">Audio AC-4: questo dispositivo non ha un decodificatore per i canali cifrati</string>
+    <string name="drm_norec">🔒 Un canale cifrato non può essere registrato</string>
+    <string name="drm_nopip">🔒 Nessuna seconda immagine con un canale cifrato</string>
     <string name="cannot_play">Impossibile riprodurre «%s».\nForse tutti i sintonizzatori sono occupati.</string>
     <string name="volume_pct">Volume %d %%</string>
     <string name="muted">Audio disattivato</string>

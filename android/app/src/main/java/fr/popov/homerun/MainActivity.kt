@@ -110,6 +110,10 @@ class MainActivity : AppCompatActivity() {
     private var scanSeen = System.currentTimeMillis()
     private var viewsAttached = false
     private val adapter = ChannelAdapter()
+    /** Chaîne chiffrée en cours (Media3) : libVLC est alors arrêté et détaché.   Voir DashPlayer.kt */
+    private var dash: DashPlayer? = null
+    private lateinit var dashVideo: android.view.SurfaceView
+    private var dashRatio = 16f / 9
 
     // ------------------------------------------------------------------ cycle de vie
 
@@ -122,10 +126,12 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) SplashView.show(findViewById(R.id.root))   // animation de lancement (2 s, fondu)
 
         video = findViewById(R.id.video)
+        dashVideo = findViewById(R.id.dashVideo)
         pipVideo = findViewById(R.id.pipVideo)
         pipBox = findViewById(R.id.pipBox)
         pipLabel = findViewById(R.id.pipLabel)
         mainBox = findViewById(R.id.mainBox)
+        mainBox.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> dashFit() }
         touch = findViewById(R.id.touch)
         status = findViewById(R.id.status)
         hud = findViewById(R.id.hud)
@@ -206,7 +212,7 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         immersive()
         // La surface vidéo est recréée à chaque retour au premier plan : on rattache libVLC.
-        if (!viewsAttached) { mp?.attachViews(video, null, true, false); viewsAttached = mp != null }
+        if (!viewsAttached && dash == null) { mp?.attachViews(video, null, true, false); viewsAttached = mp != null }
         // Retour de Paramètres : options libVLC ou adresse de la playlist changées ?
         if (App.libVLC(this) !== libVLC) {
             releasePlayers()
@@ -235,6 +241,7 @@ class MainActivity : AppCompatActivity() {
             h.removeCallbacks(retryRun)
             h.removeCallbacks(ac4Run)
             mp?.stop()
+            stopDash()
             Ac4.stop()
             Timeshift.stop()            // arrière-plan : différé abandonné, segments effacés
             tsReset()
@@ -304,6 +311,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun releasePlayers() {
         stopPip()
+        stopDash()
         mp?.let { it.setEventListener(null); it.stop(); if (viewsAttached) it.detachViews(); it.release() }
         viewsAttached = false
         mp = null
@@ -335,6 +343,8 @@ class MainActivity : AppCompatActivity() {
         h.removeCallbacks(retryRun)
         h.removeCallbacks(ac4Run)
         prefs.lastChannel = ch.url
+        if (ch.drm) { playDash(ch, fromRetry); return }
+        stopDash()
         // Son AC-4 (ATSC 3.0) : chaîne déjà repérée → relue par ffmpeg (Ac4.kt)
         // (sauf si la chaîne est en cours d'enregistrement au son converti : l'image lit ce fichier, déjà en AC-3)
         val relay = if (RecordService.convTap(ch.url)) { Ac4.stop(); null } else Ac4.playUrl(this, ch.url, ch.name)
@@ -362,12 +372,86 @@ class MainActivity : AppCompatActivity() {
         showHud()
     }
 
+    // ---- chaîne ATSC 3.0 chiffrée : Media3 à la place de libVLC (DashPlayer.kt)
+
+    private fun playDash(ch: Channel, fromRetry: Boolean) {
+        val p = mp ?: return
+        stopDash()
+        stopPip()                                   // un seul décodeur protégé, et pas de seconde image
+        p.stop()
+        if (viewsAttached) { p.detachViews(); viewsAttached = false }
+        Ac4.stop(); ac4Relay = false
+        Timeshift.stop(); tsReset()
+        video.visibility = View.GONE
+        dashVideo.visibility = View.VISIBLE
+        playing = true
+        if (!fromRetry) showStatus(getString(R.string.opening, ch.name))
+        adapter.setCurrent(cur)
+        showHud()
+        val d = DashPlayer(this, dashVideo, ch.url, object : DashPlayer.Callback {
+            override fun onDashPicture() {
+                everPlayed = true
+                hideStatus()
+                h.removeCallbacks(resetRetries)
+                h.postDelayed(resetRetries, 15_000)
+            }
+            override fun onDashSize(ratio: Float) { dashRatio = ratio; dashFit() }
+            override fun onDashNoSound() = flash(getString(R.string.drm_nosound), 8000)
+            override fun onDashError(f: DashPlayer.Fail, detail: String) {
+                if (!playing || curCh?.url != ch.url) return
+                stopDash(false)
+                // sans licence, ou jamais lue : inutile d'insister ; sinon, flux coupé
+                if (f == DashPlayer.Fail.NO_LICENSE) showStatus(getString(R.string.drm_nolic, ch.name, detail))
+                else if (f == DashPlayer.Fail.BUSY) showStatus(getString(R.string.cannot_play, ch.name))
+                else if (retries >= (if (everPlayed) 12 else 2)) showStatus(getString(R.string.drm_error, ch.name, detail))
+                else {
+                    retries++
+                    showStatus(getString(R.string.retrying, retries))
+                    h.removeCallbacks(retryRun)
+                    h.postDelayed(retryRun, 1500L * minOf(retries, 6))
+                }
+            }
+        })
+        dash = d
+        applyVolume()
+        d.start()
+    }
+
+    /** Ferme la chaîne chiffrée ; [back] : libVLC reprend l'écran. */
+    private fun stopDash(back: Boolean = true) {
+        val d = dash
+        dash = null
+        d?.close()
+        if (!back || video.visibility == View.VISIBLE) return
+        dashVideo.visibility = View.GONE
+        video.visibility = View.VISIBLE
+        val p = mp ?: return
+        if (!viewsAttached && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+            p.attachViews(video, null, true, false)
+            viewsAttached = true
+        }
+    }
+
+    /** L'image chiffrée garde ses proportions (ou celles choisies dans Paramètres). */
+    private fun dashFit() {
+        if (dashVideo.visibility != View.VISIBLE) return
+        val w = mainBox.width - mainBox.paddingLeft - mainBox.paddingRight
+        val ht = mainBox.height - mainBox.paddingTop - mainBox.paddingBottom
+        if (w <= 0 || ht <= 0) return
+        val a = prefs.aspect.split(':').mapNotNull { it.toFloatOrNull() }
+        val r = if (a.size == 2 && a[1] > 0) a[0] / a[1] else dashRatio
+        val nw = minOf(w, Math.round(ht * r))
+        val nh = minOf(ht, Math.round(w / r))
+        place(dashVideo, nw, nh, Gravity.CENTER, 0, 0, 0, 0)
+    }
+
     /** Arrête la lecture et libère le tuner ; Lecture, OK sur la chaîne ou ⋮ la relance.   (↔ StopPlayback) */
     private fun stopPlayback() {
         if (!playing) return
         playing = false
         for (r in arrayOf(retryRun, ac4Run, resetRetries)) h.removeCallbacks(r)
         mp?.stop()
+        stopDash()
         Ac4.stop()
         Timeshift.stop()
         tsReset()
@@ -493,6 +577,7 @@ class MainActivity : AppCompatActivity() {
         val v = if (muted) 0 else prefs.volume
         mp?.setVolume(if (soundOnPip) 0 else v)
         pip?.setVolume(if (soundOnPip) v else 0)
+        dash?.volume = v / 100f
         btnMute.text = getString(if (muted) R.string.btn_muted else R.string.btn_sound)
     }
 
@@ -564,9 +649,12 @@ class MainActivity : AppCompatActivity() {
         if (channels.isEmpty() || inSystemPip) return
         val ch = pipCh
         if (pip == null || ch == null) {
-            val last = channels.firstOrNull { it.url == prefs.pipLast && it.url != curCh?.url }
+            val last = channels.firstOrNull { it.url == prefs.pipLast && it.url != curCh?.url && !it.drm }
+            if (curCh?.drm == true) { flash(getString(R.string.drm_nopip)); return }
+            val i = channels.indexOfFirst { it.url == curCh?.url }
+            val next = last ?: (1..channels.size).map { channels[(i + it) % channels.size] }.firstOrNull { !it.drm } ?: return
             prefs.pipSide = true
-            startPip(last ?: channels[(channels.indexOfFirst { it.url == curCh?.url } + 1) % channels.size])
+            startPip(next)
             return
         }
         prefs.pipSide = !prefs.pipSide
@@ -591,6 +679,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startPip(ch: Channel) {
+        if (ch.drm || curCh?.drm == true) { flash(getString(R.string.drm_nopip)); return }
         val lib = App.libVLCPip(this)
         var p = pip
         if (p == null) {
@@ -699,7 +788,7 @@ class MainActivity : AppCompatActivity() {
     private fun resumePip() {
         if (pip != null || !prefs.pipOn || !playing || inSystemPip) return
         val ch = channels.firstOrNull { it.url == prefs.pipLast } ?: return
-        if (ch.url != curCh?.url) startPip(ch)
+        if (ch.url != curCh?.url && !ch.drm && curCh?.drm != true) startPip(ch)
     }
 
     /** Fermé par l'utilisateur : il ne sera pas rouvert au prochain démarrage. */
@@ -781,7 +870,7 @@ class MainActivity : AppCompatActivity() {
         if (i < 0) i = if (d > 0) -1 else 0
         for (k in 0 until n) {
             i = (i + d + n) % n
-            if (channels[i].url != curCh?.url) break
+            if (channels[i].url != curCh?.url && !channels[i].drm) break
         }
         if (channels[i].url != pipCh?.url) startPip(channels[i])
     }
@@ -842,6 +931,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun pipMenu() {
         if (channels.isEmpty()) return
+        if (curCh?.drm == true) { flash(getString(R.string.drm_nopip)); return }
         if (pip == null) { chooseChannel(getString(R.string.pip_choose)) { startPip(channels[it]) }; return }
         val items = ArrayList<Pair<String, () -> Unit>>()
         items += getString(R.string.pip_change) to { chooseChannel(getString(R.string.pip_choose)) { startPip(channels[it]) } }
@@ -859,9 +949,11 @@ class MainActivity : AppCompatActivity() {
             .setItems(items.map { it.first }.toTypedArray()) { _, w -> items[w].second() }.show()
     }
 
+    /** Chaîne de l'encart : les chaînes chiffrées n'y sont pas proposées. */
     private fun chooseChannel(title: String, cb: (Int) -> Unit) {
+        val l = channels.indices.filter { !channels[it].drm }
         AlertDialog.Builder(this).setTitle(title)
-            .setItems(channels.map { it.label }.toTypedArray()) { _, w -> cb(w) }
+            .setItems(l.map { channels[it].label }.toTypedArray()) { _, w -> cb(l[w]) }
             .setNegativeButton(android.R.string.cancel, null).show()
     }
 
@@ -873,7 +965,7 @@ class MainActivity : AppCompatActivity() {
     private var switching = false
 
     /** Playlist chargée : numéro et adresse (un changement dans Paramètres la recharge). */
-    private fun loadKey() = "${prefs.plCur}|${prefs.playlistUrl}"
+    private fun loadKey() = "${prefs.plCur}|${prefs.playlistUrl}|${prefs.showDrm}"
 
     private fun loadPlaylist() {
         val url = prefs.playlistUrl
@@ -887,7 +979,7 @@ class MainActivity : AppCompatActivity() {
         }
         showStatus(getString(R.string.loading_playlist))
         lifecycleScope.launch {
-            val res = withContext(Dispatchers.IO) { runCatching { Playlist.loadFull(url) } }
+            val res = withContext(Dispatchers.IO) { runCatching { Playlist.loadFull(url, prefs.showDrm).also { l -> if (l.channels.any { it.drm }) AtscDrm.probe() } } }
             res.onSuccess { pl ->
                 if (loadedUrl != loadKey()) return@onSuccess        // autre playlist choisie entre-temps
                 rawAll = pl.channels
@@ -1074,6 +1166,7 @@ class MainActivity : AppCompatActivity() {
         playing = false
         h.removeCallbacks(retryRun)
         mp?.stop()
+        stopDash()
         Ac4.stop()
         prefs.plCur = i
         plTvg = ""
@@ -1243,7 +1336,10 @@ class MainActivity : AppCompatActivity() {
     private fun zap(d: Int) {
         if (channels.isEmpty()) return
         val n = channels.size
-        play(if (cur < 0) (if (d > 0) 0 else n - 1) else (cur + d + n) % n)
+        var i = if (cur < 0) (if (d > 0) 0 else n - 1) else (cur + d + n) % n
+        // appareil sans licence ATSC 3.0 : les chaînes chiffrées restent dans la liste, le zapping les saute
+        if (AtscDrm.none) for (k in 0 until n) { if (!channels[i].drm) break; i = (i + d + n) % n }
+        play(i)
     }
 
     private var uiVisible = false
@@ -1357,6 +1453,7 @@ class MainActivity : AppCompatActivity() {
         add(getString(R.string.set_aspect) + "…") {
             choose(R.string.set_aspect, R.array.aspect_labels, R.array.aspect_values, "aspect", prefs.aspect) {
                 mp?.aspectRatio = prefs.aspect.ifEmpty { null }
+                dashFit()
             }
         }
         add(getString(R.string.set_deint) + "…") {
@@ -1386,6 +1483,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun langMenu() {
+        dash?.let { d ->
+            val l = d.audio()
+            if (l.isEmpty()) { flash(getString(R.string.trk_none)); return }
+            AlertDialog.Builder(this).setTitle(R.string.lang_title)
+                .setSingleChoiceItems(l.map { it.first }.toTypedArray(), l.indexOfFirst { it.second }) { w, i -> w.dismiss(); l[i].third() }
+                .setNegativeButton(android.R.string.cancel, null).show()
+            return
+        }
         Tracks.showDialog(this, if (soundOnPip) pip else mp) { flash(it) }
     }
 
@@ -1393,6 +1498,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun recMenu() {
         val ch = curCh ?: return
+        if (ch.drm) { flash(getString(R.string.drm_norec)); return }
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)

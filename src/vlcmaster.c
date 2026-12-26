@@ -168,6 +168,7 @@ typedef struct {
     unsigned long long key; /* hash de l'URL (persistance)   */
     int hidden, order, src;
     wchar_t group[64];      /* group-title de la playlist (pays, thème…), vide si aucun */
+    int drm;                /* chaîne ATSC 3.0 chiffrée : illisible ici, montrée avec un cadenas (LineupDrm) */
     int web;                /* lien de page web (YouTube, Dailymotion, Twitch) : souvent illisible */
     char    tvgId[64];      /* tvg-id de la playlist (identifiant XMLTV)       */
     wchar_t ctry[16];       /* tvg-country (« FR », « FR;BE »…)                 */
@@ -846,6 +847,8 @@ static void ParseM3U(char *buf, PlResult *r)
     }
 }
 
+static void LineupDrm(const wchar_t *src, PlResult *r);
+
 /* Thread : télécharge ou lit la playlist puis l'analyse ; résultat envoyé par WM_APP_PLAYLIST. */
 static DWORD WINAPI PlaylistThread(LPVOID pv)
 {
@@ -857,6 +860,7 @@ static DWORD WINAPI PlaylistThread(LPVOID pv)
         char *buf = wcsstr(a->src, L"://") ? ReadHttp(a->src, &len, r->err) : ReadLocal(a->src, &len, r->err);
         if (buf) {
             ParseM3U(buf, r);
+            LineupDrm(a->src, r);
             if (!r->n) swprintf(r->err, 256, TR(L"La playlist ne contient aucune chaîne"));
             free(buf);
         }
@@ -877,6 +881,43 @@ static DWORD WINAPI PlaylistThread(LPVOID pv)
 /* Thread libVLC : chargement, puis file de commandes (zap coalescé)  */
 /* ------------------------------------------------------------------ */
 #include "guide_data.h"
+
+/* Chaînes ATSC 3.0 chiffrées d'un HDHomeRun : absentes de lineup.m3u, elles sont dans lineup.json avec DashStreamURL
+   mais sans URL.  Chacune est mise à sa place, après la chaîne qui la précède chez le tuner.   (↔ addEncrypted d'Android) */
+static void DrmMerge(const char *json, PlResult *r)
+{
+    JV j;
+    if (JVal(json, &j, 0) && j.t == J_ARR) {
+        int cap = r->n, at = 0;
+        for (int i = 0; i < j.cnt; i++) {
+            const char *num = JGetS(&j.v[i], "GuideNumber"), *nm = JGetS(&j.v[i], "GuideName");
+            const char *u = JGetS(&j.v[i], "URL"), *d = JGetS(&j.v[i], "DashStreamURL");
+            if (!num) continue;
+            wchar_t wn[16]; Utf8ToW(num, wn, 16);
+            int k = 0; while (k < r->n && (r->ch[k].drm || wcscmp(r->ch[k].num, wn))) k++;
+            if (u || !d || !*d) { if (k < r->n) at = k + 1; continue; }
+            if (k < r->n) continue;
+            char t[512]; snprintf(t, sizeof t, "\xF0\x9F\x94\x92 %s", nm && *nm ? nm : num);
+            int n0 = r->n;
+            AddCh(r, &cap, t, num, d, "", "", "", "");
+            if (r->n == n0) break;
+            Channel c = r->ch[n0]; c.drm = 1;
+            memmove(&r->ch[at + 1], &r->ch[at], (size_t)(n0 - at) * sizeof c);
+            r->ch[at++] = c;
+        }
+        for (int i = 0; i < r->n; i++) r->ch[i].src = i;
+    }
+    JFree(&j);
+}
+
+static void LineupDrm(const wchar_t *src, PlResult *r)
+{
+    size_t n = wcslen(src), len = 0;
+    if (!r->n || n < 11 || n > 1000 || _wcsnicmp(src, L"http", 4) || _wcsicmp(src + n - 11, L"/lineup.m3u")) return;
+    wchar_t u[1024], err[256]; swprintf(u, 1024, L"%.*lsjson", (int)(n - 3), src);
+    char *b = ReadHttp(u, &len, err);
+    if (b) { DrmMerge(b, r); free(b); }
+}
 
 /* Rappel libVLC (thread de libVLC) : transmet l'événement à la fenêtre principale par message (image
    principale ou PIP selon ud). */
@@ -1258,11 +1299,24 @@ static void StopPlayback(void)
     SetEvent(g_wake);
 }
 
+/* Chaîne chiffrée choisie : message, sans toucher à ce qui est regardé. */
+static void ListSelect(int ch);
+static int DrmRefuse(int i)
+{
+    if (!g_ch[i].drm) return 0;
+    Flash(TR(L"🔒 Chiffrée : lisible seulement sous Android avec licences ATSC 3.0"));
+    g_flashUntil = GetTickCount() + 5000;
+    SetTimer(g_main, TMR_FLASH, 5100, NULL);
+    if (C.hudSecs > 0) SetTimer(g_main, TMR_HUD, 5100, NULL);
+    ListSelect(HudCh());
+    return 1;
+}
+
 /* Joue la chaîne i dans l'image principale : sélection dans la liste, message d'attente, demande au
    moteur, HUD. */
 static void PlayChannel(int i)
 {
-    if (i < 0 || i >= g_nch) return;
+    if (i < 0 || i >= g_nch || DrmRefuse(i)) return;
     FilePosSave();
     if (C.lastkey && C.lastkey != g_ch[i].key) g_prevKey = C.lastkey;
     g_cur = i; g_retries = 0; g_userStopped = 0; g_fileMode = 0; g_everPlayed = 0; g_mediaUp = 0; g_failStop = 0;
@@ -1301,6 +1355,7 @@ static void Zap(int step)
     if (!g_nvis) return;
     int p = VisPos(HudCh());            /* l'image qui a le son */
     p = (p < 0) ? (step > 0 ? 0 : g_nvis - 1) : ((p + step) % g_nvis + g_nvis) % g_nvis;
+    for (int k = 0; k < g_nvis && g_ch[g_vis[p]].drm; k++) p = ((p + step) % g_nvis + g_nvis) % g_nvis;
     PlayActive(g_vis[p]);
 }
 
@@ -1640,7 +1695,7 @@ static void OnPlaylist(WPARAM gen, PlResult *r)
         int pick = -1;
         if (C.resume && C.lastkey)
             for (int i = 0; i < g_nch; i++) if (g_ch[i].key == C.lastkey && VisPos(i) >= 0) { pick = i; break; }
-        if (pick < 0 && g_nvis) pick = g_vis[0];
+        for (int v = 0; pick < 0 && v < g_nvis; v++) if (!g_ch[g_vis[v]].drm) pick = g_vis[v];
         wchar_t t[64]; swprintf(t, 64, TR(L"%d chaînes"), g_nch); SetState(t);
         if (pick >= 0 && C.autoplay) PlayChannel(pick);
         else {

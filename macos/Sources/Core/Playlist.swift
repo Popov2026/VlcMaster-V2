@@ -14,6 +14,8 @@ public struct Channel: Equatable {
     public var tvgId = ""
     public var tvgName = ""
     public var country = ""
+    /** Chaîne ATSC 3.0 chiffrée : illisible ici, montrée avec un cadenas. */
+    public var drm = false
 
     public init(num: String, name: String, url: String, group: String = "", tvgId: String = "",
                 tvgName: String = "", country: String = "") {
@@ -147,7 +149,37 @@ public enum Playlist {
             let d = try Data(contentsOf: URL(fileURLWithPath: path))
             return parseFull(String(decoding: d, as: UTF8.self))
         }
-        return parseFull(try await Net.getString(url, timeout: 15))
+        var res = parseFull(try await Net.getString(url, timeout: 15))
+        // HDHomeRun : ses chaînes chiffrées ne sont que dans lineup.json
+        if url.lowercased().hasSuffix("/lineup.m3u"),
+           let j = try? await Net.getJSON(String(url.dropLast(3)) + "json", timeout: 5) as? [[String: Any]] {
+            res.channels = addEncrypted(res.channels, j)
+        }
+        return res
+    }
+
+    /**
+     * Dans lineup.json, une chaîne chiffrée a DashStreamURL mais pas URL.  Elle est mise à sa place, après la
+     * chaîne qui la précède chez le tuner.                                (↔ DrmMerge de src/vlcmaster.c)
+     */
+    public static func addEncrypted(_ l: [Channel], _ json: [[String: Any]]) -> [Channel] {
+        var out = l
+        var at = 0
+        for o in json {
+            guard let num = o["GuideNumber"] as? String else { continue }
+            let k = out.firstIndex { $0.num == num && !$0.drm }
+            guard o["URL"] == nil, let d = o["DashStreamURL"] as? String, !d.isEmpty else {
+                if let k = k { at = k + 1 }
+                continue
+            }
+            if k != nil { continue }
+            let n = (o["GuideName"] as? String) ?? ""
+            var c = Channel(num: num, name: "🔒 " + (n.isEmpty ? num : n), url: d)
+            c.drm = true
+            out.insert(c, at: at)
+            at += 1
+        }
+        return out
     }
 
     public static func load(_ url: String) async throws -> [Channel] { try await loadFull(url).channels }

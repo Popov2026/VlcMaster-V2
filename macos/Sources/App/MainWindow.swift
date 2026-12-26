@@ -521,7 +521,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
                 if self.current == nil || !l.contains(where: { $0.url == self.current?.url }) {
                     let last = Prefs.lastChannel
                     let found = Prefs.resume ? l.first(where: { $0.url == last || $0.label == last }) : nil
-                    let ch = found ?? l[0]
+                    let ch = found ?? l.first(where: { !$0.drm }) ?? l[0]
                     if Prefs.autoplay {
                         self.play(ch)
                         self.resumePip()
@@ -786,7 +786,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
     // MARK: lecture
 
+    /** Chaîne chiffrée choisie : message, sans toucher à ce qui est regardé. */
+    func drmRefuse(_ ch: Channel) -> Bool {
+        guard ch.drm else { return false }
+        showOSD(L("drm_locked"), seconds: 5)
+        selectCurrentRow()
+        return true
+    }
+
     func play(_ ch: Channel) {
+        if drmRefuse(ch) { return }
         if let c = current, c.url != ch.url { previousURL = c.url }
         current = ch
         main.rebuildIfNeeded()
@@ -937,7 +946,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     private func zap(_ d: Int) {
         guard !channels.isEmpty else { return }
         let i = current.flatMap { c in channels.firstIndex { $0.url == c.url } } ?? -1
-        play(channels[((i + d) % channels.count + channels.count) % channels.count])
+        let n = channels.count
+        var k = ((i + d) % n + n) % n
+        for _ in 0..<n where channels[k].drm { k = ((k + d) % n + n) % n }
+        play(channels[k])
     }
 
     @objc func nextChannel() { zap(1) }
@@ -1233,6 +1245,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     }
 
     func startRecording(_ ch: Channel, title: String?, endAt: Int) {
+        if drmRefuse(ch) { return }
         let r = Recorder.shared.start(channel: ch, title: title, endAt: endAt)
         var s = endAt > 0 ? L("rec_started_until", ch.name, hm(endAt)) : L("rec_started", ch.name)
         if r.ac4 { s += " · " + L("rec_ac4_conv") }
@@ -1272,6 +1285,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     // MARK: PIP
 
     func openPip(_ ch: Channel) {
+        if drmRefuse(ch) { return }
         if pip == nil {
             let p = TVPlayer()
             p.view.onClick = { [weak self] e in self?.pressPip(e) }
@@ -1321,9 +1335,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         if pip == nil {
             guard !channels.isEmpty else { return }
             let i = channels.firstIndex { $0.url == current?.url } ?? -1
-            let last = channels.first { $0.url == Prefs.pipLast && $0.url != current?.url }
+            let last = channels.first { $0.url == Prefs.pipLast && $0.url != current?.url && !$0.drm }
+            let n = channels.count
+            guard let ch = last ?? (1...n).map({ channels[(i + $0) % n] }).first(where: { !$0.drm }) else { return }
             Prefs.pipSide = true
-            openPip(last ?? channels[(i + 1) % channels.count])
+            openPip(ch)
             return
         }
         Prefs.pipSide.toggle()
@@ -1387,7 +1403,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         var i = channels.firstIndex { $0.url == pipChannel?.url } ?? (d > 0 ? -1 : 0)
         for _ in 0..<n {
             i = (i + d + n) % n
-            if channels[i].url != current?.url { break }
+            if channels[i].url != current?.url && !channels[i].drm { break }
         }
         if channels[i].url != pipChannel?.url { openPip(channels[i]) }
     }

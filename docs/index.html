@@ -322,6 +322,12 @@
 <p><strong>Recordings</strong> of these channels also go through ffmpeg: the picture is copied as it is and the sound is saved
   <strong>converted to AC-3</strong>, so VLC plays the recording with sound (the original AC-4 track is not kept). Watching the channel while
   it records reads that file (a single tuner and a single ffmpeg); when the recording ends, the relay takes over again. All four systems.</p>
+<h3>Encrypted ATSC 3.0 channels</h3>
+<p>Some ATSC 3.0 channels are encrypted. HomeRun Player shows them with a padlock 🔒. They can be played <strong>only on Android</strong>
+  (experimental), and only if the maker of the device put the ATSC 3.0 licences on it; otherwise a message says so. The app bypasses
+  nothing: the device itself does the decryption. No picture in picture, recording or time-shift pause on these channels. On Windows, Linux
+  and macOS, the padlock only tells you they exist; you can hide them.</p>
+
 <h3>Time-shift pause</h3>
 <p>Turn on <strong>Time-shift pause</strong> in the <strong>Play</strong> tab of <strong>⚙ Settings</strong>. From then on, <kbd>Space</kbd> (or <strong>Pause</strong>) keeps the live
   programme in memory: when you resume, it carries on exactly where you paused it, so you do not lose the thread. A counter at the top right
