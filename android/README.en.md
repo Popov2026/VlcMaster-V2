@@ -50,7 +50,9 @@ for HDHomeRun tuners. Phones, tablets and Android TV (remote / D-pad), Android 5
   A channel whose picture plays with no playable audio track is detected after 4 s; with the option
   ⚙ › "ATSC 3.0 channel sound" (off by default), it is played through **ffmpeg included in the APK**
   (librempeg, AC-4 decoder), which keeps the picture and converts the sound to AC-3, served to libVLC by a small
-  local HTTP server (127.0.0.1).  Main picture only.  Licence (AGPL v3) and source: ⚙ › "ffmpeg: licence and
+  local HTTP server (127.0.0.1).
+  Second picture (inset or side by side): its sound is converted only while you listen to it; it then restarts once.
+  Licence (AGPL v3) and source: ⚙ › "ffmpeg: licence and
   source".  Code: `Ac4.kt` (↔ `src/ac4.h` on Windows).
   - **Logs** (⚙ › "AC-4 logs…": shown, then *Share* to send them by e-mail or messaging, even from a TV) — in the
     app's private folder (`/data/data/fr.popov.homerun/files/`), capped at 4 MB (the old one kept as `.old`):

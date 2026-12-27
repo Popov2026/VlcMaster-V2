@@ -293,15 +293,17 @@ void ac4_shutdown(void);
 gboolean ac4_installed(void);
 gboolean ac4_busy_downloading(void);
 gboolean ac4_known(const char *url);             /* chaîne notée comme AC-4 */
-char *ac4_play_url(const char *url);             /* adresse du relais pour cette chaîne, ou NULL (g_free) */
-void ac4_stop(void);
-gboolean ac4_active(void);
+char *ac4_play_url(const char *url, gboolean pip);   /* pip : relais de l'encart.  Adresse du relais pour cette chaîne, ou NULL (g_free) */
+void ac4_stop(gboolean pip);
+gboolean ac4_active(gboolean pip);
 void ac4_on_playing(void);                       /* début de lecture : détection quelques secondes plus tard */
+void ac4_pip_check(void);                       /* encart écouté dont le son est en AC-4 : relu par le relais */
+void ac4_on_pip_playing(void);
 void ac4_download(void);
 void ac4_set_enabled(gboolean on);
 const char *ac4_folder(void);
 void ac4_log(const char *fmt, ...) G_GNUC_PRINTF(1, 2);   /* journal HomeRunPlayer-ac4.log (tous threads) */
-char *ac4_fail_text(void);                       /* cause du dernier échec du relais (« ffmpeg s'est arrêté — … »), ou NULL */
+char *ac4_fail_text(gboolean pip);                       /* cause du dernier échec du relais (« ffmpeg s'est arrêté — … »), ou NULL */
 void ac4_open_logs(GtkWindow *parent);           /* bouton « Journaux AC-4… » */
 gboolean ac4_rec_convert(const char *url);        /* enregistrer cette chaîne avec le son converti en AC-3 ? */
 GSubprocess *ac4_spawn_rec(const char *url);      /* ffmpeg pour un enregistrement (sortie MPEG-TS sur stdout) */

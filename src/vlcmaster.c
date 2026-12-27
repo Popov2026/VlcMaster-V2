@@ -92,7 +92,7 @@
 /* Identifiants                                                        */
 /* ------------------------------------------------------------------ */
 enum { WM_APP_VLCREADY = WM_APP + 1, WM_APP_VLCEVENT, WM_APP_PLAYLIST, WM_APP_WORKERDONE, WM_APP_GUIDE, WM_APP_REC, WM_APP_PIPEVENT, WM_APP_TUNER, WM_APP_SCAN, WM_APP_UPD, WM_APP_DISC, WM_APP_AC4DL };
-enum { TMR_FS = 1, TMR_DIGITS, TMR_RETRY, TMR_REPLAY, TMR_FORCEQUIT, TMR_FLASH, TMR_SIZE, TMR_HUD, TMR_GUIDE, TMR_MINUTE, TMR_REC, TMR_MPC, TMR_PIPRETRY, TMR_TRACKS, TMR_UPDCHECK, TMR_SCHED, TMR_TS, TMR_AC4, TMR_NAV, TMR_PAD, TMR_KM, TMR_PIPBAR };
+enum { TMR_FS = 1, TMR_DIGITS, TMR_RETRY, TMR_REPLAY, TMR_FORCEQUIT, TMR_FLASH, TMR_SIZE, TMR_HUD, TMR_GUIDE, TMR_MINUTE, TMR_REC, TMR_MPC, TMR_PIPRETRY, TMR_PIPAC4, TMR_TRACKS, TMR_UPDCHECK, TMR_SCHED, TMR_TS, TMR_AC4, TMR_NAV, TMR_PAD, TMR_KM, TMR_PIPBAR };
 
 enum {
     IDC_HOST = 100, IDC_LIST, IDC_PREV, IDC_NEXT, IDC_PAUSE, IDC_STOP, IDC_VOL,
@@ -1220,7 +1220,7 @@ static void RequestPlayCur(void)
     char url[1024];
     if (g_fileMode) { TsReset(); Ac4Stop(); WToUtf8(g_file, url, sizeof url); }
     else if (RecConvTap(g_ch[g_cur].url)) { Ac4Stop(); TsPlayUrl(g_ch[g_cur].url, url, sizeof url); }  /* enregistrement converti en cours */
-    else if (Ac4PlayUrl(&g_ch[g_cur], url, sizeof url)) TsReset();     /* son AC-4 : relais ffmpeg */
+    else if (Ac4PlayUrl(&g_acR[0], &g_ch[g_cur], url, sizeof url)) TsReset();     /* son AC-4 : relais ffmpeg */
     else TsPlayUrl(g_ch[g_cur].url, url, sizeof url);      /* direct, ou via le différé */
     EnterCriticalSection(&g_cs);
     g_req.has = 1; g_req.stop = 0; g_req.caching = C.caching;
@@ -2236,7 +2236,7 @@ static void OnVlcEvent(int type, int val)
         } else if (!g_userStopped && !g_fileMode && g_cur >= 0 && g_retries < (DeadIptv() ? 0 : 5)) {
             wchar_t t[96]; swprintf(t, 96, TR(L"%ls — nouvelle tentative…"), type == EV_Error ? TR(L"Erreur de lecture") : TR(L"Flux interrompu"));
             wchar_t why[400];
-            if (g_acOn && Ac4FailText(why, 400)) {        /* relais AC-4 : la cause donnée par ffmpeg */
+            if (g_acOn && Ac4FailText(&g_acR[0], why, 400)) {        /* relais AC-4 : la cause donnée par ffmpeg */
                 wchar_t m[520]; swprintf(m, 520, L"%ls\n%ls", why, t);
                 SetState(why); SetHostMsg(m);
             } else { SetState(t); SetHostMsg(t); }
@@ -2249,7 +2249,7 @@ static void OnVlcEvent(int type, int val)
                 SetEvent(g_wake);
             }
             wchar_t why[400];
-            if (g_acOn && Ac4FailText(why, 400)) { SetState(why); SetHostMsg(why); }
+            if (g_acOn && Ac4FailText(&g_acR[0], why, 400)) { SetState(why); SetHostMsg(why); }
             else if (DeadIptv())
                 SetHostMsg(TR(L"Cette chaîne ne répond pas : son flux est peut-être arrêté ou réservé à un autre pays.\nChoisissez une autre chaîne."));
             else SetHostMsg(TR(L"Impossible de lire cette chaîne.\nVérifiez le tuner / la playlist, ou augmentez le cache dans ⚙ Paramètres."));
@@ -2956,6 +2956,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         case TMR_SCHED: SchedTick(); break;
         case TMR_TS: TsTick(); break;
         case TMR_AC4: Ac4Check(); break;
+        case TMR_PIPAC4: PipAc4(); break;
         case TMR_UPDCHECK:
             SetTimer(h, TMR_UPDCHECK, 12u * 3600u * 1000u, NULL);   /* puis toutes les 12 h */
             if (C.updCheck) UpdCheck(0);
@@ -3691,6 +3692,7 @@ static void SettingsCommand(HWND h, int id, int code)
         if (Button_GetCheck(U.ac4Chk) == BST_CHECKED && !Ac4Installed()) { Button_SetCheck(U.ac4Chk, BST_UNCHECKED); Ac4Download(); break; }
         C.ac4 = Button_GetCheck(U.ac4Chk) == BST_CHECKED; SaveConfig();
         if (!g_fileMode && g_cur >= 0 && g_cur < g_nch && Ac4Known(g_ch[g_cur].key) && (g_playing || g_paused)) RequestPlayCur();
+        if (g_pipOn && PipHasSound() && g_pipCh < g_nch && Ac4Known(g_ch[g_pipCh].key)) PipRequest(0);
         Ac4SettingsInfo();
         break;
     case IDS_AC4DL: Ac4Download(); break;

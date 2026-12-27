@@ -184,6 +184,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     private var autoDiscoverTried = false
     private var afterLoadOSD: String?
     private var ac4URL = ""
+    private var pipAc4Timer: Timer?
     // Pause en différé (↔ src/timeshift.h)
     let timeshift = Timeshift()
     private var tsOn = false                   // l'image principale lit via le différé
@@ -891,6 +892,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
     /** Option AC-4 changée (Paramètres, téléchargement) : la chaîne en cours change de mode si besoin. */
     func ac4SettingsChanged() {
+        if soundOnPip, let pc = pipChannel, Ac4Manager.shared.wants(pc.url) != Ac4Manager.shared.pipActive { playPip(pc) }
         guard let ch = current, !stopped, Ac4Manager.shared.wants(ch.url) != Ac4Manager.shared.active else { return }
         play(ch)
     }
@@ -1296,7 +1298,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
                 NSMenu.popUpContextMenu(self.pipMenu(), with: e, for: p.view)
             }
             p.onRetry = { [weak self] n in self?.showOSD(L("pip_title") + " — " + L("retrying", n)) }
-            p.onFailed = { [weak self] in self?.showOSD(L("cannot_play", self?.pipChannel?.name ?? ""), seconds: 10) }
+            p.onFailed = { [weak self] in
+                self?.showOSD(Ac4Manager.shared.pipFailText ?? L("cannot_play", self?.pipChannel?.name ?? ""), seconds: 10)
+            }
             p.onTracksChanged = { [weak self, weak p] in
                 guard let self = self, let p = p, self.soundOnPip else { return }
                 Tracks.applyPrefs(p)
@@ -1320,11 +1324,44 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         Prefs.pipOn = true
         Prefs.pipLast = ch.url
         pip?.rebuildIfNeeded()
-        pip?.play(ch.url)
+        playPip(ch)
         applyVolumes()
         layoutVideo()
         if sideOn { fitApply() }
         pipListChanged()
+    }
+
+    /** Encart : flux direct, ou relais ffmpeg si on l'écoute et que son son est en AC-4 ; détection 4 s plus tard. */
+    private func playPip(_ ch: Channel) {
+        let a = Ac4Manager.shared
+        var u = ch.url
+        if soundOnPip { u = a.pipURL(for: ch.url, name: ch.name) } else { a.stopPip() }
+        pip?.play(u)
+        pipAc4Timer?.invalidate()
+        pipAc4Timer = Timer.scheduledTimer(timeInterval: 4, target: self, selector: #selector(pipAc4Check),
+                                           userInfo: nil, repeats: false)
+    }
+
+    /** Encart quelques secondes après son image, et quand on lui donne le son : AC-4 → relu par ffmpeg.
+        Pas écouté : rien à convertir. */
+    @objc private func pipAc4Check() {
+        pipAc4Timer?.invalidate()
+        pipAc4Timer = nil
+        let a = Ac4Manager.shared
+        guard !a.pipActive, let p = pip, let ch = pipChannel, p.isPlaying else { return }
+        if !a.isKnown(ch.url) {
+            let t = p.trackCodecs()
+            guard Ac4.needsRelay(videoTracks: t.video, audioCodecs: t.audio) else { return }
+            a.log.write("pistes de « \(ch.name) » (encart) : \(p.trackSummary()) → AUCUN son lisible : chaîne notée AC-4")
+            a.remember(ch.url)
+        }
+        guard soundOnPip else { return }
+        if a.wants(ch.url) {
+            showOSD(L("ac4_converting"))
+            playPip(ch)
+        } else {
+            showOSD(L("ac4_unplayable"), seconds: 8)
+        }
     }
 
     /** Deux images de même taille côte à côte (pas quand l'image principale est dans sa fenêtre flottante). */
@@ -1358,7 +1395,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     /** forget : fermé par l'utilisateur, il ne sera pas rouvert au démarrage. */
     func closePip(forget: Bool = true) {
         if forget { Prefs.pipOn = false }
+        pipAc4Timer?.invalidate()
+        pipAc4Timer = nil
         pip?.close()
+        Ac4Manager.shared.stopPip()
         pip?.view.removeFromSuperview()
         pipBar.removeFromSuperview()
         pip = nil
@@ -1376,20 +1416,21 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         applyVolumes()
         pipListChanged()
         showOSD(sideOn ? L(toPip ? "side_sound_right" : "side_sound_left") : toPip ? L("pip_sound_pip") : L("pip_sound_main"))
+        if toPip { pipAc4Check() }
     }
 
     /** Inverse les chaînes de l'image principale et de l'encart. */
     func swapPip() {
-        guard let p = pip, let pc = pipChannel, let mc = current else { return }
-        p.play(mc.url)
+        guard pip != nil, let pc = pipChannel, let mc = current else { return }
+        soundOnPip = false
         pipChannel = mc
+        playPip(mc)
         pipBar.setName(mc.label)
         Prefs.pipLast = mc.url
         previousURL = mc.url
         current = pc
         playMain(pc.url)
         Prefs.lastChannel = pc.url
-        soundOnPip = false
         applyVolumes()
         pipListChanged()
         updateTitle()

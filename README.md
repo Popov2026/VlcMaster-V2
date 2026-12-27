@@ -94,7 +94,8 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
   - une chaîne dont VLC ne lit aucune piste son (image présente) est repérée au bout de 4 s, retenue, puis relue par ffmpeg :
     image copiée telle quelle, son converti en AC-3 (toutes les langues), servi à libVLC par un petit serveur local ;
   - sans l'option, un message indique comment avoir le son ; décocher la case revient à VLC seul ;
-  - image principale seulement (pas le PIP), sans pause en différé sur ces chaînes ; journal du dernier relais :
+  - seconde image (encart ou côte à côte) : son converti seulement quand on l'écoute ; elle redémarre alors une fois ;
+  - pas de pause en différé sur ces chaînes ; journal du dernier relais :
     `%TEMP%\HomeRunPlayer-ffmpeg.log`. Le décodeur AC-4 de librempeg n'est pas un décodeur Dolby officiel.
   - **journaux** (bouton *Journaux AC-4…*) : `%TEMP%\HomeRunPlayer-ac4.log` (pistes vues, relais, lancement de ffmpeg,
     octets relayés, code de sortie, événements de libVLC, téléchargement) et `%TEMP%\HomeRunPlayer-ffmpeg.log` (ffmpeg en
