@@ -44,9 +44,13 @@ static void PipRequest(int stop)
         return;
     }
     if (!g_mp2) return;
+    /* son AC-4 : converti seulement si c'est le PIP qu'on écoute */
+    char relay[64] = "";
+    if (stop || !PipHasSound() || g_pipCh >= g_nch) Ac4StopR(&g_acR[1]);
+    else Ac4PlayUrl(&g_acR[1], &g_ch[g_pipCh], relay, sizeof relay);
     EnterCriticalSection(&g_cs);
     g_req2.has = 1; g_req2.stop = stop; g_req2.caching = C.caching;
-    if (!stop && g_pipCh >= 0 && g_pipCh < g_nch) memcpy(g_req2.url, g_ch[g_pipCh].url, sizeof g_req2.url);
+    if (!stop && g_pipCh >= 0 && g_pipCh < g_nch) snprintf(g_req2.url, sizeof g_req2.url, "%s", relay[0] ? relay : g_ch[g_pipCh].url);
     strncpy(g_req2.hw, HW_OPTS[C.hw].val, sizeof g_req2.hw - 1);
     LeaveCriticalSection(&g_cs);
     SetEvent(g_wake);
@@ -131,7 +135,7 @@ static void PipPlay(int ch)
     if (opened && C.pipSide) SideLayout();
     g_pipCh = ch; C.pipKey = g_ch[ch].key;
     g_pipPlaying = 0; g_pipRetries = 0;
-    KillTimer(g_main, TMR_PIPRETRY);
+    KillTimer(g_main, TMR_PIPRETRY); KillTimer(g_main, TMR_PIPAC4);
     swprintf(g_pipMsg, 200, TR(L"Ouverture de « %ls »…"), g_ch[ch].name);
     wcscpy(g_pipState, TR(L"Ouverture…"));
     PipPlace();
@@ -147,7 +151,7 @@ static void PipOff(void)
     if (!g_pipOn) { PipSyncButton(); return; }
     int side = SideOn();
     g_pipOn = 0; C.pip = 0; g_pipActive = 0; g_pipPlaying = 0;
-    KillTimer(g_main, TMR_PIPRETRY);
+    KillTimer(g_main, TMR_PIPRETRY); KillTimer(g_main, TMR_PIPAC4);
     PipRequest(1);
     g_pdArm = g_pdOn = 0;
     if (g_pip) ShowWindow(g_pip, SW_HIDE);
@@ -213,6 +217,7 @@ static void PipSetActive(int a)
     swprintf(t, 200, a ? TR(L"Son : PIP — %ls") : TR(L"Son : image principale — %ls"), ch >= 0 && ch < g_nch ? g_ch[ch].name : L"");
     PipRefresh();
     Flash(t);
+    if (a) PipAc4();
 }
 
 /* Échange des deux chaînes ; le son suit l'image qu'il accompagnait. */
@@ -264,6 +269,7 @@ static void OnPipEvent(int type, int val)
         wcscpy(g_pipState, TR(L"En lecture"));
         ApplyAudio(); ApplyVideoOpts();
         if (PipHasSound()) SetTimer(g_main, TMR_TRACKS, 1500, NULL);
+        if (!g_engine && !g_acR[1].on) SetTimer(g_main, TMR_PIPAC4, 4000, NULL);     /* son AC-4 (ATSC 3.0) ? */
         EnumChildWindows(g_pipVid, DisableProc, 0);
         break;
     case EV_Vout:
@@ -280,6 +286,7 @@ static void OnPipEvent(int type, int val)
             swprintf(g_pipMsg, 200, TR(L"%ls — nouvelle tentative…"), type == EV_Error ? TR(L"Erreur de lecture") : TR(L"Flux interrompu"));
             SetTimer(g_main, TMR_PIPRETRY, 2000u * (unsigned)g_pipRetries, NULL);
         } else wcscpy(g_pipMsg, TR(L"Impossible de lire cette chaîne en PIP\n(tuner libre ?)"));
+        if (g_acR[1].on) Ac4FailText(&g_acR[1], g_pipMsg, 200);        /* la cause donnée par ffmpeg */
         wcscpy(g_pipState, type == EV_Error ? TR(L"Erreur de lecture") : TR(L"Fin du flux"));
         break;
     }

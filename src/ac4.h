@@ -10,7 +10,7 @@
  *    ([AC4]) puis relue par un relais : ffmpeg lit le flux du tuner, garde l'image telle quelle et
  *    convertit le son en AC-3 ; un petit serveur HTTP local (127.0.0.1) passe le résultat à libVLC ;
  *  - option désactivée ou ffmpeg absent : message expliquant comment avoir le son.
- * Image principale seulement (pas le PIP) ; la pause en différé n'est pas utilisée sur ces chaînes.
+ * Un relais par image (g_acR) ; celui du PIP ne démarre que si on lui donne le son.  La pause en différé n'est pas utilisée sur ces chaînes.
  * ffmpeg tourne dans un « job » Windows : il s'arrête avec l'appli, même en cas de plantage.
  * Journaux (⚙ Paramètres › Moteur › Journaux AC-4) :
  *  - %TEMP%\HomeRunPlayer-ac4.log : ce que fait l'appli (détection et pistes vues, adresse du relais,
@@ -25,18 +25,23 @@
 #define AC4_ZIP_SHA  "b52efb11c8528dde37a9064c69af9440fec063eb96f5a35123ee7da4b6aafe37"   /* zip du workflow ffmpeg-ac4.yml (exécution 47651251226, avec les filtres de conversion) */
 
 static wchar_t  g_acDir[MAX_PATH];           /* dossier de ffmpeg.exe */
-static int      g_acOn;                      /* image principale lue par le relais */
 static int      g_acBusy;                    /* téléchargement en cours */
 static SOCKET   g_acLsn = INVALID_SOCKET;
 static int      g_acPort;
-static LONG     g_acGen;
-static char     g_acSrc[1024];
-static HANDLE   g_acJob, g_acProc;           /* processus ffmpeg en cours (g_acCs) */
+static HANDLE   g_acJob;
+typedef struct {                             /* relais d'une image */
+    const char *path, *label;                /* « GET /<path>/<gen> » ; précision pour le journal */
+    int     on;                              /* image lue par le relais */
+    LONG    gen;
+    char    src[1024];
+    HANDLE  proc;                            /* ffmpeg en cours (g_acCs) */
+    wchar_t err[400];                        /* dernière erreur utile de ffmpeg (fin de relais) */
+} Ac4Relay;
+static Ac4Relay g_acR[2] = { { .path = "ac4", .label = "" }, { .path = "ac4pip", .label = " du PIP" } };
+#define g_acOn g_acR[0].on                   /* image principale lue par le relais */
 static CRITICAL_SECTION g_acCs;
 static CRITICAL_SECTION g_acLogCs;
 static wchar_t  g_acLog[MAX_PATH], g_acFfLog[MAX_PATH];   /* journaux de l'appli et de ffmpeg */
-static wchar_t  g_acLastErr[400];          /* dernière erreur utile de ffmpeg (fin de relais) */
-static DWORD    g_acLastExit = (DWORD)-1;  /* code de sortie du dernier ffmpeg */
 
 /* Ajoute une ligne horodatée au journal de l'appli (UTF-8). */
 static void Ac4Log(const char *fmt, ...)
@@ -100,10 +105,10 @@ static void Ac4LastFfError(wchar_t *o, int cap)
 }
 
 /* Texte à afficher quand la lecture par le relais échoue ; 0 si rien de connu. */
-static int Ac4FailText(wchar_t *o, int cap)
+static int Ac4FailText(const Ac4Relay *r, wchar_t *o, int cap)
 {
-    if (!g_acLastErr[0]) return 0;
-    swprintf(o, (size_t)cap, L"%ls", g_acLastErr);
+    if (!r->err[0]) return 0;
+    swprintf(o, (size_t)cap, L"%ls", r->err);
     return 1;
 }
 
@@ -126,26 +131,27 @@ static void Ac4Remember(unsigned long long key)
 }
 
 /* Arrête le ffmpeg en cours (zapping, arrêt, fermeture). */
-static void Ac4Kill(void)
+static void Ac4Kill(Ac4Relay *r)
 {
     EnterCriticalSection(&g_acCs);
-    if (g_acProc) { TerminateProcess(g_acProc, 0); CloseHandle(g_acProc); g_acProc = NULL; }
+    if (r->proc) { TerminateProcess(r->proc, 0); CloseHandle(r->proc); r->proc = NULL; }
     LeaveCriticalSection(&g_acCs);
 }
 
-static void Ac4Stop(void)
+static void Ac4StopR(Ac4Relay *r)
 {
-    if (!g_acOn) return;
-    Ac4Log("relais arrêté (zapping vers une chaîne normale, arrêt ou fichier)");
-    g_acOn = 0;
-    InterlockedIncrement(&g_acGen);
-    Ac4Kill();
+    if (!r->on) return;
+    Ac4Log("relais%s arrêté (zapping vers une chaîne normale, arrêt ou fichier)", r->label);
+    r->on = 0;
+    InterlockedIncrement(&r->gen);
+    Ac4Kill(r);
 }
+static void Ac4Stop(void) { Ac4StopR(&g_acR[0]); }
 
 /* Lance ffmpeg sur src ; renvoie l'extrémité de lecture de sa sortie (MPEG-TS), ou NULL.
-   proc = NULL : ffmpeg du relais (g_acProc, un seul à la fois) ; sinon le processus est rendu à
+   r : ffmpeg de ce relais (r->proc, un seul à la fois) ; NULL : le processus est rendu dans proc à
    l'appelant (enregistrement converti, record.h), qui l'arrête et le ferme lui-même. */
-static HANDLE Ac4SpawnEx(const char *src, HANDLE *proc)
+static HANDLE Ac4SpawnEx(const char *src, Ac4Relay *r, HANDLE *proc)
 {
     SECURITY_ATTRIBUTES sa = { sizeof sa, NULL, TRUE };
     HANDLE rd = NULL, wr = NULL;
@@ -175,44 +181,44 @@ static HANDLE Ac4SpawnEx(const char *src, HANDLE *proc)
     if (!ok) {
         DWORD e = GetLastError(); char c8[2400];
         Ac4Log("ÉCHEC du lancement de ffmpeg (CreateProcess, erreur %lu) : %s", e, Ac4U8(cmd, c8, sizeof c8));
-        swprintf(g_acLastErr, 400, TR(L"Son AC-4 : ffmpeg n'a pas pu démarrer (%ls)"), L"CreateProcess");
-        { wchar_t t[64]; swprintf(t, 64, L"CreateProcess %lu", e);
-          swprintf(g_acLastErr, 400, TR(L"Son AC-4 : ffmpeg n'a pas pu démarrer (%ls)"), t); }
+        if (r) { wchar_t t[64]; swprintf(t, 64, L"CreateProcess %lu", e);
+          swprintf(r->err, 400, TR(L"Son AC-4 : ffmpeg n'a pas pu démarrer (%ls)"), t); }
         CloseHandle(rd); return NULL;
     }
     { char c8[2400]; Ac4Log("ffmpeg lancé, pid %lu : %s", pi.dwProcessId, Ac4U8(cmd, c8, sizeof c8)); }
     if (g_acJob) AssignProcessToJobObject(g_acJob, pi.hProcess);
     ResumeThread(pi.hThread); CloseHandle(pi.hThread);
-    if (proc) { *proc = pi.hProcess; return rd; }
+    if (!r) { *proc = pi.hProcess; return rd; }
     EnterCriticalSection(&g_acCs);
-    if (g_acProc) { TerminateProcess(g_acProc, 0); CloseHandle(g_acProc); }
-    g_acProc = pi.hProcess;
+    if (r->proc) { TerminateProcess(r->proc, 0); CloseHandle(r->proc); }
+    r->proc = pi.hProcess;
     LeaveCriticalSection(&g_acCs);
     return rd;
 }
 
-/* Une connexion de libVLC : « GET /ac4/<gen> », puis le flux converti jusqu'à la fin ou au zapping. */
+/* Une connexion de libVLC : « GET /ac4/<gen> » (ac4pip : PIP), puis le flux converti jusqu'à la fin ou au zapping. */
 static DWORD WINAPI Ac4Client(LPVOID pv)
 {
     SOCKET s = (SOCKET)(UINT_PTR)pv;
-    char req[1024]; int n = 0, r;
-    while (n < (int)sizeof req - 1 && (r = recv(s, req + n, (int)sizeof req - 1 - n, 0)) > 0) {
-        n += r; req[n] = 0;
+    char req[1024]; int n = 0, k0;
+    while (n < (int)sizeof req - 1 && (k0 = recv(s, req + n, (int)sizeof req - 1 - n, 0)) > 0) {
+        n += k0; req[n] = 0;
         if (strstr(req, "\r\n\r\n")) break;
     }
     req[n] = 0;
     long gen = -1;
+    Ac4Relay *r = &g_acR[!strncmp(req, "GET /ac4pip/", 12)];
     { char l1[200]; int i = 0; while (req[i] && req[i] != '\r' && req[i] != '\n' && i < 199) { l1[i] = req[i]; i++; } l1[i] = 0;
-      Ac4Log("connexion de libVLC : « %s » (génération attendue %ld)", l1, g_acGen); }
-    if (sscanf(req, "GET /ac4/%ld", &gen) != 1 || gen != g_acGen) {
+      Ac4Log("connexion de libVLC : « %s » (génération attendue %ld)", l1, r->gen); }
+    if (sscanf(req, "GET /%*[a-z0-9]/%ld", &gen) != 1 || gen != r->gen) {
         Ac4Log("  → 404 (ancienne génération ou requête inconnue)");
         static const char nf[] = "HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\n\r\n";
         send(s, nf, (int)sizeof nf - 1, 0); closesocket(s); return 0;
     }
     char src[1024];
-    EnterCriticalSection(&g_acCs); memcpy(src, g_acSrc, sizeof src); LeaveCriticalSection(&g_acCs);
+    EnterCriticalSection(&g_acCs); memcpy(src, r->src, sizeof src); LeaveCriticalSection(&g_acCs);
     Ac4Log("  source : %s", src);
-    HANDLE out = Ac4SpawnEx(src, NULL);
+    HANDLE out = Ac4SpawnEx(src, r, NULL);
     if (!out) {
         Ac4Log("  → 503 (ffmpeg non lancé)");
         static const char er[] = "HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n";
@@ -223,7 +229,7 @@ static DWORD WINAPI Ac4Client(LPVOID pv)
     const char *why = "réponse 200 non envoyée à libVLC";
     HANDLE proc = NULL;
     EnterCriticalSection(&g_acCs);
-    if (g_acProc) DuplicateHandle(GetCurrentProcess(), g_acProc, GetCurrentProcess(), &proc, 0, FALSE, DUPLICATE_SAME_ACCESS);
+    if (r->proc) DuplicateHandle(GetCurrentProcess(), r->proc, GetCurrentProcess(), &proc, 0, FALSE, DUPLICATE_SAME_ACCESS);
     LeaveCriticalSection(&g_acCs);
     if (send(s, ok, (int)sizeof ok - 1, 0) > 0) {
         char *buf = (char *)malloc(188 * 1024);
@@ -231,7 +237,7 @@ static DWORD WINAPI Ac4Client(LPVOID pv)
         why = "fin de la sortie de ffmpeg (ffmpeg arrêté)";
         for (;;) {
             if (!buf) { why = "mémoire insuffisante"; break; }
-            if (gen != g_acGen) { why = "zapping (nouvelle génération)"; break; }
+            if (gen != r->gen) { why = "zapping (nouvelle génération)"; break; }
             if (!ReadFile(out, buf, 188 * 1024, &rd, NULL) || !rd) break;
             if (!total) Ac4Log("  premiers octets de ffmpeg après %llu ms", GetTickCount64() - t0);
             total += rd;
@@ -243,20 +249,19 @@ static DWORD WINAPI Ac4Client(LPVOID pv)
         free(buf);
     }
     CloseHandle(out);
-    int mine = gen == g_acGen;
+    int mine = gen == r->gen;
     if (!mine && !strncmp(why, "fin de la sortie", 16)) why = "zapping (ffmpeg arrêté par l'appli)";
-    if (mine) Ac4Kill();
+    if (mine) Ac4Kill(r);
     DWORD code = (DWORD)-1;
     if (proc) { WaitForSingleObject(proc, 2000); GetExitCodeProcess(proc, &code); CloseHandle(proc); }
     Ac4Log("  relais terminé : %s ; %llu Ko en %llu s ; code de sortie de ffmpeg %ld", why, total / 1024,
            (GetTickCount64() - t0) / 1000, (long)code);
     if (mine && !strncmp(why, "fin de la sortie", 16)) {          /* ffmpeg s'est arrêté tout seul : cause pour l'écran */
         wchar_t e[300]; Ac4LastFfError(e, 300);
-        g_acLastExit = code;
         if (!e[0]) swprintf(e, 300, L"code %ld", (long)code);
         else if (code != (DWORD)-1 && code != 0) { size_t l = wcslen(e); swprintf(e + l, 300 - l, L" (code %ld)", (long)code); }
-        swprintf(g_acLastErr, 400, TR(L"Son AC-4 : ffmpeg s'est arrêté — %ls"), e);
-        char e8[900]; Ac4Log("  erreur affichée : %s", Ac4U8(g_acLastErr, e8, sizeof e8));
+        swprintf(r->err, 400, TR(L"Son AC-4 : ffmpeg s'est arrêté — %ls"), e);
+        char e8[900]; Ac4Log("  erreur affichée : %s", Ac4U8(r->err, e8, sizeof e8));
     }
     closesocket(s);
     return 0;
@@ -295,16 +300,16 @@ static int Ac4ServerUp(void)
 }
 
 /* Cette chaîne passe-t-elle par le relais ?  Si oui, out reçoit l'adresse locale à donner à libVLC. */
-static int Ac4PlayUrl(const Channel *c, char *out, size_t cap)
+static int Ac4PlayUrl(Ac4Relay *r, const Channel *c, char *out, size_t cap)
 {
-    if (!C.ac4 || g_engine || !Ac4Installed() || !Ac4Known(c->key) || !Ac4ServerUp()) { Ac4Stop(); return 0; }
-    EnterCriticalSection(&g_acCs); snprintf(g_acSrc, sizeof g_acSrc, "%s", c->url); LeaveCriticalSection(&g_acCs);
-    long gen = InterlockedIncrement(&g_acGen);
-    Ac4Kill();
-    g_acOn = 1;
-    g_acLastErr[0] = 0;
-    { char n8[300]; Ac4Log("relais pour « %s » (%s) : génération %ld, http://127.0.0.1:%d/ac4/%ld", Ac4U8(c->name, n8, sizeof n8), c->url, gen, g_acPort, gen); }
-    snprintf(out, cap, "http://127.0.0.1:%d/ac4/%ld", g_acPort, gen);
+    if (!C.ac4 || g_engine || !Ac4Installed() || !Ac4Known(c->key) || !Ac4ServerUp()) { Ac4StopR(r); return 0; }
+    EnterCriticalSection(&g_acCs); snprintf(r->src, sizeof r->src, "%s", c->url); LeaveCriticalSection(&g_acCs);
+    long gen = InterlockedIncrement(&r->gen);
+    Ac4Kill(r);
+    r->on = 1;
+    r->err[0] = 0;
+    snprintf(out, cap, "http://127.0.0.1:%d/%s/%ld", g_acPort, r->path, gen);
+    { char n8[300]; Ac4Log("relais%s pour « %s » (%s) : génération %ld, %s", r->label, Ac4U8(c->name, n8, sizeof n8), c->url, gen, out); }
     return 1;
 }
 
@@ -320,13 +325,11 @@ static int Ac4AudioCodecOk(uint32_t f)
     return 0;
 }
 
-/* Appelée quelques secondes après le début de la lecture d'une chaîne (TMR_AC4). */
-static void Ac4Check(void)
+/* Le lecteur mp a une image et aucune piste son lisible : la chaîne c est notée AC-4 (1). */
+static int Ac4Detect(libvlc_media_player_t *mp, const Channel *c)
 {
-    KillTimer(g_main, TMR_AC4);
-    if (g_acOn || g_fileMode || g_engine || g_vlcState != 1 || !g_playing || g_cur < 0 || g_cur >= g_nch) return;
-    libvlc_media_t *m = p_libvlc_media_player_get_media(g_mp);
-    if (!m) return;
+    libvlc_media_t *m = p_libvlc_media_player_get_media(mp);
+    if (!m) return 0;
     libvlc_media_track_t **tr = NULL;
     unsigned n = p_libvlc_media_tracks_get(m, &tr);
     int video = 0, audioOk = 0;
@@ -340,20 +343,46 @@ static void Ac4Check(void)
                                    tr[i]->i_type == 0 ? "audio" : tr[i]->i_type == 1 ? "vidéo" : tr[i]->i_type == 2 ? "texte" : "?", fc,
                                    tr[i]->psz_language ? "/" : "", tr[i]->psz_language ? tr[i]->psz_language : "");
     }
-    { char n8[300]; Ac4Log("pistes de « %s » : %s → %s", Ac4U8(g_ch[g_cur].name, n8, sizeof n8), n ? seen : "(aucune)",
+    { char n8[300]; Ac4Log("pistes de « %s » : %s → %s", Ac4U8(c->name, n8, sizeof n8), n ? seen : "(aucune)",
                           !video ? "pas d'image, rien à faire" : audioOk ? "son lisible par VLC" : "AUCUN son lisible : chaîne notée AC-4"); }
     if (tr) p_libvlc_media_tracks_release(tr, n);
     p_libvlc_media_release(m);
-    if (!video || audioOk) return;
-    Ac4Remember(g_ch[g_cur].key);
-    if (C.ac4 && Ac4Installed()) { Flash(TR(L"Son AC-4 : conversion par ffmpeg…")); g_tsWhy = "son AC-4 détecté : relais ffmpeg"; RequestPlayCur(); }
-    else {
+    if (!video || audioOk) return 0;
+    Ac4Remember(c->key);
+    return 1;
+}
+
+/* Option désactivée ou ffmpeg absent : comment avoir le son. */
+static void Ac4Unplayable(void)
+{
         wcsncpy(g_flash, TR(L"Son AC-4 (ATSC 3.0) illisible par VLC : voir ⚙ Paramètres › Moteur"), 95);
         g_flash[95] = 0;
         g_flashUntil = GetTickCount() + 8000;
         SetTimer(g_main, TMR_FLASH, 8100, NULL);
         UpdateStatus(); ShowHud();
-    }
+}
+
+/* Appelée quelques secondes après le début de la lecture d'une chaîne (TMR_AC4). */
+static void Ac4Check(void)
+{
+    KillTimer(g_main, TMR_AC4);
+    if (g_acOn || g_fileMode || g_engine || g_vlcState != 1 || !g_playing || g_cur < 0 || g_cur >= g_nch) return;
+    if (!Ac4Detect(g_mp, &g_ch[g_cur])) return;
+    if (C.ac4 && Ac4Installed()) { Flash(TR(L"Son AC-4 : conversion par ffmpeg…")); g_tsWhy = "son AC-4 détecté : relais ffmpeg"; RequestPlayCur(); }
+    else Ac4Unplayable();
+}
+
+static void PipRequest(int stop);            /* pip.h */
+/* PIP : quelques secondes après son image (TMR_PIPAC4) et quand on lui donne le son.  Son AC-4 : relu par le relais. */
+static void PipAc4(void)
+{
+    KillTimer(g_main, TMR_PIPAC4);
+    if (g_acR[1].on || g_engine || !g_mp2 || !g_pipOn || !g_pipPlaying || g_pipCh < 0 || g_pipCh >= g_nch) return;
+    const Channel *c = &g_ch[g_pipCh];
+    if (!Ac4Known(c->key) && !Ac4Detect(g_mp2, c)) return;
+    if (!PipHasSound()) return;              /* pas écouté : rien à convertir */
+    if (C.ac4 && Ac4Installed()) { Flash(TR(L"Son AC-4 : conversion par ffmpeg…")); PipRequest(0); }
+    else Ac4Unplayable();
 }
 
 /* ------------------------------------------------------------------ */
@@ -473,6 +502,7 @@ static void OnAc4Dl(Ac4DlResult *r)
         C.ac4 = 1; SaveConfig();
         /* chaîne AC-4 en cours : elle reprend tout de suite avec le son */
         if (!g_fileMode && g_cur >= 0 && g_cur < g_nch && Ac4Known(g_ch[g_cur].key) && (g_playing || g_paused)) RequestPlayCur();
+        PipAc4();
     } else {
         wchar_t m[400]; swprintf(m, 400, TR(L"Téléchargement de ffmpeg AC-4 impossible : %ls"), r->err);
         MessageBoxW(g_set ? g_set : g_main, m, APP_NAME, MB_ICONWARNING);
@@ -514,8 +544,7 @@ static void Ac4Init(void)
 
 static void Ac4Shutdown(void)
 {
-    InterlockedIncrement(&g_acGen);
-    Ac4Kill();
+    for (int i = 0; i < 2; i++) { InterlockedIncrement(&g_acR[i].gen); Ac4Kill(&g_acR[i]); }
     if (g_acLsn != INVALID_SOCKET) { closesocket(g_acLsn); g_acLsn = INVALID_SOCKET; }
 }
 

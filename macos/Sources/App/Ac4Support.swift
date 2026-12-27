@@ -3,7 +3,8 @@ import Darwin
 
 /**
  * Son des chaînes ATSC 3.0 (AC-4) dans l'appli : ffmpeg installé dans Application Support,
- * chaînes repérées, relais (Ac4Relay, cœur) et téléchargement.  Image principale seulement.
+ * chaînes repérées, relais (Ac4Relay, cœur) et téléchargement.  Un relais par image ; celui de l'encart ne
+ * démarre que si on lui donne le son.
  *                                                                              (↔ src/ac4.h)
  */
 @MainActor
@@ -13,8 +14,12 @@ final class Ac4Manager {
     /** ~/Library/Application Support/HomeRun Player/ffmpeg-ac4-2 */
     let dir: URL
     let relay: Ac4Relay
+    /** Relais de l'encart. */
+    private let pipRelay: Ac4Relay
     /** L'image principale passe par le relais. */
     private(set) var active = false
+    /** L'encart passe par le relais. */
+    private(set) var pipActive = false
     /** Téléchargement en cours. */
     private(set) var busy = false
 
@@ -35,6 +40,7 @@ final class Ac4Manager {
         Ac4Log.rotate(ffLogPath)
         log = Ac4Log(path: appLog)
         relay = Ac4Relay(ffmpegPath: dir.appendingPathComponent("ffmpeg").path, logPath: ffLogPath, log: log)
+        pipRelay = Ac4Relay(ffmpegPath: relay.ffmpegPath, logPath: ffLogPath, log: log)
         Ac4Relay.appVersion = Prefs.appVersion
         Ac4Relay.stoppedFormat = L("ac4_ff_stopped")
         Ac4Relay.cannotStartFormat = L("ac4_ff_nostart")
@@ -101,6 +107,7 @@ final class Ac4Manager {
 
     /** Cause de l'échec du relais en cours, si ffmpeg s'est arrêté ou n'a pas démarré. */
     var failText: String? { active ? relay.lastError : nil }
+    var pipFailText: String? { pipActive ? pipRelay.lastError : nil }
 
     var installed: Bool { FileManager.default.isExecutableFile(atPath: relay.ffmpegPath) }
 
@@ -131,8 +138,26 @@ final class Ac4Manager {
         relay.stopRelay()
     }
 
+    /** Même chose pour l'encart, quand c'est lui qu'on écoute. */
+    func pipURL(for url: String, name: String = "") -> String {
+        if wants(url), let r = pipRelay.url(for: url, name: name + " (encart)") {
+            pipActive = true
+            return r
+        }
+        stopPip()
+        return url
+    }
+
+    func stopPip() {
+        guard pipActive else { return }
+        pipActive = false
+        pipRelay.stopRelay()
+    }
+
     func shutdown() {
         active = false
+        pipActive = false
+        pipRelay.shutdown()
         relay.shutdown()
     }
 

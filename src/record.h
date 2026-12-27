@@ -175,7 +175,7 @@ static DWORD WINAPI RecThread(LPVOID pv)
             /* Chaîne AC-4 : ffmpeg lit le tuner, copie l'image et convertit le son en AC-3 (comme le relais),
                et l'appli écrit sa sortie dans le fichier. */
             HANDLE p = NULL;
-            HANDLE rd = Ac4SpawnEx(r->url, &p);
+            HANDLE rd = Ac4SpawnEx(r->url, NULL, &p);
             if (!rd) swprintf(r->err, 160, TR(L"ffmpeg AC-4 n'a pas pu démarrer"));
             else {
                 InterlockedExchangePointer((PVOID volatile *)&r->proc, p);

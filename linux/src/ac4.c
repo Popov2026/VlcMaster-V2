@@ -10,7 +10,7 @@
  *    ~/.config/homerun-player/ac4.ini puis relue par un relais : ffmpeg lit le flux du tuner, garde l'image telle
  *    quelle et convertit le son en AC-3 ; un petit serveur HTTP local (127.0.0.1) passe le résultat à libVLC ;
  *  - option désactivée ou ffmpeg absent : message expliquant comment avoir le son.
- * Image principale seulement (pas le PIP).  ffmpeg reçoit SIGKILL si l'appli meurt (PR_SET_PDEATHSIG).
+ * Un relais par image (rl) ; celui de l'encart ne démarre que si on lui donne le son.  ffmpeg reçoit SIGKILL si l'appli meurt (PR_SET_PDEATHSIG).
  * Journaux (⚙ Paramètres › Lecture › Journaux AC-4…), dans $XDG_RUNTIME_DIR (sinon le dossier temporaire),
  * bornés à 4 Mo (l'ancien gardé en .old) — comme ac4.h de Windows :
  *  - HomeRunPlayer-ac4.log : ce que fait l'appli, horodaté à la milliseconde (détection et pistes vues, adresse du
@@ -43,14 +43,19 @@
 #define AC4_PKG_SHA "e1aa87f1623a9fbd4de61e3ae19fd6cdd67ae66fd550e284c0cd0feda7469a30"   /* run 47651248620 (filtres de conversion) */
 
 static char *ac4_dir;                     /* dossier de ffmpeg */
-static gboolean ac4_on;                   /* image principale lue par le relais */
 static gboolean ac4_busy;                 /* téléchargement en cours */
 static int lsn = -1, lsn_port;
-static gint gen;                          /* génération : les vieilles connexions sont refusées */
-static GMutex mu;                         /* src, proc */
-static char *src;
-static GSubprocess *proc;
-static guint check_id;
+static GMutex mu;                         /* src, proc, err */
+typedef struct {                          /* relais d'une image */
+    const char *path, *label;             /* « GET /<path>/<gen> » ; précision pour le journal */
+    gboolean on;                          /* image lue par le relais */
+    gint gen;                             /* génération : les vieilles connexions sont refusées */
+    char *src;
+    GSubprocess *proc;
+    char *err;                            /* cause du dernier échec, pour l'écran */
+    guint check_id;                       /* détection en attente */
+} Relay;
+static Relay rl[2] = { { .path = "ac4", .label = "" }, { .path = "ac4pip", .label = " de l'encart" } };
 
 /* ---- état ---------------------------------------------------------------- */
 static char *ffmpeg_path(void) { return g_build_filename(ac4_dir, "ffmpeg", NULL); }
@@ -107,7 +112,6 @@ gboolean ac4_known(const char *url) { return url && known(url); }
    l'ancien est renommé en .old. */
 static GMutex logmu;
 static char *app_log, *ff_log;
-static char *last_err;                    /* cause du dernier échec du relais, pour l'écran (mu) */
 
 static char *rt_path(const char *name)
 {
@@ -147,18 +151,19 @@ void ac4_log(const char *fmt, ...)
     g_free(m);
 }
 
-static void set_last_err(char *s)         /* prend s */
+static void set_err(Relay *r, char *s)    /* prend s */
 {
     g_mutex_lock(&mu);
-    g_free(last_err);
-    last_err = s;
+    g_free(r->err);
+    r->err = s;
     g_mutex_unlock(&mu);
 }
 
-char *ac4_fail_text(void)
+char *ac4_fail_text(gboolean pip)
 {
+    Relay *r = &rl[!!pip];
     g_mutex_lock(&mu);
-    char *s = last_err && *last_err ? g_strdup(last_err) : NULL;
+    char *s = r->err && *r->err ? g_strdup(r->err) : NULL;
     g_mutex_unlock(&mu);
     return s;
 }
@@ -182,11 +187,11 @@ static char *ff_log_tail(void)
 }
 
 /* ---- relais ffmpeg --------------------------------------------------------- */
-static void kill_proc(void)
+static void kill_proc(Relay *r)
 {
     g_mutex_lock(&mu);
-    GSubprocess *p = proc;
-    proc = NULL;
+    GSubprocess *p = r->proc;
+    r->proc = NULL;
     g_mutex_unlock(&mu);
     if (p) {
         g_subprocess_force_exit(p);
@@ -195,14 +200,15 @@ static void kill_proc(void)
     }
 }
 
-void ac4_stop(void)
+void ac4_stop(gboolean pip)
 {
-    if (check_id) { g_source_remove(check_id); check_id = 0; }
-    if (!ac4_on) return;
-    ac4_log("relais arrêté (zapping vers une chaîne normale, arrêt ou fichier)");
-    ac4_on = FALSE;
-    g_atomic_int_inc(&gen);
-    kill_proc();
+    Relay *r = &rl[!!pip];
+    if (r->check_id) { g_source_remove(r->check_id); r->check_id = 0; }
+    if (!r->on) return;
+    ac4_log("relais%s arrêté (zapping vers une chaîne normale, arrêt ou fichier)", r->label);
+    r->on = FALSE;
+    g_atomic_int_inc(&r->gen);
+    kill_proc(r);
 }
 
 static void child_setup(gpointer ud)
@@ -213,8 +219,8 @@ static void child_setup(gpointer ud)
 #endif
 }
 
-/* Lance ffmpeg sur url ; renvoie le processus (sortie MPEG-TS sur stdout), ou NULL (cause dans last_err). */
-static GSubprocess *spawn(const char *url)
+/* Lance ffmpeg sur url ; renvoie le processus (sortie MPEG-TS sur stdout), ou NULL (cause dans r->err ; r = NULL : enregistrement). */
+static GSubprocess *spawn(const char *url, Relay *r)
 {
     char *exe = ffmpeg_path();
     const char *argv[] = { exe, "-hide_banner", "-nostdin", "-loglevel", "level+verbose", "-stats", "-stats_period", "10",
@@ -246,7 +252,7 @@ static GSubprocess *spawn(const char *url)
         const char *why = e ? e->message : "?";
         g_warning("ffmpeg AC-4 : %s", why);
         ac4_log("ÉCHEC du lancement de ffmpeg (%s) : %s", why, cmd->str);
-        set_last_err(TF(S_ac4_ff_nostart, why));
+        if (r) set_err(r, TF(S_ac4_ff_nostart, why));
         if (e) g_error_free(e);
     } else {
         ac4_log("ffmpeg lancé, pid %s : %s", g_subprocess_get_identifier(p) ? g_subprocess_get_identifier(p) : "?", cmd->str);
@@ -267,7 +273,7 @@ gboolean ac4_rec_convert(const char *url)
 
 GSubprocess *ac4_spawn_rec(const char *url)
 {
-    return spawn(url);
+    return spawn(url, NULL);
 }
 
 static gboolean send_all(int s, const void *b, size_t n)
@@ -283,15 +289,15 @@ static gboolean send_all(int s, const void *b, size_t n)
     return TRUE;
 }
 
-/* Une connexion de libVLC : « GET /ac4/<gen> », puis le flux converti jusqu'à la fin ou au zapping. */
+/* Une connexion de libVLC : « GET /ac4/<gen> » (ac4pip : encart), puis le flux converti jusqu'à la fin ou au zapping. */
 static gpointer client_thread(gpointer pv)
 {
     int s = GPOINTER_TO_INT(pv);
     char req[1024];
     int n = 0;
-    ssize_t r;
-    while (n < (int)sizeof req - 1 && (r = recv(s, req + n, sizeof req - 1 - (size_t)n, 0)) > 0) {
-        n += (int)r;
+    ssize_t got;
+    while (n < (int)sizeof req - 1 && (got = recv(s, req + n, sizeof req - 1 - (size_t)n, 0)) > 0) {
+        n += (int)got;
         req[n] = 0;
         if (strstr(req, "\r\n\r\n")) break;
     }
@@ -300,20 +306,21 @@ static gpointer client_thread(gpointer pv)
     size_t k1 = strcspn(req, "\r\n");
     g_strlcpy(l1, req, MIN(k1 + 1, sizeof l1));
     int g = -1;
-    ac4_log("connexion de libVLC : « %s » (génération attendue %d)", l1, g_atomic_int_get(&gen));
-    if (sscanf(req, "GET /ac4/%d", &g) != 1 || g != g_atomic_int_get(&gen)) {
+    Relay *r = &rl[g_str_has_prefix(req, "GET /ac4pip/")];
+    ac4_log("connexion de libVLC : « %s » (génération attendue %d)", l1, g_atomic_int_get(&r->gen));
+    if (sscanf(req, "GET /%*[a-z0-9]/%d", &g) != 1 || g != g_atomic_int_get(&r->gen)) {
         ac4_log("  → 404 (ancienne génération ou requête inconnue)");
         static const char nf[] = "HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\n\r\n";
         send_all(s, nf, sizeof nf - 1);
         close(s);
         return NULL;
     }
-    if (hr_debug) g_message("relais AC-4 : connexion de libVLC (/ac4/%d)", g);
+    if (hr_debug) g_message("relais AC-4 : connexion de libVLC (/%s/%d)", r->path, g);
     g_mutex_lock(&mu);
-    char *url = g_strdup(src);
+    char *url = g_strdup(r->src);
     g_mutex_unlock(&mu);
     ac4_log("  source : %s", url ? url : "(aucune)");
-    GSubprocess *p = url ? spawn(url) : NULL;
+    GSubprocess *p = url ? spawn(url, r) : NULL;
     g_free(url);
     if (!p) {
         ac4_log("  → 503 (ffmpeg non lancé)");
@@ -323,8 +330,8 @@ static gpointer client_thread(gpointer pv)
         return NULL;
     }
     g_mutex_lock(&mu);
-    GSubprocess *old = proc;
-    proc = g_object_ref(p);
+    GSubprocess *old = r->proc;
+    r->proc = g_object_ref(p);
     g_mutex_unlock(&mu);
     if (old) { g_subprocess_force_exit(old); g_subprocess_wait(old, NULL, NULL); g_object_unref(old); }
 
@@ -337,7 +344,7 @@ static gpointer client_thread(gpointer pv)
         char *buf = g_malloc(188 * 1024);
         why = "fin de la sortie de ffmpeg (ffmpeg arrêté)";
         for (;;) {
-            if (g != g_atomic_int_get(&gen)) { why = "zapping (nouvelle génération)"; break; }
+            if (g != g_atomic_int_get(&r->gen)) { why = "zapping (nouvelle génération)"; break; }
             gssize rd = g_input_stream_read(in, buf, 188 * 1024, NULL, NULL);
             if (rd <= 0) break;
             if (!total) ac4_log("  premiers octets de ffmpeg après %lld ms", (long long)((g_get_monotonic_time() - t0) / 1000));
@@ -351,13 +358,13 @@ static gpointer client_thread(gpointer pv)
         }
         g_free(buf);
     }
-    gboolean mine = g == g_atomic_int_get(&gen);
+    gboolean mine = g == g_atomic_int_get(&r->gen);
     gboolean ended = !strncmp(why, "fin de la sortie", 16);
     if (!mine && ended) { why = "zapping (ffmpeg arrêté par l'appli)"; ended = FALSE; }
     /* ffmpeg s'est arrêté tout seul : on lui laisse 2 s pour finir, afin d'avoir son code de sortie */
     for (int i = 0; ended && i < 40 && g_subprocess_get_identifier(p); i++) g_usleep(50000);
     g_mutex_lock(&mu);
-    if (proc == p) { g_object_unref(proc); proc = NULL; }
+    if (r->proc == p) { g_object_unref(r->proc); r->proc = NULL; }
     g_mutex_unlock(&mu);
     g_subprocess_force_exit(p);
     g_subprocess_wait(p, NULL, NULL);
@@ -378,13 +385,13 @@ static gpointer client_thread(gpointer pv)
         if (!el) g_snprintf(e, sizeof e, code >= 0 ? "code %d" : "signal %d", code >= 0 ? code : sig);
         else if (code > 0) g_snprintf(e + el, sizeof e - el, " (code %d)", code);
         else if (code < 0 && sig) g_snprintf(e + el, sizeof e - el, " (signal %d)", sig);
-        set_last_err(TF(S_ac4_ff_stopped, e));
-        char *t = ac4_fail_text();
+        set_err(r, TF(S_ac4_ff_stopped, e));
+        char *t = ac4_fail_text(r == &rl[1]);
         ac4_log("  erreur affichée : %s", t ? t : "");
         g_free(t);
     }
     close(s);
-    if (hr_debug) g_message("relais AC-4 : connexion /ac4/%d terminée", g);
+    if (hr_debug) g_message("relais AC-4 : connexion /%s/%d terminée", r->path, g);
     return NULL;
 }
 
@@ -426,25 +433,26 @@ static gboolean server_up(void)
 }
 
 /* Cette chaîne passe-t-elle par le relais ?  Si oui, adresse locale à donner à libVLC (g_free). */
-char *ac4_play_url(const char *url)
+char *ac4_play_url(const char *url, gboolean pip)
 {
-    if (check_id) { g_source_remove(check_id); check_id = 0; }
-    if (!cfg.ac4 || !url || !ac4_installed() || !known(url) || !server_up()) { ac4_stop(); return NULL; }
+    Relay *r = &rl[!!pip];
+    if (r->check_id) { g_source_remove(r->check_id); r->check_id = 0; }
+    if (!cfg.ac4 || !url || !ac4_installed() || !known(url) || !server_up()) { ac4_stop(pip); return NULL; }
     g_mutex_lock(&mu);
-    g_free(src);
-    src = g_strdup(url);
+    g_free(r->src);
+    r->src = g_strdup(url);
     g_mutex_unlock(&mu);
-    int g = g_atomic_int_add(&gen, 1) + 1;
-    kill_proc();
-    ac4_on = TRUE;
-    set_last_err(NULL);
+    int g = g_atomic_int_add(&r->gen, 1) + 1;
+    kill_proc(r);
+    r->on = TRUE;
+    set_err(r, NULL);
     int i = playlist_find_url(&app.ch, url);
-    ac4_log("relais pour « %s » (%s) : génération %d, http://127.0.0.1:%d/ac4/%d", i >= 0 ? app.ch.v[i].name : "?", url, g,
-            lsn_port, g);
-    return g_strdup_printf("http://127.0.0.1:%d/ac4/%d", lsn_port, g);
+    ac4_log("relais%s pour « %s » (%s) : génération %d, http://127.0.0.1:%d/%s/%d", r->label, i >= 0 ? app.ch.v[i].name : "?",
+            url, g, lsn_port, r->path, g);
+    return g_strdup_printf("http://127.0.0.1:%d/%s/%d", lsn_port, r->path, g);
 }
 
-gboolean ac4_active(void) { return ac4_on; }
+gboolean ac4_active(gboolean pip) { return rl[!!pip].on; }
 
 /* ---- détection : image sans aucune piste son que VLC sait décoder ------------ */
 static gboolean audio_codec_ok(uint32_t f)
@@ -458,15 +466,11 @@ static gboolean audio_codec_ok(uint32_t f)
     return FALSE;
 }
 
-static gboolean check_cb(gpointer p)
+/* Le lecteur mp a une image et aucune piste son lisible : la chaîne idx est notée AC-4 (TRUE). */
+static gboolean detect(libvlc_media_player_t *mp, int idx)
 {
-    int idx = GPOINTER_TO_INT(p);
-    check_id = 0;
-    if (ac4_on || idx != app.cur || idx < 0 || idx >= app.ch.n || !app.mp || app.live_paused ||
-        libvlc_media_player_get_state(app.mp) != libvlc_Playing)
-        return G_SOURCE_REMOVE;
-    libvlc_media_t *m = libvlc_media_player_get_media(app.mp);
-    if (!m) return G_SOURCE_REMOVE;
+    libvlc_media_t *m = libvlc_media_player_get_media(mp);
+    if (!m) return FALSE;
     libvlc_media_track_t **tr = NULL;
     unsigned n = libvlc_media_tracks_get(m, &tr);
     int video = 0, audio_ok = 0;
@@ -489,10 +493,20 @@ static gboolean check_cb(gpointer p)
     if (tr) libvlc_media_tracks_release(tr, n);
     libvlc_media_release(m);
     if (hr_debug) g_message("AC-4 ? %d piste(s) vidéo, %d piste(s) son lisible(s)", video, audio_ok);
-    if (!video || audio_ok) return G_SOURCE_REMOVE;
+    if (!video || audio_ok) return FALSE;
     const char *url = app.ch.v[idx].url;
     remember(url);
     if (hr_debug) g_message("AC-4 : chaîne « %s » notée (son illisible par VLC)", app.ch.v[idx].name);
+    return TRUE;
+}
+
+static gboolean check_cb(gpointer p)
+{
+    int idx = GPOINTER_TO_INT(p);
+    rl[0].check_id = 0;
+    if (rl[0].on || idx != app.cur || idx < 0 || idx >= app.ch.n || !app.mp || app.live_paused ||
+        libvlc_media_player_get_state(app.mp) != libvlc_Playing || !detect(app.mp, idx))
+        return G_SOURCE_REMOVE;
     if (cfg.ac4 && ac4_installed()) {
         app_flash(T(S_ac4_converting));
         app_play_restart();
@@ -505,9 +519,42 @@ static gboolean check_cb(gpointer p)
 /* Appelée quand la lecture d'une chaîne commence (événement Playing de l'image principale). */
 void ac4_on_playing(void)
 {
-    if (ac4_on || app.cur < 0) return;
-    if (check_id) g_source_remove(check_id);
-    check_id = g_timeout_add_seconds(4, check_cb, GINT_TO_POINTER(app.cur));
+    if (rl[0].on || app.cur < 0) return;
+    if (rl[0].check_id) g_source_remove(rl[0].check_id);
+    rl[0].check_id = g_timeout_add_seconds(4, check_cb, GINT_TO_POINTER(app.cur));
+}
+
+/* Encart : quelques secondes après son image, et quand on lui donne le son.  Son AC-4 : relu par le relais ;
+   pas écouté : rien à convertir. */
+void ac4_pip_check(void)
+{
+    int idx = app.pip_idx;
+    if (rl[1].check_id) { g_source_remove(rl[1].check_id); rl[1].check_id = 0; }
+    if (rl[1].on || idx < 0 || idx >= app.ch.n || !app.pip ||
+        libvlc_media_player_get_state(app.pip) != libvlc_Playing) return;
+    if ((!known(app.ch.v[idx].url) && !detect(app.pip, idx)) || !app.sound_on_pip) return;
+    if (cfg.ac4 && ac4_installed()) {
+        app_flash(T(S_ac4_converting));
+        app_start_pip(idx);
+    } else {
+        app_flash_for(T(S_ac4_unplayable_desk), 8000);
+    }
+}
+
+static gboolean pip_check_cb(gpointer p)
+{
+    (void)p;
+    rl[1].check_id = 0;
+    ac4_pip_check();
+    return G_SOURCE_REMOVE;
+}
+
+/* Appelée quand la lecture de l'encart commence. */
+void ac4_on_pip_playing(void)
+{
+    if (rl[1].on) return;
+    if (rl[1].check_id) g_source_remove(rl[1].check_id);
+    rl[1].check_id = g_timeout_add_seconds(4, pip_check_cb, NULL);
 }
 
 /* ---- téléchargement de ffmpeg-ac4-linux-x86_64.tar.gz ------------------------- */
@@ -580,6 +627,7 @@ static void dl_done(gpointer p)
         cfg_save();
         /* chaîne AC-4 en cours : elle reprend tout de suite avec le son */
         if (app.cur >= 0 && app.cur < app.ch.n && known(app.ch.v[app.cur].url) && !app.live_paused) app_play_restart();
+        ac4_pip_check();
     } else {
         char *m = TF(S_ac4_dl_failed, d->err);
         ui_message(app.win, APP_NAME, m);
@@ -607,6 +655,7 @@ void ac4_set_enabled(gboolean on)
     cfg.ac4 = on;
     cfg_save();
     if (app.cur >= 0 && app.cur < app.ch.n && known(app.ch.v[app.cur].url) && !app.live_paused) app_play_restart();
+    if (app.sound_on_pip && app.pip_idx >= 0 && app.pip_idx < app.ch.n && known(app.ch.v[app.pip_idx].url)) app_start_pip(app.pip_idx);
 }
 
 void ac4_init(void)
@@ -650,8 +699,10 @@ const char *ac4_folder(void) { return ac4_dir; }
 
 void ac4_shutdown(void)
 {
-    if (check_id) { g_source_remove(check_id); check_id = 0; }
-    g_atomic_int_inc(&gen);
-    kill_proc();
+    for (int i = 0; i < 2; i++) {
+        if (rl[i].check_id) { g_source_remove(rl[i].check_id); rl[i].check_id = 0; }
+        g_atomic_int_inc(&rl[i].gen);
+        kill_proc(&rl[i]);
+    }
     if (lsn >= 0) { shutdown(lsn, SHUT_RDWR); close(lsn); lsn = -1; }
 }

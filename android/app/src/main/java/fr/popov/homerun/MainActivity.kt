@@ -694,7 +694,7 @@ class MainActivity : AppCompatActivity() {
                     MediaPlayer.Event.Playing -> {
                         pipRetries = 0
                         h.removeCallbacks(pipCodecRun)
-                        pipCodecTries = 0
+                        pipCodecTries = 0; pipSoundTries = 0
                         h.post(pipCodecRun)
                         scheduleTracks()
                     }
@@ -717,7 +717,10 @@ class MainActivity : AppCompatActivity() {
         }
         h.removeCallbacks(pipCodecRun)
         Ac4.log("PIP « ${ch.name} » : décodage ${if (pipHw) "matériel" else "logiciel"} (réglage ${prefs.pipDecoding})")
-        val m = newMedia(ch.url, pipHw, lib)
+        // Son AC-4 : converti seulement si c'est cette image qu'on écoute (sinon rien à décoder)
+        val relay = if (soundOnPip) Ac4.playUrl(this, ch.url, ch.name, Ac4.pip) else { Ac4.stop(Ac4.pip); null }
+        pipRelay = relay != null
+        val m = newMedia(relay ?: ch.url, pipHw, lib)
         // petite image : on allège le décodage (filtre anti-blocs sauté)
         if (!prefs.pipSide) m.addOption(":avcodec-skiploopfilter=4")
         p.media = m
@@ -736,6 +739,20 @@ class MainActivity : AppCompatActivity() {
 
     private var pipHw = true
     private var pipCodecTries = 0
+    /** Seconde image lue par le relais (son AC-4 converti). */
+    private var pipRelay = false
+
+    /** Le son vient d'être donné à la seconde image et il est en AC-4 : elle est relue par le relais. */
+    private fun pipAc4() {
+        val ch = pipCh ?: return
+        if (pip == null || !soundOnPip || pipRelay || !Ac4.known(this, ch.url)) return
+        if (Ac4.ready(this, Ac4.pip)) {
+            flash(getString(if (Ac4.hwReady(this, Ac4.pip)) R.string.ac4_device else R.string.ac4_converting))
+            startPip(ch)
+        } else flash(getString(if (Ac4.binary(this) == null) R.string.ac4_unreadable_nobin else R.string.ac4_unreadable), 8000)
+    }
+
+    private var pipSoundTries = 0
 
     /** Codec de l'image (« hevc », « h264 », « mpgv »…), null s'il n'est pas encore connu. */
     private fun videoCodec(m: IMedia): String? = (0 until m.trackCount).firstNotNullOfOrNull { i ->
@@ -774,14 +791,23 @@ class MainActivity : AppCompatActivity() {
             if (pipCodecTries++ < 100) h.postDelayed(pipCodecRun, 300)
             return@Runnable
         }
+        // le son arrive parfois après l'image : 3 s de plus avant de conclure qu'il n'y en a pas de lisible
+        if (!pipRelay && !Ac4.known(this, ch.url) && p.audioTracksCount <= 0 && pipSoundTries++ < 10) {
+            h.postDelayed(pipCodecRun, 300)
+            return@Runnable
+        }
         val m = p.media ?: return@Runnable
-        val codec = try { videoCodec(m) } finally { m.release() } ?: return@Runnable
+        val codec = try {
+            if (!pipRelay && !Ac4.known(this, ch.url) && Ac4.looksLikeAc4(m, ch.name)) Ac4.remember(this, ch.url)
+            videoCodec(m)
+        } finally { m.release() }
+        if (codec == null) { pipAc4(); return@Runnable }
         val hevc = codec == "hevc"
         prefs.setHevc(ch.url, hevc)
         Ac4.log("PIP « ${ch.name} » : image $codec")
         // plus en HEVC, ou repéré maintenant : le décodeur qui convient
         val want = hevc || Ac4.known(this, ch.url)
-        if (Codecs.amlogic && prefs.hwDecoding && prefs.pipDecoding == "auto" && want != pipHw) startPip(ch)
+        if (Codecs.amlogic && prefs.hwDecoding && prefs.pipDecoding == "auto" && want != pipHw) startPip(ch) else pipAc4()
     }
 
     /** Encart laissé ouvert : rouvert au démarrage et au retour dans l'appli.   (↔ PipResume) */
@@ -806,6 +832,7 @@ class MainActivity : AppCompatActivity() {
         p.stop()
         p.detachViews()
         p.release()
+        Ac4.stop(Ac4.pip); pipRelay = false
         pipCh = null
         if (soundOnPip) { soundOnPip = false; applyVolume(); tracksRun.run() }
         pipBox.visibility = View.GONE
@@ -822,6 +849,7 @@ class MainActivity : AppCompatActivity() {
         refreshBadges()
         tracksRun.run()
         flash(if (sideOn) sideSound(onPip) else getString(if (onPip) R.string.pip_sound_pip else R.string.pip_sound_main))
+        if (onPip) pipAc4()
     }
 
     /** « Son : image de droite » ; la chaîne quand les images sont l'une sur l'autre (écran debout). */

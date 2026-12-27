@@ -92,7 +92,9 @@ Features and texts follow the Windows version (`src/`) and the Android version (
   audio track it can decode, the channel is noted (`~/.config/homerun-player/ac4.ini`) then played through a relay:
   ffmpeg reads the tuner stream, copies the picture and converts the sound to AC-3, served to libVLC by a small
   local HTTP server (127.0.0.1).  Without the option or without ffmpeg: "AC-4 sound (ATSC 3.0) cannot be played
-  by VLC" message.  Main picture only (not the PIP inset).  ffmpeg stops when zapping and with the app.
+  by VLC" message.
+  Second picture (inset or side by side): its sound is converted only while you listen to it; it then restarts once.
+  ffmpeg stops when zapping and with the app.
   **Recordings**: an AC-4 channel is recorded by ffmpeg with the sound converted to AC-3 (picture copied, original
   AC-4 track not kept); watching it while it records reads that file (a single tuner, a single ffmpeg), and the
   relay takes over when the recording ends.

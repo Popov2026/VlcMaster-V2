@@ -325,8 +325,8 @@
 </ul>
 <p class="note">Ce ffmpeg est compilé à partir du code source de <a href="https://github.com/librempeg/librempeg">librempeg</a>, qui contient
   un décodeur AC-4, par un workflow GitHub public de ce projet (licence AGPL v3 ; source et options de compilation dans <code>SOURCE.txt</code>).
-  Son empreinte SHA-256 est vérifiée avant l'installation. Ce n'est pas un décodeur Dolby officiel. Image principale seulement (pas l'image
-  dans l'image), et pas de pause en différé sur ces chaînes.</p>
+  Son empreinte SHA-256 est vérifiée avant l'installation. Ce n'est pas un décodeur Dolby officiel. Avec deux images,
+  le son de la seconde est converti seulement quand vous l'écoutez : elle redémarre alors une fois. Pas de pause en différé sur ces chaînes.</p>
 <p>Les <strong>enregistrements</strong> de ces chaînes passent aussi par ffmpeg : l'image est copiée telle quelle et le son est gardé
   <strong>converti en AC-3</strong>, si bien que VLC relit l'enregistrement avec le son (la piste AC-4 d'origine n'est pas gardée). Regarder la
   chaîne pendant son enregistrement lit ce fichier (un seul tuner et un seul ffmpeg) ; à la fin de l'enregistrement, le relais reprend. Les

@@ -446,8 +446,8 @@ static void play_ex(int idx, gboolean from_retry)
     /* son AC-4 (ATSC 3.0) : relais ffmpeg, sauf si la chaîne est en cours d'enregistrement converti
        (l'image lit alors ce fichier, déjà en AC-3 : un seul tuner, un seul ffmpeg) */
     char *relay = NULL;
-    if (rec_conv_tap(c->url)) ac4_stop();
-    else relay = ac4_play_url(c->url);
+    if (rec_conv_tap(c->url)) ac4_stop(FALSE);
+    else relay = ac4_play_url(c->url, FALSE);
     if (relay && hr_debug) g_message("relais AC-4 : %s → %s", c->name, relay);
     char *tsu = ts_play_url(relay ? relay : c->url);   /* pause en différé : flux du tuner mis en mémoire */
     libvlc_media_t *m = app_new_media(tsu ? tsu : relay ? relay : c->url, FALSE);
@@ -496,7 +496,7 @@ void app_play_restart(void)
    ce qui libère son tuner.  Avec le relais AC-4, seulement si l'enregistrement est converti (sinon muet). */
 void app_rec_started(int idx, gboolean conv)
 {
-    if (idx != app.cur || !app.mp || !ui.playing || app.live_paused || (ac4_active() && !conv)) return;
+    if (idx != app.cur || !app.mp || !ui.playing || app.live_paused || (ac4_active(FALSE) && !conv)) return;
     if (hr_debug) g_message("enregistrement de la chaîne regardée : l'image lit l'enregistrement (un seul tuner)");
     play_ex(idx, FALSE);
 }
@@ -590,7 +590,7 @@ static void stop_main(void)
     ts_badge_update();
     if (ui.retry_id) { g_source_remove(ui.retry_id); ui.retry_id = 0; }
     if (app.mp) libvlc_media_player_stop(app.mp);
-    ac4_stop();
+    ac4_stop(FALSE);
     video_clear(ui.vo);
 }
 
@@ -648,7 +648,7 @@ static void schedule_retry(void)
         show_status(T(S_iptv_dead));
         return;
     }
-    char *why = ac4_active() ? ac4_fail_text() : NULL;      /* relais AC-4 : la cause donnée par ffmpeg */
+    char *why = ac4_active(FALSE) ? ac4_fail_text(FALSE) : NULL;      /* relais AC-4 : la cause donnée par ffmpeg */
     if (ui.retries >= 12) {
         char *s = why ? g_strdup(why) : TF(S_cannot_play, app.cur >= 0 ? app.ch.v[app.cur].name : "");
         show_status(s);
@@ -716,7 +716,7 @@ static gboolean on_vlc_event(gpointer p)
 {
     VEv *e = p;
     if (hr_debug) g_message("libVLC %s : événement 0x%x", e->pip ? "encart" : "principal", e->type);
-    if (!e->pip && ac4_active()) {                 /* relais AC-4 : tout ce que fait libVLC va au journal */
+    if (!e->pip && ac4_active(FALSE)) {                 /* relais AC-4 : tout ce que fait libVLC va au journal */
         const char *nm = e->type == libvlc_MediaPlayerOpening ? "Opening" : e->type == libvlc_MediaPlayerPlaying ? "Playing" :
                          e->type == libvlc_MediaPlayerVout ? "Vout" : e->type == libvlc_MediaPlayerESAdded ? "ESAdded" :
                          e->type == libvlc_MediaPlayerStopped ? "Stopped" : e->type == libvlc_MediaPlayerEncounteredError ? "Error" :
@@ -762,6 +762,7 @@ static gboolean on_vlc_event(gpointer p)
         case libvlc_MediaPlayerPlaying:
             ui.pip_retries = 0;
             apply_volume();
+            ac4_on_pip_playing();      /* son AC-4 (ATSC 3.0) illisible par VLC ? */
             if (app.sound_on_pip) schedule_tracks();
             break;
         case libvlc_MediaPlayerVout:
@@ -772,6 +773,11 @@ static gboolean on_vlc_event(gpointer p)
             break;
         case libvlc_MediaPlayerEncounteredError:
         case libvlc_MediaPlayerEndReached:
+            if (app.sound_on_pip && ac4_active(TRUE)) {        /* la cause donnée par ffmpeg */
+                char *why = ac4_fail_text(TRUE);
+                if (why) app_flash_for(why, 8000);
+                g_free(why);
+            }
             if (ui.pip_retries++ < 8) g_timeout_add(2000, pip_retry_cb, NULL);
             break;
         }
@@ -889,7 +895,12 @@ void app_start_pip(int idx)
         cfg_set(&cfg.pip_last, app.ch.v[idx].url);
         cfg_save();
     }
-    libvlc_media_t *m = app_new_media(app.ch.v[idx].url, !cfg.pip_side);
+    /* son AC-4 : converti seulement si c'est cette image qu'on écoute */
+    char *relay = NULL;
+    if (app.sound_on_pip) relay = ac4_play_url(app.ch.v[idx].url, TRUE);
+    else ac4_stop(TRUE);
+    libvlc_media_t *m = app_new_media(relay ? relay : app.ch.v[idx].url, !cfg.pip_side);
+    g_free(relay);
     if (!m) return;
     video_set_max_h(ui.pvo, cfg.pip_side ? 1080 : 360);      /* petit encart : image réduite au décodage */
     libvlc_media_player_set_media(app.pip, m);
@@ -924,6 +935,7 @@ static void stop_pip(void)
     if (app.pip_idx < 0) return;
     app.pip_idx = -1;
     if (app.pip) libvlc_media_player_stop(app.pip);
+    ac4_stop(TRUE);
     video_clear(ui.pvo);
     gtk_widget_set_visible(ui.pip_box, FALSE);
     if (app.sound_on_pip) app.sound_on_pip = FALSE;
@@ -942,6 +954,7 @@ static void set_sound(gboolean on_pip)
     update_badges();
     app_flash(T(side_shown() ? (on_pip ? S_side_sound_right : S_side_sound_left) : on_pip ? S_pip_sound_pip : S_pip_sound_main));
     schedule_tracks();
+    if (on_pip) ac4_pip_check();
 }
 
 static void on_pip_pick(gpointer p) { app_start_pip(GPOINTER_TO_INT(p) - 1); }

@@ -95,7 +95,8 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
   - a channel where VLC plays no audio track (picture present) is detected after 4 s, remembered, then played through ffmpeg:
     picture copied as it is, sound converted to AC-3 (every language), served to libVLC by a small local server;
   - without the option, a message explains how to get the sound; unticking the box goes back to VLC alone;
-  - main picture only (not PIP), no time-shift pause on these channels; log of the last relay:
+  - second picture (inset or side by side): its sound is converted only while you listen to it; it then restarts once;
+  - no time-shift pause on these channels; log of the last relay:
     `%TEMP%\HomeRunPlayer-ffmpeg.log`. The librempeg AC-4 decoder is not an official Dolby decoder.
   - **logs** (*AC-4 logs…* button): `%TEMP%\HomeRunPlayer-ac4.log` (tracks seen, relay, ffmpeg start, bytes relayed,
     exit code, libVLC events, download) and `%TEMP%\HomeRunPlayer-ffmpeg.log` (ffmpeg in verbose mode); if the relay

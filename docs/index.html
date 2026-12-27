@@ -317,8 +317,8 @@
 </ul>
 <p class="note">This ffmpeg is built from the source of <a href="https://github.com/librempeg/librempeg">librempeg</a>, which includes an
   AC-4 decoder, by a public GitHub workflow of this project (AGPL v3 licence; source and build options in <code>SOURCE.txt</code>). Its SHA-256
-  fingerprint is checked before it is installed. It is not an official Dolby decoder. Main picture only (not picture-in-picture), and no
-  time-shift pause on these channels.</p>
+  fingerprint is checked before it is installed. It is not an official Dolby decoder. With two pictures, the
+  sound of the second one is converted only while you listen to it: it then restarts once. No time-shift pause on these channels.</p>
 <p><strong>Recordings</strong> of these channels also go through ffmpeg: the picture is copied as it is and the sound is saved
   <strong>converted to AC-3</strong>, so VLC plays the recording with sound (the original AC-4 track is not kept). Watching the channel while
   it records reads that file (a single tuner and a single ffmpeg); when the recording ends, the relay takes over again. All four systems.</p>

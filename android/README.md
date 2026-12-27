@@ -49,7 +49,9 @@ pour tuners HDHomeRun. Téléphones, tablettes et Android TV (télécommande / D
   Une chaîne dont l'image passe sans aucune piste son lisible est repérée après 4 s ; avec l'option
   ⚙ › « Son des chaînes ATSC 3.0 » (désactivée par défaut), elle est relue par **ffmpeg inclus dans l'APK**
   (librempeg, décodeur AC-4), qui garde l'image et convertit le son en AC-3, servi à libVLC par un petit
-  serveur HTTP local (127.0.0.1).  Image principale seulement.  Licence (AGPL v3) et source : ⚙ › « ffmpeg :
+  serveur HTTP local (127.0.0.1).
+  Seconde image (encart ou côte à côte) : son converti seulement quand on l'écoute ; elle redémarre alors une fois.
+  Licence (AGPL v3) et source : ⚙ › « ffmpeg :
   licence et source ».  Code : `Ac4.kt` (↔ `src/ac4.h` sous Windows).
   - **Journaux** (⚙ › « Journaux AC-4… » : affichage, puis *Partager* pour les envoyer par e-mail ou
     messagerie, même depuis une TV) — dans le dossier privé de l'appli (`/data/data/fr.popov.homerun/files/`),
