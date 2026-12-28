@@ -5,7 +5,7 @@
 L'essentiel de chaque version de HomeRun Player ; le numéro mène aux notes complètes et aux fichiers.
 Sans autre précision, une nouveauté concerne Windows, Linux, macOS et Android (Windows seul jusqu'à la 3.7).
 
-## 3.22 — À paraître
+## [3.22](https://github.com/Popov2026/VlcMaster-V2/releases/tag/v3.22) — 29/12/2026
 
 - **Logos des chaînes** dans le guide TV : ceux du guide HDHomeRun, ou d'un guide XMLTV qui en donne.
 - **Son AC-4 (ATSC 3.0)** : le journal note les coupures du son que l'appli détecte, avec l'heure et ce qui les accompagne : trou dans le flux, attente du réseau, qualité de réception du tuner, erreurs de ffmpeg, charge du processeur, son arrivé trop tard.

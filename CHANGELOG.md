@@ -5,7 +5,7 @@
 The main changes in each HomeRun Player version; the number links to the full notes and the files.
 Unless stated otherwise, a change applies to Windows, Linux, macOS and Android (Windows only up to 3.7).
 
-## 3.22 — Unreleased
+## [3.22](https://github.com/Popov2026/VlcMaster-V2/releases/tag/v3.22) — 2026-12-29
 
 - **Channel logos** in the TV guide: from the HDHomeRun guide, or from an XMLTV guide that has them.
 - **AC-4 sound (ATSC 3.0)**: the log now records the sound drop-outs the app detects, with the time and what came with them: hole in the stream, network wait, the tuner's reception quality, ffmpeg errors, processor load, sound that arrived too late.
