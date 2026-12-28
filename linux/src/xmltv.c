@@ -450,6 +450,11 @@ int xmltv_parse(char *x, long long now, Guide *out)
                 norm_key(b, g->key[k], sizeof g->key[k]);
                 if (g->key[k][0]) k++;
             }
+            const char *ic = g && !g->logo ? strstr(gt, "<icon") : NULL, *ie;     /* <icon src="…"/> : logo */
+            if (ic && ic < e && (ie = strchr(ic, '>')) && ie < e) {
+                char b[1024];
+                if (xml_attr(ic, ie, "src", b, sizeof b) && b[0]) g->logo = strdup(b);
+            }
             if (g) last = (int)(g - out->ch);
         } else if (is_pr && id[0]) {
             xml_attr(p, gt, "start", a1, sizeof a1);
@@ -513,7 +518,7 @@ int xmltv_parse(char *x, long long now, Guide *out)
             g->p[k++] = g->p[j];
         }
         g->n = k;
-        if (!k) { free(g->p); free(g->id); free(g->num); free(g->name); continue; }
+        if (!k) { free(g->p); free(g->id); free(g->num); free(g->name); free(g->logo); continue; }
         if (g->p[k - 1].end > out->max_end) out->max_end = g->p[k - 1].end;
         if (!g->name) g->name = strdup(g->id);
         out->ch[w++] = *g;

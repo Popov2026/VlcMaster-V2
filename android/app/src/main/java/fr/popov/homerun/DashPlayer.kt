@@ -19,6 +19,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.dash.DefaultDashChunkSource
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
@@ -121,7 +122,11 @@ class DashPlayer(ctx: Context, private val surface: SurfaceView, private val url
                 val a = t.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
                 if (a.isNotEmpty() && a.none { it.isSupported }) cb.onDashNoSound()
             }
+            private var stall = 0L
             override fun onPlaybackStateChanged(s: Int) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (s == Player.STATE_BUFFERING && told) { stall = now; Ac4.log("  ! lecture en attente de données") }
+                else if (s == Player.STATE_READY && stall > 0) { Ac4.log("    … reprise après ${now - stall} ms"); stall = 0 }
                 if (s == Player.STATE_ENDED) fail(Fail.STREAM, "fin du flux")
             }
             override fun onPlayerError(e: PlaybackException) {
@@ -131,6 +136,14 @@ class DashPlayer(ctx: Context, private val surface: SurfaceView, private val url
                 }
                 fail(if (st.ended) Fail.STREAM else Fail.PLAYER, e.errorCodeName)
             }
+        })
+        p.addAnalyticsListener(object : AnalyticsListener {
+            override fun onAudioUnderrun(e: AnalyticsListener.EventTime, size: Int, sizeMs: Long, since: Long) =
+                Ac4.log("  ! COUPURE DU SON : la sortie audio a manqué de données (tampon de $sizeMs ms, rien depuis $since ms)")
+            override fun onDroppedVideoFrames(e: AnalyticsListener.EventTime, n: Int, ms: Long) =
+                Ac4.log("  ! $n images sautées en $ms ms")
+            override fun onAudioDecoderInitialized(e: AnalyticsListener.EventTime, name: String, at: Long, dur: Long) =
+                Ac4.log("  décodeur du son : $name")
         })
         p.setVideoSurfaceView(surface)
         p.volume = volume

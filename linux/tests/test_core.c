@@ -12,6 +12,7 @@
 
 #include "core.h"
 #include "json.h"
+#include "tswatch.h"
 
 static int fails, checks;
 #define CHECK(c) do { checks++; if (!(c)) { fails++; fprintf(stderr, "%s:%d: échec : %s\n", __FILE__, __LINE__, #c); } } while (0)
@@ -85,13 +86,13 @@ static void test_playlist(void)
 }
 
 static const char *PAGE1 =
-    "[{\"GuideNumber\":\"1\",\"GuideName\":\"TF1\",\"Guide\":["
+    "[{\"GuideNumber\":\"1\",\"GuideName\":\"TF1\",\"ImageURL\":\"https://x/tf1.png\",\"Guide\":["
     "{\"StartTime\":1000,\"EndTime\":2000,\"Title\":\"Journal\",\"EpisodeTitle\":\"Ep\",\"EpisodeNumber\":\"S1E2\",\"Synopsis\":\"Infos\"},"
     "{\"StartTime\":2000,\"EndTime\":3000,\"Title\":\"Film\"}]},"
     "{\"GuideNumber\":\"2\",\"GuideName\":\"F2\",\"Guide\":[{\"StartTime\":1500,\"EndTime\":4000,\"Title\":\"Sport\",\"EpisodeNumber\":\"\"}]},"
     "{\"GuideName\":\"sans numéro\",\"Guide\":[]}]";
 static const char *PAGE2 =
-    "[{\"GuideNumber\":\"1\",\"GuideName\":\"TF1\",\"Guide\":["
+    "[{\"GuideNumber\":\"1\",\"GuideName\":\"TF1\",\"ImageURL\":\"https://x/tf1.png\",\"Guide\":["
     "{\"StartTime\":2000,\"EndTime\":3000,\"Title\":\"Film (doublon)\"},"
     "{\"StartTime\":3000,\"EndTime\":90000,\"Title\":\"Nuit\"}]}]";
 
@@ -128,6 +129,8 @@ static void test_guide(void)
     CHECK(g.n == 2);
     const GuideCh *c1 = guide_find(&g, "1");
     CHECK(c1 && c1->n == 3);
+    CHECKS(c1->logo, "https://x/tf1.png");
+    CHECK(!guide_find(&g, "2")->logo);
     CHECKS(c1->p[0].episode, "Ep (S1E2)");
     CHECKS(c1->p[0].synopsis, "Infos");
     CHECKS(c1->p[1].title, "Film");
@@ -487,6 +490,64 @@ static void test_channel_prefs(void)
     playlist_free(&l);
 }
 
+/* Surveillance du son relayé (tswatch.h). */
+static int tw_lines;
+static char tw_last[200];
+static void tw_say(const char *s) { tw_lines++; snprintf(tw_last, sizeof tw_last, "%s", s); }
+
+static void tw_pes(TsWatch *w, int pid, int id, long long ms, int cc)
+{
+    unsigned char p[188];
+    long long t = (ms * 90) & ((1LL << 33) - 1);
+    memset(p, 0xff, sizeof p);
+    p[0] = 0x47; p[1] = (unsigned char)(0x40 | pid >> 8); p[2] = (unsigned char)pid; p[3] = (unsigned char)(0x10 | (cc & 15));
+    p[4] = p[5] = 0; p[6] = 1; p[7] = (unsigned char)id; p[8] = p[9] = 0; p[10] = 0x84; p[11] = 0x80; p[12] = 5;
+    p[13] = (unsigned char)(0x21 | (t >> 30) << 1); p[14] = (unsigned char)(t >> 22); p[15] = (unsigned char)((t >> 15 & 127) << 1 | 1);
+    p[16] = (unsigned char)(t >> 7); p[17] = (unsigned char)((t & 127) << 1 | 1);
+    TwFeed(w, p, 100, 0, 0);                             /* paquet coupé en deux */
+    TwFeed(w, p + 100, 88, 0, 0);
+}
+
+static void test_tswatch(void)
+{
+    static TsWatch w;
+    char o[300];
+    long long t0 = (1LL << 33) / 90 - 500;               /* l'horloge repasse par zéro pendant l'essai */
+    TwInit(&w, 1, 1, tw_say);
+    for (int k = 0; k < 100; k++) { tw_pes(&w, 0x31, 0xe0, t0 + k * 32 + 900, k); tw_pes(&w, 0x34, 0xbd, t0 + k * 32, k); }
+    CHECK(tw_lines == 0 && w.holes == 0 && w.lost == 0);
+    CHECKS(TwSummary(&w, 3200, o, sizeof o), "son sans coupure ; 3.1 s de son en 3.2 s ; aucun paquet perdu");
+    TwInit(&w, 1, 1, tw_say);
+    for (int k = 0, c = 0; k < 50; k++) if (k < 20 || k > 29) tw_pes(&w, 0x34, 0xbd, k * 32, c++);
+    CHECK(w.holes == 1 && w.holeMs == 320 && tw_lines == 1);
+    CHECKS(tw_last, "COUPURE DU SON : 320 ms manquantes dans le flux");
+    TwInit(&w, 0, 1, tw_say);                             /* plusieurs trames par paquet : pas de fausse coupure */
+    for (int k = 0; k < 60; k++) if (k != 40) tw_pes(&w, 0x34, 0xc0, k * 371, 0);
+    CHECK(w.holes == 1);
+    TwInit(&w, 1, 0, tw_say);
+    tw_pes(&w, 0x34, 0xbd, 0, 0); tw_pes(&w, 0x34, 0xbd, 32, 4);
+    CHECK(w.lost == 3);
+    tw_lines = 0;
+    TwInit(&w, 0, 1, tw_say);
+    tw_pes(&w, 0x34, 0xbd, 0, 0);
+    for (int k = 0; k < 200; k++) tw_pes(&w, 0x31, 0xe0, k * 33, 0);
+    CHECK(tw_lines == 1 && strstr(tw_last, "SON ABSENT"));
+}
+
+static void test_xmltv_logo(void)
+{
+    char x[] = "<tv><channel id=\"a\"><display-name>A</display-name><icon src=\"http://x/a.png?u=1&amp;v=2\"/></channel>"
+               "<channel id=\"b\"><display-name>B</display-name></channel><channel id=\"c\"><icon src=\"http://x/c.png\"/></channel>"
+               "<programme start=\"20261203200000\" stop=\"20261203210000\" channel=\"a\"><title>T</title></programme>"
+               "<programme start=\"20261203200000\" stop=\"20261203210000\" channel=\"b\"><title>T</title></programme></tv>";
+    Guide g = { 0 };
+    int n = xmltv_parse(x, 1796328000LL, &g);
+    CHECK(n == 2);
+    CHECKS(g.ch[0].logo, "http://x/a.png?u=1&v=2");
+    CHECK(!g.ch[1].logo);
+    guide_free(&g);
+}
+
 static void test_ffmpeg_log(void)
 {
     char e[300];
@@ -569,6 +630,8 @@ int main(int argc, char **argv)
     test_iptv();
     test_xmltv();
     test_ffmpeg_log();
+    test_tswatch();
+    test_xmltv_logo();
     test_sizes();
     test_channel_prefs();
     if (argc > 1) test_real_guide(argv[1]);

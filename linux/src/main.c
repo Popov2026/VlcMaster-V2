@@ -2526,7 +2526,10 @@ static void act_hide_ui(gpointer p) { (void)p; ui.ui_hidden = !ui.ui_hidden; ui.
 
 void app_show_about(GtkWindow *parent)
 {
-    char *t = TF(S_about_text, "https://github.com/" UPD_REPO "/issues", "https://popov2026.github.io/VlcMaster-V2/");
+    char *t0 = TF(S_about_text, "https://github.com/" UPD_REPO "/issues", "https://popov2026.github.io/VlcMaster-V2/");
+    char *t = g_strdup_printf("%s\n\nCHANGELOG :\nhttps://github.com/" UPD_REPO "/blob/main/CHANGELOG%s.md", t0,
+                              i18n_lang() == 0 ? ".fr" : "");
+    g_free(t0);
     ui_links(parent, T(S_about_title), APP_NAME " " APP_VERSION, t);
     g_free(t);
 }
@@ -3011,7 +3014,8 @@ static gboolean on_close(GtkWindow *w, gpointer ud)
 
 static void create_players(void)
 {
-    const char *args[] = { "--no-video-title-show", "--no-stats", "--http-reconnect", "--audio-time-stretch",
+    const char *args[] = { "--no-video-title-show", cfg.ac4 ? "--stats" : "--no-stats",   /* compteurs : sons perdus, pour le journal */
+                           "--http-reconnect", "--audio-time-stretch",
                            "--no-xlib", "--no-snapshot-preview", "--quiet" };
     app.vlc = libvlc_new((int)G_N_ELEMENTS(args), args);
     if (!app.vlc) {

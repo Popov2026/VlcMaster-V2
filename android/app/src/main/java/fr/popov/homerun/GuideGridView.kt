@@ -55,6 +55,7 @@ class GuideGridView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
     private val txt2 = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFA8B0B8.toInt(); textSize = 12 * d }
     private val curCh = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(ctx, R.color.accent_light); textSize = 15 * d; isFakeBoldText = true }
     private val r = RectF()
+    private val logoP = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     /** Émissions programmées (« url|début ») : encadrées en rouge. */
     private var scheduled: Set<String> = emptySet()
     private val schedFrame = Paint().apply { color = 0xFFE53935.toInt(); style = Paint.Style.STROKE; strokeWidth = 3 * d }
@@ -143,6 +144,16 @@ class GuideGridView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet?
             val p = if (ch.url == currentUrl) curCh else txt
             if (hasFocus() && onChCol && i == selRow) c.drawRect(0f, y + d, chW, y + rowH - d, cellSel)
             c.drawText(ch.num, 10 * d, y + 26 * d, p)
+            // logo à droite du numéro, sans l'agrandir au-delà de sa taille
+            Guide.forChannel(ch)?.logo?.takeIf { it.isNotEmpty() }?.let { u -> Logos.get(context, u) { invalidate() } }?.let { b ->
+                val left = 10 * d + p.measureText(ch.num) + 8 * d
+                val k = min(min((chW - 10 * d - left) / b.width, 28 * d / b.height), d)
+                if (k > 0) {
+                    val w = b.width * k; val h2 = b.height * k
+                    r.set(chW - 10 * d - w, y + 19 * d - h2 / 2, chW - 10 * d, y + 19 * d + h2 / 2)
+                    c.drawBitmap(b, null, r, logoP)
+                }
+            }
             c.drawText(TextUtils.ellipsize(ch.name, txt2, chW - 20 * d, TextUtils.TruncateAt.END).toString(), 10 * d, y + 48 * d, txt2)
             c.drawLine(0f, y + rowH, chW, y + rowH, tick)
         }

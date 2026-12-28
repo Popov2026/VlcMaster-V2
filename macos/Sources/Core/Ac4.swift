@@ -39,6 +39,32 @@ public enum Ac4 {
         videoTracks > 0 && !audioCodecs.contains(where: audioCodecOK)
     }
 
+    // Causes d'une coupure du son, pour le journal
+
+    static func ffErrors(_ txt: String) -> [String] {
+        txt.split(whereSeparator: { $0.isNewline }).map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { $0.contains("[error]") || $0.contains("[fatal]") || $0.contains("corrupt") }
+    }
+
+    /** http://<tuner>:5004/auto/v<n°> → (adresse de status.json, numéro) ; nil si ce n'est pas un tuner HDHomeRun. */
+    static func tunerAddress(_ src: String) -> (String, String)? {
+        guard let u = URL(string: src), u.scheme == "http", let h = u.host else { return nil }
+        let p = u.path.split(separator: "/")
+        guard p.count == 2, p[0] == "auto" || p[0].hasPrefix("tuner"), p[1].hasPrefix("v") else { return nil }
+        return ("http://\(h)/status.json", String(p[1].dropFirst()))
+    }
+
+    /** Réception du tuner qui lit cette chaîne (sinon de tous ceux qui servent). */
+    static func tunerText(_ a: [[String: Any]], _ num: String) -> String {
+        let all = a.filter { $0["VctNumber"] != nil }
+        let mine = all.filter { $0.str("VctNumber") == num }
+        return (mine.isEmpty ? all : mine).map { o in
+            func v(_ k: String) -> String { o[k] == nil ? "?" : "\(o.int(k)) %" }
+            return "\(o.str("Resource")) (\(o.str("VctNumber"))) : signal \(v("SignalStrengthPercent")), "
+                + "qualité \(v("SignalQualityPercent")), symboles \(v("SymbolQualityPercent"))"
+        }.joined(separator: " ; ")
+    }
+
     /** Arguments de ffmpeg : image copiée, son converti en AC-3, sortie MPEG-TS sur stdout. */
     public static func ffmpegArgs(src: String) -> [String] {
         ["-hide_banner", "-nostdin", "-loglevel", "level+verbose", "-stats", "-stats_period", "10",
@@ -423,6 +449,47 @@ public final class Ac4Relay: @unchecked Sendable {
         ([exe] + args).map { $0.contains(" ") || $0.isEmpty ? "\"\($0)\"" : $0 }.joined(separator: " ")
     }
 
+    private var ffPos: UInt64 = 0          // journal de ffmpeg déjà examiné
+    private var whyAt = Date.distantPast   // dernière recherche de cause
+
+    /** « ; N erreur(s) de ffmpeg, la dernière : … » depuis le dernier appel, sinon "". */
+    private func ffNews() -> String {
+        guard let f = FileHandle(forReadingAtPath: logPath) else { return "" }
+        defer { try? f.close() }
+        lock.lock()
+        defer { lock.unlock() }
+        guard let end = try? f.seekToEnd() else { return "" }
+        let at = min(max(ffPos, end > 65536 ? end - 65536 : 0), end)
+        ffPos = end
+        guard (try? f.seek(toOffset: at)) != nil, let d = try? f.readToEnd() else { return "" }
+        let e = Ac4.ffErrors(String(decoding: d, as: UTF8.self))
+        return e.isEmpty ? "" : " ; \(e.count) erreur(s) de ffmpeg, la dernière : \(e.last!.prefix(200))"
+    }
+
+    /** Après un incident (une fois par 10 s au plus) : réception du tuner et nouvelles erreurs de ffmpeg, au journal. */
+    private func explain(_ source: String) {
+        guard Date().timeIntervalSince(whyAt) >= 10 else { return }
+        whyAt = Date()
+        Task.detached { [self] in
+            var a = ""
+            if let (u, num) = Ac4.tunerAddress(source) {
+                a = ((try? await Net.getJSON(u, timeout: 3)) as? [[String: Any]]).map { Ac4.tunerText($0, num) } ?? "tuner muet"
+            }
+            let b = ffNews()
+            if !a.isEmpty || !b.isEmpty { log?.write("    à ce moment-là : \(a.isEmpty ? String(b.dropFirst(3)) : a + b)") }
+        }
+    }
+
+    /** Temps de processeur pris par ffmpeg (ms). */
+    private static func cpuMs(_ pid: Int32) -> Int64 {
+        var i = proc_taskinfo()
+        let n = Int32(MemoryLayout<proc_taskinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &i, n) == n else { return 0 }
+        var tb = mach_timebase_info_data_t()
+        mach_timebase_info(&tb)
+        return Int64(Double(i.pti_total_user + i.pti_total_system) * Double(tb.numer) / Double(max(tb.denom, 1)) / 1e6)
+    }
+
     private func client(_ c: Int32) {
         defer { Darwin.close(c) }
         var one: Int32 = 1
@@ -477,6 +544,7 @@ public final class Ac4Relay: @unchecked Sendable {
             return
         }
         killLocked()
+        ffPos = (try? FileManager.default.attributesOfItem(atPath: logPath))?[.size] as? UInt64 ?? 0
         do { try p.run() } catch {
             let ns = error as NSError
             let why = "\(ns.localizedDescription) [\(ns.domain) \(ns.code)]"
@@ -506,17 +574,30 @@ public final class Ac4Relay: @unchecked Sendable {
             why = "fin de la sortie de ffmpeg (ffmpeg arrêté)"
             let rd = out.fileHandleForReading.fileDescriptor
             var data = [UInt8](repeating: 0, count: 188 * 1024)
+            let w = TsWatch { [log] s in log?.write(s) }
+            func ms() -> Int64 { Int64(DispatchTime.now().uptimeNanoseconds / 1_000_000) }
+            var cpu = Ac4Relay.cpuMs(p.processIdentifier)
             while true {
                 if generation != g { why = "zapping (nouvelle génération)"; break }
+                let r0 = ms()
                 let n = Darwin.read(rd, &data, data.count)
                 if n < 0 && errno == EINTR { continue }
                 if n <= 0 { break }
+                let r1 = ms()
+                let bad = data.withUnsafeBufferPointer {
+                    w.feed(UnsafeBufferPointer(rebasing: $0[0..<n]), now: r1, waited: total == 0 ? 0 : r1 - r0)
+                }
+                if bad { explain(source) }
                 if total == 0 { log?.write("  premiers octets de ffmpeg après \(Int(Date().timeIntervalSince(t0) * 1000)) ms") }
                 total += n
                 if !Ac4Relay.sendAll(c, &data, n) { why = "VLC a fermé la connexion"; break }
                 if Date().timeIntervalSince(lastLog) >= 30 {
+                    let c1 = Ac4Relay.cpuMs(p.processIdentifier)
+                    let pc = Int(Double(c1 - cpu) / Date().timeIntervalSince(lastLog) / 10)
                     lastLog = Date()
-                    log?.write("  … \(total / 1024) Ko relayés en \(Int(lastLog.timeIntervalSince(t0))) s")
+                    cpu = c1
+                    log?.write("  … \(total / 1024) Ko relayés en \(Int(lastLog.timeIntervalSince(t0))) s ; \(w.summary(now: ms())) ; "
+                        + "processeur pour la conversion : \(pc) % d'un cœur" + ffNews())
                 }
             }
         }

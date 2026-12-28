@@ -22,6 +22,7 @@ object Xmltv {
     /** Chaîne du guide : identifiant, premier nom affiché, clés de nom (4 au plus), programmes triés. */
     class XCh(val id: String) {
         var name = ""
+        var logo = ""
         val keys = ArrayList<String>(2)
         val progs = ArrayList<Prog>()
     }
@@ -124,6 +125,7 @@ object Xmltv {
                 when (q) {
                     "tv" -> sawTv = true
                     "channel" -> a.getValue("id")?.takeIf { it.isNotEmpty() }?.let { inCh = chs.getOrPut(it) { XCh(it) } }
+                    "icon" -> if (pCh == null) inCh?.let { if (it.logo.isEmpty()) it.logo = a.getValue("src").orEmpty().trim() }
                     "programme" -> {
                         val id = a.getValue("channel").orEmpty()
                         val st = time(a.getValue("start")); val en = time(a.getValue("stop"))

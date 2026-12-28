@@ -38,6 +38,13 @@ typedef struct libvlc_track_description_t {
     struct libvlc_track_description_t *p_next;
 } libvlc_track_description_t;
 
+/* libvlc_media_stats_t (VLC 3.x) */
+typedef struct {
+    int read_bytes; float input_bitrate; int demux_read_bytes; float demux_bitrate; int demux_corrupted, demux_discontinuity;
+    int decoded_video, decoded_audio, displayed_pictures, lost_pictures, played_abuffers, lost_abuffers;
+    int sent_packets, sent_bytes; float send_bitrate; char pad[64];
+} libvlc_media_stats_t;
+
 /* libvlc_event_e (VLC 3.x) */
 enum {
     EV_Opening   = 0x102,
@@ -88,6 +95,7 @@ enum {
  X(int,                     libvlc_video_set_spu,           (libvlc_media_player_t*, int)) \
  X(void,                    libvlc_track_description_list_release, (libvlc_track_description_t*)) \
  X(libvlc_media_t*,         libvlc_media_player_get_media,  (libvlc_media_player_t*)) \
+ X(int,                     libvlc_media_get_stats,         (libvlc_media_t*, libvlc_media_stats_t*)) \
  X(unsigned,                libvlc_media_tracks_get,        (libvlc_media_t*, libvlc_media_track_t***)) \
  X(void,                    libvlc_media_tracks_release,    (libvlc_media_track_t**, unsigned))
 

@@ -66,6 +66,7 @@ typedef struct {
     char *num, *name;
     char *id;             /* XMLTV : identifiant (NULL pour SiliconDust) */
     char key[4][48];      /* XMLTV : noms normalisés (norm_key) */
+    char *logo;           /* adresse du logo, NULL si aucun */
     Prog *p; int n, cap;
 } GuideCh;
 typedef struct { GuideCh *ch; int n, cap; long long max_end; int xml; } Guide;   /* xml : guide XMLTV */

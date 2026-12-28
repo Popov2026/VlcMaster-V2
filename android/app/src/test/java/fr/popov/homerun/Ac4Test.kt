@@ -30,6 +30,15 @@ frame=  250 fps= 25 q=-1.0 size=    1024KiB time=00:00:10.00 bitrate= 838.9kbits
         assertEquals("Packet corrupt (stream = 0, dts = 12)", Ac4.usefulError(log))
     }
 
+    @Test fun causes() {
+        val st = """[{"Resource":"tuner0","VctNumber":"105.1","VctName":"X","SignalStrengthPercent":88,"SignalQualityPercent":55,"SymbolQualityPercent":100,"TargetIP":"10.0.0.2"},
+            {"Resource":"tuner1","VctNumber":"5.1","SignalStrengthPercent":90},{"Resource":"tuner2"}]"""
+        assertEquals("tuner0 (105.1) : signal 88 %, qualité 55 %, symboles 100 %", Ac4.tunerText(st, "105.1"))
+        assertEquals("", Ac4.tunerText("[{\"Resource\":\"tuner0\"}]", "1"))
+        assertEquals(listOf("[ac4 @ 0x1] [error] bad", "[in#0] [warning] corrupt input packet"),
+            Ac4.ffErrors("[info] ok\n[ac4 @ 0x1] [error] bad\r\n[in#0] [warning] corrupt input packet\n"))
+    }
+
     @Test fun plainLinesAndEmpty() {
         assertEquals("", Ac4.usefulError(""))
         assertEquals("", Ac4.usefulError("=== x\n\n   \n"))

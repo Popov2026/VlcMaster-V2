@@ -66,6 +66,7 @@ object Ac4 {
     fun ready(ctx: Context, r: Relay = main) = hwReady(ctx, r) || ffReady(ctx)
 
     fun known(ctx: Context, url: String) = url in Prefs.get(ctx).sp.getStringSet(KEY_CHANNELS, emptySet())!!
+    fun anyKnown(ctx: Context) = Prefs.get(ctx).sp.getStringSet(KEY_CHANNELS, emptySet())!!.isNotEmpty()
     fun remember(ctx: Context, url: String) {
         val sp = Prefs.get(ctx).sp
         val s = HashSet(sp.getStringSet(KEY_CHANNELS, emptySet())!!)
@@ -200,6 +201,8 @@ object Ac4 {
         @Volatile internal var hwBad = false
         @Volatile internal var proc: Process? = null
         @Volatile internal var lastErr: String? = null
+        @Volatile internal var ffPos = 0L                         // journal de ffmpeg déjà examiné
+        @Volatile internal var whyAt = 0L
         internal val lock = Any()
         internal fun kill() = synchronized(lock) { proc?.destroy(); proc = null }
     }
@@ -276,15 +279,25 @@ object Ac4 {
                 why = "fin de la sortie de ffmpeg (ffmpeg arrêté)"
                 val buf = ByteArray(188 * 512)
                 val inp = p.inputStream
+                val w = TsWatch(packets = false, sound = true, log = ::log)
+                var cpu = cpuMs(p) ?: 0L
                 while (true) {
                     if (g != gen.get()) { why = "zapping (nouvelle génération)"; break }
+                    val r0 = SystemClock.elapsedRealtime()
                     val n = inp.read(buf)
                     if (n < 0) break
+                    val r1 = SystemClock.elapsedRealtime()
+                    if (w.feed(buf, n, r1, if (total == 0L) 0 else r1 - r0)) explain(r)
                     if (total == 0L) log("  premiers octets de ffmpeg après ${SystemClock.elapsedRealtime() - t0} ms")
                     total += n
                     try { out.write(buf, 0, n) } catch (e: Exception) { why = "libVLC a fermé la connexion"; break }
                     val now = SystemClock.elapsedRealtime()
-                    if (now - lastLog >= 30_000) { lastLog = now; log("  … ${total / 1024} Ko relayés en ${(now - t0) / 1000} s") }
+                    if (now - lastLog >= 30_000) { lastLog = now; 
+                        val c = cpuMs(p) ?: cpu
+                        log("  …${r.label} ${total / 1024} Ko relayés en ${(now - t0) / 1000} s ; ${w.summary(now)} ; " +
+                            "processeur pour la conversion : ${(c - cpu) / 300} % d'un cœur" + ffNews(r))
+                        cpu = c
+                    }
                 }
             } catch (e: Exception) {
                 if (why.startsWith("fin de la sortie")) why = "lecture de la sortie de ffmpeg : $e"
@@ -322,7 +335,9 @@ object Ac4 {
             c.connectTimeout = 8000; c.readTimeout = 8000
             val st = c.responseCode
             if (st != 200) throw IOException("HTTP $st ${c.getHeaderField("X-HDHomeRun-Error") ?: c.responseMessage ?: ""}")
+            val wOut = TsWatch(packets = false, sound = true, log = ::log)
             r = Ac4Remux({ Codecs.openAc4(::log) }, ::log, SystemClock::elapsedRealtime) { b, o, n ->
+                if (wOut.feed(b, n, SystemClock.elapsedRealtime(), 0, o)) explain(rl)
                 try {
                     if (sent == 0L) {
                         out.write("HTTP/1.0 200 OK\r\nContent-Type: video/mp2t\r\nCache-Control: no-cache\r\n\r\n".toByteArray())
@@ -334,11 +349,21 @@ object Ac4 {
             val buf = ByteArray(188 * 128)
             val inp = c.inputStream
             why = "fin du flux"
+            val wIn = TsWatch(packets = true, sound = false, log = ::log)
+            var lastLog = t0; var first = true
             while (true) {
                 if (g != gen.get()) { why = "zapping (nouvelle génération)"; break }
+                val r0 = SystemClock.elapsedRealtime()
                 val n = inp.read(buf)
                 if (n < 0) break
+                val r1 = SystemClock.elapsedRealtime()
+                if (wIn.feed(buf, n, r1, if (first) 0 else r1 - r0)) explain(rl)
+                first = false
                 r.feed(buf, n)
+                if (r1 - lastLog >= 30_000) {
+                    lastLog = r1
+                    log("  …${rl.label} ${sent / 1024} Ko relayés en ${(r1 - t0) / 1000} s ; ${wOut.summary(r1)} ; réception : ${wIn.summary(r1)}")
+                }
             }
         } catch (e: Ac4Closed) { why = "libVLC a fermé la connexion"
         } catch (e: Ac4Exception) { why = "ÉCHEC du décodeur : ${e.message}"; bad = true
@@ -357,6 +382,57 @@ object Ac4 {
         }
         if (sent == 0L) runCatching { out.write("HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n".toByteArray()) }
         return true
+    }
+
+    // ------------------------------------------------------------------ causes d'une coupure
+
+    /** Après un incident (une fois par 10 s au plus) : nouvelles erreurs de ffmpeg et réception du tuner, au journal. */
+    private fun explain(r: Relay) {
+        val now = SystemClock.elapsedRealtime()
+        if (r.whyAt != 0L && now - r.whyAt < 10_000) return
+        r.whyAt = now
+        val src = r.src
+        Thread({
+            val s = tunerStatus(src) + ffNews(r)
+            if (s.isNotEmpty()) log("    à ce moment-là : ${s.removePrefix(" ; ")}")
+        }, "ac4-why").apply { isDaemon = true }.start()
+    }
+
+    /** « ; N erreur(s) de ffmpeg, la dernière : … » depuis le dernier appel, sinon "". */
+    private fun ffNews(r: Relay): String {
+        val f = ffLog ?: return ""
+        val txt = synchronized(r.lock) {
+            if (r.proc == null) return ""
+            runCatching {
+                RandomAccessFile(f, "r").use { x ->
+                    val len = x.length(); val from = maxOf(r.ffPos, len - 65536).coerceAtMost(len)
+                    x.seek(from); val b = ByteArray((len - from).toInt()); x.readFully(b); r.ffPos = len
+                    String(b, Charsets.UTF_8)
+                }
+            }.getOrDefault("")
+        }
+        val e = ffErrors(txt)
+        return if (e.isEmpty()) "" else " ; ${e.size} erreur(s) de ffmpeg, la dernière : ${e.last().take(200)}"
+    }
+
+    internal fun ffErrors(txt: String) = txt.split('\n', '\r').filter { "[error]" in it || "[fatal]" in it || "corrupt" in it }.map { it.trim() }
+
+    private val tunerRe = Regex("^(https?://[^/:]+)(?::\\d+)?/(?:auto|tuner\\d+)/v([\\d.]+)", RegexOption.IGNORE_CASE)
+
+    /** Réception du tuner HDHomeRun qui lit cette chaîne (status.json), sinon "". */
+    private fun tunerStatus(src: String): String {
+        val m = tunerRe.find(src) ?: return ""
+        return runCatching { tunerText(Net.get(m.groupValues[1] + "/status.json", 3000), m.groupValues[2]) }.getOrElse { "tuner muet ($it)" }
+    }
+
+    internal fun tunerText(json: String, num: String): String {
+        val a = org.json.JSONArray(json)
+        val all = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.has("VctNumber") }
+        return all.filter { it.optString("VctNumber") == num }.ifEmpty { all }.joinToString(" ; ") { o ->
+            fun v(k: String) = if (o.has(k)) "${o.optInt(k)} %" else "?"
+            "${o.optString("Resource")} (${o.optString("VctNumber")}) : signal ${v("SignalStrengthPercent")}, " +
+                "qualité ${v("SignalQualityPercent")}, symboles ${v("SymbolQualityPercent")}"
+        }
     }
 
     /** « Son AC-4 : ffmpeg s'est arrêté — <erreur> (code N) ». */
@@ -423,6 +499,7 @@ object Ac4 {
         // en-tête de ce lancement dans le journal de ffmpeg (ajout : les lancements précédents restent)
         if (ffl != null) runCatching { FileOutputStream(ffl, true).use {
             it.write("\n=== ${stamp("yyyy-MM-dd HH:mm:ss")}  HomeRun Player $ver — $line\n".toByteArray()) } }
+        relay?.ffPos = ffl?.length() ?: 0L
         return try {
             // (ProcessBuilder.Redirect n'existe qu'à partir d'Android 8 : entrée fermée, erreurs recopiées à la main)
             val p = ProcessBuilder(cmd).start()

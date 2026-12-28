@@ -13,7 +13,9 @@ final class GuideGridView: NSView {
     private(set) var selRow = -1
     private(set) var selTime = 0
 
-    let colW: CGFloat = 170
+    /** Colonne des chaînes, plus large si le guide donne des logos. */
+    private(set) var colW: CGFloat = 170
+    private var logos = false
     let headerH: CGFloat = 28
     let rowH: CGFloat = 48
     let pxPerMin: CGFloat = 4
@@ -26,6 +28,8 @@ final class GuideGridView: NSView {
         let now = nowEpoch()
         t0 = now / 1800 * 1800 - 1800
         t1 = max(guide.maxEnd, now + 3 * 3600)
+        logos = guide.channels.values.contains { !$0.logo.isEmpty }
+        colW = logos ? 250 : 170
         let w = colW + CGFloat(t1 - t0) / 60 * pxPerMin
         let h = headerH + CGFloat(channels.count) * rowH
         setFrameSize(NSSize(width: max(w, 600), height: max(h, 200)))
@@ -114,7 +118,22 @@ final class GuideGridView: NSView {
             for i in first...last {
                 let y = headerH + CGFloat(i) * rowH
                 if y + rowH < vis.minY + headerH { continue }
-                draw(channels[i].label, in: NSRect(x: vis.minX + 8, y: y + 15, width: colW - 12, height: 18), font: bold, color: .labelColor)
+                var lx: CGFloat = 8
+                if logos {
+                    lx += Logos.box.width + 10
+                    if let u = guide.guideCh(channels[i])?.logo, !u.isEmpty,
+                       let im = Logos.shared.get(u, ready: { [weak self] in self?.needsDisplay = true }) {
+                        let b = NSRect(x: vis.minX + 6, y: y + (rowH - Logos.box.height) / 2, width: Logos.box.width, height: Logos.box.height)
+                        // logos faits pour un fond sombre : plaque foncée quand l'apparence est claire
+                        if effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) != .darkAqua {
+                            NSColor(white: 0.16, alpha: 1).setFill()
+                            NSBezierPath(roundedRect: b.insetBy(dx: -3, dy: -3), xRadius: 5, yRadius: 5).fill()
+                        }
+                        im.draw(in: NSRect(x: b.midX - im.size.width / 2, y: b.midY - im.size.height / 2, width: im.size.width, height: im.size.height),
+                                from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+                    }
+                }
+                draw(channels[i].label, in: NSRect(x: vis.minX + lx, y: y + 15, width: colW - lx - 4, height: 18), font: bold, color: .labelColor)
                 NSColor.separatorColor.setFill()
                 NSRect(x: vis.minX, y: y + rowH - 1, width: colW, height: 1).fill()
             }

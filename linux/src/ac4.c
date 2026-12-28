@@ -37,6 +37,8 @@
 #include <glib/gstdio.h>
 
 #include "app.h"
+#include "json.h"
+#include "tswatch.h"
 
 #define AC4_PKG_URL "https://github.com/" UPD_REPO "/releases/download/ffmpeg-ac4-2/ffmpeg-ac4-linux-x86_64.tar.gz"
 /* archive du workflow ffmpeg-ac4-linux.yml (empreinte du run indiqué dans le README) */
@@ -54,6 +56,9 @@ typedef struct {                          /* relais d'une image */
     GSubprocess *proc;
     char *err;                            /* cause du dernier échec, pour l'écran */
     guint check_id;                       /* détection en attente */
+    long ff_pos;                          /* journal de ffmpeg déjà examiné */
+    gint64 why_at;                        /* dernière recherche de cause */
+    guint lost_id; int lost;              /* sons jetés par libVLC */
 } Relay;
 static Relay rl[2] = { { .path = "ac4", .label = "" }, { .path = "ac4pip", .label = " de l'encart" } };
 
@@ -289,6 +294,108 @@ static gboolean send_all(int s, const void *b, size_t n)
     return TRUE;
 }
 
+/* « ; N erreur(s) de ffmpeg, la dernière : … » depuis le dernier appel, sinon "" (à libérer). */
+static char *ff_news(Relay *r)
+{
+    FILE *f = ff_log ? g_fopen(ff_log, "rb") : NULL;
+    if (!f) return g_strdup("");
+    fseek(f, 0, SEEK_END);
+    long end = ftell(f);
+    g_mutex_lock(&mu);
+    long at = MIN(MAX(r->ff_pos, end - 65536), end);
+    r->ff_pos = end;
+    g_mutex_unlock(&mu);
+    char *b = g_malloc0((gsize)(end - at) + 1), *last = NULL;
+    fseek(f, at, SEEK_SET);
+    b[fread(b, 1, (size_t)(end - at), f)] = 0;
+    fclose(f);
+    int n = 0;
+    for (char *l = b; *l;) {
+        size_t k = strcspn(l, "\r\n");
+        gboolean more = l[k] != 0;
+        l[k] = 0;
+        if (strstr(l, "[error]") || strstr(l, "[fatal]") || strstr(l, "corrupt")) { n++; last = l; }
+        l += k + more;
+    }
+    char *o = n ? g_strdup_printf(" ; %d erreur(s) de ffmpeg, la dernière : %.200s", n, last) : g_strdup("");
+    g_free(b);
+    return o;
+}
+
+/* Réception du tuner HDHomeRun qui lit cette chaîne (http://<tuner>:5004/auto/v<n°> → status.json), sinon "". */
+static char *tuner_status(const char *src)
+{
+    char host[200], num[32];
+    const char *v = src ? strstr(src, "/v") : NULL;
+    if (!v || sscanf(src, "http://%199[^/:]", host) != 1 || sscanf(v, "/v%31[0-9.]", num) != 1 ||
+        (!strstr(src, "/auto/v") && !strstr(src, "/tuner"))) return g_strdup("");
+    char *url = g_strdup_printf("http://%s/status.json", host), *b = net_get(url, 3000, NULL);
+    g_free(url);
+    if (!b) return g_strdup("tuner muet");
+    GString *o = g_string_new(NULL);
+    JVal *j = json_parse(b);
+    for (int pass = 0; j && j->t == J_ARR && pass < 2 && !o->len; pass++)     /* le tuner de cette chaîne, sinon tous ceux qui servent */
+        for (int i = 0; i < j->cnt; i++) {
+            const JVal *t = &j->v[i];
+            const char *vn = json_str(t, "VctNumber"), *rs = json_str(t, "Resource");
+            if (!vn || (!pass && strcmp(vn, num))) continue;
+            g_string_append_printf(o, "%s%s (%s) : signal %.0f %%, qualité %.0f %%, symboles %.0f %%", o->len ? " ; " : "", rs ? rs : "tuner", vn,
+                                   json_num(t, "SignalStrengthPercent", 0), json_num(t, "SignalQualityPercent", 0),
+                                   json_num(t, "SymbolQualityPercent", 0));
+        }
+    json_free(j);
+    g_free(b);
+    return g_string_free(o, FALSE);
+}
+
+static gpointer why_thread(gpointer pv)
+{
+    Relay *r = pv;
+    g_mutex_lock(&mu);
+    char *src = g_strdup(r->src);
+    g_mutex_unlock(&mu);
+    char *a = tuner_status(src), *b = ff_news(r);
+    if (*a || *b) ac4_log("    à ce moment-là : %s%s", a, *a || !*b ? b : b + 3);
+    g_free(a);
+    g_free(b);
+    g_free(src);
+    return NULL;
+}
+
+static void watch_say(const char *s) { ac4_log("  ! %s", s); }
+
+/* Temps de processeur pris par ffmpeg (ms). */
+static long long cpu_ms(GSubprocess *p)
+{
+    const char *id = g_subprocess_get_identifier(p);
+    char *path = id ? g_strdup_printf("/proc/%s/stat", id) : NULL, *t = NULL;
+    long long r = 0;
+    if (path && g_file_get_contents(path, &t, NULL, NULL)) {
+        const char *q = strrchr(t, ')');                    /* utime, stime : champs 14 et 15 */
+        long long u = 0, s = 0;
+        if (q && sscanf(q + 1, " %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %lld %lld", &u, &s) == 2) r = (u + s) * 1000 / sysconf(_SC_CLK_TCK);
+    }
+    g_free(t);
+    g_free(path);
+    return r;
+}
+
+/* Sons que libVLC a reçus trop tard et jetés : l'autre cause possible d'une coupure. */
+static gboolean lost_tick(gpointer ud)
+{
+    (void)ud;
+    if (!rl[0].on || !app.mp) { rl[0].lost_id = 0; return G_SOURCE_REMOVE; }
+    libvlc_media_t *m = libvlc_media_player_get_media(app.mp);
+    libvlc_media_stats_t s;
+    memset(&s, 0, sizeof s);
+    if (m && libvlc_media_get_stats(m, &s)) {
+        if (s.i_lost_abuffers > rl[0].lost) ac4_log("  ! libVLC a jeté %d morceau(x) de son arrivé(s) trop tard", s.i_lost_abuffers - rl[0].lost);
+        rl[0].lost = s.i_lost_abuffers;
+    }
+    if (m) libvlc_media_release(m);
+    return G_SOURCE_CONTINUE;
+}
+
 /* Une connexion de libVLC : « GET /ac4/<gen> » (ac4pip : encart), puis le flux converti jusqu'à la fin ou au zapping. */
 static gpointer client_thread(gpointer pv)
 {
@@ -320,6 +427,8 @@ static gpointer client_thread(gpointer pv)
     char *url = g_strdup(r->src);
     g_mutex_unlock(&mu);
     ac4_log("  source : %s", url ? url : "(aucune)");
+    GStatBuf lst;
+    if (ff_log && !g_stat(ff_log, &lst)) { g_mutex_lock(&mu); r->ff_pos = (long)lst.st_size; g_mutex_unlock(&mu); }
     GSubprocess *p = url ? spawn(url, r) : NULL;
     g_free(url);
     if (!p) {
@@ -342,21 +451,37 @@ static gpointer client_thread(gpointer pv)
     if (send_all(s, ok, sizeof ok - 1)) {
         GInputStream *in = g_subprocess_get_stdout_pipe(p);
         char *buf = g_malloc(188 * 1024);
+        TsWatch *w = g_new(TsWatch, 1);
+        TwInit(w, 0, 1, watch_say);
+        long long cpu = cpu_ms(p);
         why = "fin de la sortie de ffmpeg (ffmpeg arrêté)";
         for (;;) {
             if (g != g_atomic_int_get(&r->gen)) { why = "zapping (nouvelle génération)"; break; }
+            gint64 r0 = g_get_monotonic_time() / 1000;
             gssize rd = g_input_stream_read(in, buf, 188 * 1024, NULL, NULL);
             if (rd <= 0) break;
+            gint64 r1 = g_get_monotonic_time() / 1000;
+            if (TwFeed(w, buf, (size_t)rd, r1, total ? r1 - r0 : 0) && (!r->why_at || r1 - r->why_at >= 10000)) {
+                r->why_at = r1;                            /* cause : 10 s au moins entre deux recherches */
+                g_thread_unref(g_thread_new("ac4-why", why_thread, r));
+            }
             if (!total) ac4_log("  premiers octets de ffmpeg après %lld ms", (long long)((g_get_monotonic_time() - t0) / 1000));
             total += (guint64)rd;
             if (!send_all(s, buf, (size_t)rd)) { why = "libVLC a fermé la connexion"; break; }
             gint64 now = g_get_monotonic_time();
             if (now - last >= 30 * G_USEC_PER_SEC) {
+                char sm[300], *fn = ff_news(r);
+                long long c = cpu_ms(p);
+                ac4_log("  …%s %llu Ko relayés en %lld s ; %s ; processeur pour la conversion : %lld %% d'un cœur%s", r->label,
+                        (unsigned long long)(total / 1024), (long long)((now - t0) / G_USEC_PER_SEC), TwSummary(w, now / 1000, sm, sizeof sm),
+                        (c - cpu) * 100000 / (long long)(now - last), fn);
+                g_free(fn);
                 last = now;
-                ac4_log("  … %llu Ko relayés en %lld s", (unsigned long long)(total / 1024), (long long)((now - t0) / G_USEC_PER_SEC));
+                cpu = c;
             }
         }
         g_free(buf);
+        g_free(w);
     }
     gboolean mine = g == g_atomic_int_get(&r->gen);
     gboolean ended = !strncmp(why, "fin de la sortie", 16);
@@ -519,6 +644,10 @@ static gboolean check_cb(gpointer p)
 /* Appelée quand la lecture d'une chaîne commence (événement Playing de l'image principale). */
 void ac4_on_playing(void)
 {
+    if (rl[0].on) {
+        rl[0].lost = 0;
+        if (!rl[0].lost_id) rl[0].lost_id = g_timeout_add_seconds(5, lost_tick, NULL);
+    }
     if (rl[0].on || app.cur < 0) return;
     if (rl[0].check_id) g_source_remove(rl[0].check_id);
     rl[0].check_id = g_timeout_add_seconds(4, check_cb, GINT_TO_POINTER(app.cur));

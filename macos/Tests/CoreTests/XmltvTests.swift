@@ -15,7 +15,7 @@ final class XmltvTests: XCTestCase {
         <display-name>TF1</display-name>
       </channel>
       <channel id="C1.fr"><display-name lang="fr">Canal+</display-name></channel>
-      <channel id="TFS.fr"><display-name>TF1 Séries Films</display-name></channel>
+      <channel id="TFS.fr"><display-name>TF1 Séries Films</display-name><icon src="http://x/tfs.png" /></channel>
       <channel id="Empty.fr"><display-name>Vide</display-name></channel>
       <programme start="20261202210000 +0100" stop="20261202220000 +0100" channel="TF1.fr">
         <title lang="fr">Film &amp; débat</title>
@@ -57,6 +57,8 @@ final class XmltvTests: XCTestCase {
     func testParse() {
         let g = Xmltv.parse(xml, now: now)
         XCTAssertTrue(g.xml)
+        XCTAssertEqual(g.channels["TFS.fr"]?.logo, "http://x/tfs.png")
+        XCTAssertEqual(g.channels["TF1.fr"]?.logo, "")
         XCTAssertEqual(g.order, ["TF1.fr", "C1.fr", "TFS.fr"])      // chaîne sans programme utile retirée
         let tf1 = g.channels["TF1.fr"]!
         XCTAssertEqual(tf1.name, "TF1 HD")
