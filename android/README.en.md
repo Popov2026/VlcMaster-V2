@@ -17,7 +17,7 @@ for HDHomeRun tuners. Phones, tablets and Android TV (remote / D-pad), Android 5
 - **Picture menu** (long press on the picture or ⋮ button): stop / play, last channel, languages, aspect ratio,
   deinterlacing, PiP, list of shortcuts and gestures.
 - **TV guide** (G): `discover.json` → `DeviceAuth` → `api.hdhomerun.com/api/guide.php` (up to ~24 h),
-  time grid (finger or D-pad); a cell → details, Watch, Record.
+  time grid (finger or D-pad), channel logos (HDHomeRun guide, or `<icon>` in an XMLTV guide); a cell → details, Watch, Record.
 - **Languages** (L, V = next audio, U = subtitles): dubbed, original (qaa), audio description (qad), DVB subtitles;
   the choice is remembered and applied again on other channels.
 - **Recording** (R): stream copied to `.ts` "YYYY-MM-DD HHhMM - Channel - Programme.ts", until the end of the
@@ -61,6 +61,8 @@ for HDHomeRun tuners. Phones, tablets and Android TV (remote / D-pad), Android 5
     `HomeRunPlayer-ffmpeg.log` (ffmpeg with `-loglevel level+verbose`, statistics every 10 s, each start preceded
     by a `===` header).  Without the app: `adb shell run-as fr.popov.homerun cat files/HomeRunPlayer-ac4.log`
     (debug build) or `adb logcat -s HomeRun-AC4`.
+  - **Sound drop-outs** in `HomeRunPlayer-ac4.log`: those the app detects are recorded with their time and likely cause (hole in the
+    stream, network wait, tuner reception, ffmpeg errors, processor, sound that arrived too late); summary every 30 s.
   - **Error on screen**: if ffmpeg stops, the picture shows "AC-4 sound: ffmpeg stopped — <first ffmpeg error>
     (code N)" (or "ffmpeg could not start (…)"), kept during the retries.
   - **The device's own decoder**: if the box offers an AC-4 decoder to apps (MediaCodec `audio/ac4`), it is tried
@@ -73,7 +75,7 @@ for HDHomeRun tuners. Phones, tablets and Android TV (remote / D-pad), Android 5
   device's Widevine module does.  `Dash.kt` receives the tuner's "dashstream" archive, `DashPlayer.kt` plays it with
   Media3; other channels stay on libVLC.  Main picture only: no inset, side by side, recording or live pause.  AC-4 sound:
   only if the device has a decoder.  Everything is written to the AC-4 log.  Tried with
-  `tools/fake_tuner.py 8090 --dash folder` (unencrypted stream); no real encrypted channel was tried.
+  `tools/fake_tuner.py 8090 --dash folder` (unencrypted stream); confirmed by a user on a GTMEDIA X1 box.
 - **About and contact** (bottom of ⚙): version, project page, address for questions and bugs.
 - **Updates**: banner if the latest GitHub release is newer and contains an APK.
 - **6 languages** (fr, en, es, de, it, pt); choice in ⚙ › Language (or the app's Android settings).

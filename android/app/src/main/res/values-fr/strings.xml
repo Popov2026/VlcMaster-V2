@@ -290,6 +290,8 @@
     <string name="set_pip_dec">Décodage de l\'image du PIP</string>
     <string name="about_title">À propos et contact</string>
     <string name="about_sum">Version, page du projet, questions et bugs</string>
+    <string name="about_changes">Nouveautés</string>
+    <string name="lang_code">fr</string>
     <string name="about_contact">Contact</string>
     <string name="about_text">Lecteur TV gratuit et indépendant pour les tuners HDHomeRun.\n\nQuestions, bugs et demandes :\n%1$s\n\nPage du projet :\n%2$s</string>
     <plurals name="rec_notif_title">

@@ -58,13 +58,16 @@ class App : Application() {
             private set
         fun instanceOrNull(): App? = if (::instance.isInitialized) instance else null
 
+        private var stats: Boolean? = null              // fixé au premier appel : ne recrée jamais l'instance
         private var vlc: LibVLC? = null
         private var vlcKey = ""
 
         /** Instance LibVLC partagée (options de Paramètres ; recréée si elles changent). */
         fun libVLC(ctx: Context): LibVLC {
             val p = Prefs.get(ctx)
-            val opts = arrayListOf("--http-reconnect", "--no-stats", "--audio-time-stretch")
+            val opts = arrayListOf("--http-reconnect", "--audio-time-stretch")
+            // compteurs de libVLC (sons perdus) : pour le journal, seulement si des chaînes AC-4 ont été vues
+            if (!(stats ?: Ac4.anyKnown(ctx).also { stats = it })) opts += "--no-stats"
             if (BuildConfig.DEBUG) opts += "-v"
             val deint = p.deinterlace
             if (deint != "off") {

@@ -92,7 +92,7 @@
 /* Identifiants                                                        */
 /* ------------------------------------------------------------------ */
 enum { WM_APP_VLCREADY = WM_APP + 1, WM_APP_VLCEVENT, WM_APP_PLAYLIST, WM_APP_WORKERDONE, WM_APP_GUIDE, WM_APP_REC, WM_APP_PIPEVENT, WM_APP_TUNER, WM_APP_SCAN, WM_APP_UPD, WM_APP_DISC, WM_APP_AC4DL };
-enum { TMR_FS = 1, TMR_DIGITS, TMR_RETRY, TMR_REPLAY, TMR_FORCEQUIT, TMR_FLASH, TMR_SIZE, TMR_HUD, TMR_GUIDE, TMR_MINUTE, TMR_REC, TMR_MPC, TMR_PIPRETRY, TMR_PIPAC4, TMR_TRACKS, TMR_UPDCHECK, TMR_SCHED, TMR_TS, TMR_AC4, TMR_NAV, TMR_PAD, TMR_KM, TMR_PIPBAR };
+enum { TMR_FS = 1, TMR_DIGITS, TMR_RETRY, TMR_REPLAY, TMR_FORCEQUIT, TMR_FLASH, TMR_SIZE, TMR_HUD, TMR_GUIDE, TMR_MINUTE, TMR_REC, TMR_MPC, TMR_PIPRETRY, TMR_PIPAC4, TMR_TRACKS, TMR_UPDCHECK, TMR_SCHED, TMR_TS, TMR_AC4, TMR_ACLOST, TMR_NAV, TMR_PAD, TMR_KM, TMR_PIPBAR };
 
 enum {
     IDC_HOST = 100, IDC_LIST, IDC_PREV, IDC_NEXT, IDC_PAUSE, IDC_STOP, IDC_VOL,
@@ -1006,7 +1006,7 @@ static DWORD WINAPI VlcWorker(LPVOID unused)
     }
     if (h) {
         const char *args[] = {
-            "--no-video-title-show", "--no-snapshot-preview", "--no-stats",
+            "--no-video-title-show", "--no-snapshot-preview", C.ac4 ? "--stats" : "--no-stats",   /* compteurs : sons perdus, pour le journal */
             "--no-sub-autodetect-file", "--drop-late-frames", "--skip-frames", "--quiet",
             "--reset-plugins-cache"
         };
@@ -1198,6 +1198,7 @@ static BOOL CALLBACK DisableProc(HWND h, LPARAM l);
 #include "mpc.h"
 #include "timeshift.h"
 static void RequestPlayCur(void);
+#include "tswatch.h"
 #include "ac4.h"
 
 /* Demande la lecture de la chaîne courante (ou de l'enregistrement en lecture) au moteur actif. */
@@ -2201,6 +2202,8 @@ static void OnVlcEvent(int type, int val)
         if (resumed) { if (g_rw) RecRowsUpdate(); break; }   /* reprise : pistes et AC-4 déjà vus au début de la lecture */
         if (!PipHasSound()) SetTimer(g_main, TMR_TRACKS, 1500, NULL);   /* langue mémorisée */
         if (!g_acOn && !g_fileMode) SetTimer(g_main, TMR_AC4, 4000, NULL); /* son AC-4 (ATSC 3.0) ? */
+        g_acLost = 0;
+        if (g_acOn) SetTimer(g_main, TMR_ACLOST, 5000, NULL); else KillTimer(g_main, TMR_ACLOST);
         if (g_rw) RecRowsUpdate();
         break;
     case EV_Vout: {
@@ -2258,6 +2261,7 @@ static void OnVlcEvent(int type, int val)
     }
 }
 
+#include "logos.h"
 #include "guide_ui.h"
 #include "sched.h"
 #include "record.h"
@@ -2956,6 +2960,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         case TMR_SCHED: SchedTick(); break;
         case TMR_TS: TsTick(); break;
         case TMR_AC4: Ac4Check(); break;
+        case TMR_ACLOST: Ac4Lost(); break;
         case TMR_PIPAC4: PipAc4(); break;
         case TMR_UPDCHECK:
             SetTimer(h, TMR_UPDCHECK, 12u * 3600u * 1000u, NULL);   /* puis toutes les 12 h */

@@ -17,7 +17,7 @@ pour tuners HDHomeRun. Téléphones, tablettes et Android TV (télécommande / D
 - **Menu de l'image** (appui long sur l'image ou bouton ⋮) : arrêt / lecture, dernière chaîne, langues, format d'image,
   désentrelacement, PIP, liste des raccourcis et des gestes.
 - **Guide TV** (G) : `discover.json` → `DeviceAuth` → `api.hdhomerun.com/api/guide.php` (jusqu'à ~24 h),
-  grille horaire (doigt ou D-pad) ; une case → détails, Regarder, Enregistrer.
+  grille horaire (doigt ou D-pad), logos des chaînes (guide HDHomeRun ou `<icon>` d'un guide XMLTV) ; une case → détails, Regarder, Enregistrer.
 - **Langues** (L, V = audio suivant, U = sous-titres) : VF, VO (qaa), audiodescription (qad), sous-titres DVB ;
   le choix est mémorisé et réappliqué sur les autres chaînes.
 - **Enregistrement** (R) : copie du flux en `.ts` « AAAA-MM-JJ HHhMM - Chaîne - Émission.ts », jusqu'à la fin
@@ -61,6 +61,8 @@ pour tuners HDHomeRun. Téléphones, tablettes et Android TV (télécommande / D
     `HomeRunPlayer-ffmpeg.log` (ffmpeg en `-loglevel level+verbose`, statistiques toutes les 10 s, chaque
     lancement précédé d'un en-tête `===`).  Sans l'appli : `adb shell run-as fr.popov.homerun cat
     files/HomeRunPlayer-ac4.log` (version de débogage) ou `adb logcat -s HomeRun-AC4`.
+  - **Coupures du son** dans `HomeRunPlayer-ac4.log` : celles que l'appli détecte sont notées avec l'heure et leur cause probable (trou dans
+    le flux, attente du réseau, réception du tuner, erreurs de ffmpeg, processeur, son arrivé trop tard) ; bilan toutes les 30 s.
   - **Erreur à l'écran** : si ffmpeg s'arrête, l'image affiche « Son AC-4 : ffmpeg s'est arrêté — <première
     erreur de ffmpeg> (code N) » (ou « ffmpeg n'a pas pu démarrer (…) »), gardé pendant les nouvelles tentatives.
   - **Décodeur de l'appareil** : si le boîtier ouvre un décodeur AC-4 aux applis (`audio/ac4` de MediaCodec), il est
@@ -73,7 +75,8 @@ pour tuners HDHomeRun. Téléphones, tablettes et Android TV (télécommande / D
   module Widevine de l'appareil s'en charge.  `Dash.kt` reçoit l'archive « dashstream » du tuner, `DashPlayer.kt` la lit
   avec Media3 ; les autres chaînes restent sur libVLC.  Image principale seulement : ni encart, ni côte à côte, ni
   enregistrement, ni pause en différé.  Son AC-4 : seulement si l'appareil a un décodeur.  Tout est noté dans le journal
-  AC-4.  Essayé avec `tools/fake_tuner.py 8090 --dash dossier` (flux non chiffré) ; aucune vraie chaîne chiffrée essayée.
+  AC-4.  Essayé avec `tools/fake_tuner.py 8090 --dash dossier` (flux non chiffré) ; confirmé par un utilisateur
+  sur un boîtier GTMEDIA X1.
 - **À propos et contact** (en bas de ⚙) : version, page du projet, adresse pour les questions et les bugs.
 - **Mises à jour** : bandeau si la dernière release GitHub est plus récente et contient un APK.
 - **6 langues** (fr, en, es, de, it, pt) ; choix dans ⚙ › Langue (ou réglages Android de l'appli).

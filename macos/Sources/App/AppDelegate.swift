@@ -181,10 +181,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /** À propos : à quoi sert l'appli, où poser une question ou signaler un bug (adresses à cliquer). */
     @objc func menuAbout() {
-        let urls = ["https://github.com/\(Updater.repo)/issues", "https://popov2026.github.io/VlcMaster-V2/"]
+        let urls = ["https://github.com/\(Updater.repo)/issues", "https://popov2026.github.io/VlcMaster-V2/",
+                    "https://github.com/\(Updater.repo)/blob/main/CHANGELOG\(L10n.lang == "fr" ? ".fr" : "").md"]
         let p = NSMutableParagraphStyle()
         p.alignment = .center
-        let t = NSMutableAttributedString(string: L("about_text", urls[0], urls[1]), attributes: [
+        let t = NSMutableAttributedString(string: L("about_text", urls[0], urls[1]) + "\n\nCHANGELOG :\n" + urls[2], attributes: [
             .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize), .foregroundColor: NSColor.labelColor, .paragraphStyle: p])
         for u in urls { t.addAttribute(.link, value: u, range: (t.string as NSString).range(of: u)) }
         NSApp.activate(ignoringOtherApps: true)

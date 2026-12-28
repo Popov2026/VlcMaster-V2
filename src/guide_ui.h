@@ -20,7 +20,7 @@ static int       g_gtop;
 static int       g_selCh = -1;
 static long long g_selSt;
 
-static int GNameW(void) { return S(176); }
+static int GNameW(void) { return S(g_gdLogos ? 238 : 176); }
 static int GRowH(void)  { return S(48); }
 static int GHdrH(void)  { return S(30); }
 static int GPpm(void)   { return S(5); }        /* pixels par minute : 30 min = 150 px */
@@ -156,9 +156,10 @@ static void GridPaint(HDC dc, int W, int H)
         SetTextColor(dc, RGB(64, 170, 255));
         RECT nr = { S(8), y, S(44), y + rh - 1 }; DrawTextW(dc, num, -1, &nr, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
         SetTextColor(dc, cTxt);
-        RECT mr = { S(54), y, nw - S(6), y + rh - 1 }; DrawTextW(dc, name, -1, &mr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
-
         const GuideCh *g = GuideForCh(ci);
+        if (g && g->logo[0]) LogoDraw(dc, g->logo, S(52), y + S(7), S(56), rh - S(15));
+        RECT mr = { S(g_gdLogos ? 116 : 54), y, nw - S(6), y + rh - 1 }; DrawTextW(dc, name, -1, &mr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
+
         int any = 0;
         if (g) for (int i = 0; i < g->n; i++) {
             const Prog *p = &g->p[i];

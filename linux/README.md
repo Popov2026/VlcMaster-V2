@@ -54,7 +54,7 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
   `sudo firewall-cmd --add-source-port=65001/udp`).  Au démarrage, si aucune adresse n'a jamais été saisie et que
   l'adresse par défaut ne répond pas, la détection est lancée sans rien demander et un tuner seul est adopté.
 - **Guide TV** (G) : `discover.json` → `DeviceAuth` → `api.hdhomerun.com/api/guide.php`, pages `&Start=`
-  jusqu'à ~24 h ; grille horaire (souris ou flèches), colonne des chaînes et heures fixes ;
+  jusqu'à ~24 h ; grille horaire (souris ou flèches), logos des chaînes (guide HDHomeRun ou `<icon>` d'un guide XMLTV), colonne des chaînes et heures fixes ;
   une case → détails, Regarder, Enregistrer (émission en cours), Programmer.  Actualisé toutes les 3 h.
   Heures au format du système, 24 h ou 12 h (⚙ › Interface).
 - **Enregistrements programmés** : clic droit (ou R) sur une émission à venir du guide › « Programmer
@@ -111,6 +111,9 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
     relais, téléchargement et SHA-256 ;
   - `HomeRunPlayer-ffmpeg.log` : la sortie de ffmpeg (`-loglevel level+verbose`, statistiques toutes les 10 s), en
     ajout, chaque lancement précédé d'une ligne `=== date  HomeRun Player version — ligne de commande`.
+  - **coupures du son** (`HomeRunPlayer-ac4.log`) : celles que l'appli détecte sont notées avec l'heure et leur cause probable (trou dans le flux, attente du réseau,
+    réception du tuner, erreurs de ffmpeg, processeur, son arrivé trop tard), avec un bilan toutes les 30 s.
+
   Pour les lire : `less "$XDG_RUNTIME_DIR/HomeRunPlayer-ac4.log"`, ou les erreurs seules :
   `grep -E '\[(error|fatal)\]' "$XDG_RUNTIME_DIR/HomeRunPlayer-ffmpeg.log"`.
 - **6 langues** (fr, en, es, de, it, pt), langue du système par défaut, ⚙ › Langue.

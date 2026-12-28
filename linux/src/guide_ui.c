@@ -8,7 +8,7 @@
 
 #include "app.h"
 
-#define NAME_W 180
+#define NAME_W (G.logos ? 244 : 180)      /* plus large si le guide donne des logos */
 #define ROW_H  50
 #define HDR_H  28
 #define PX_MIN 4.0     /* pixels par minute */
@@ -19,12 +19,15 @@ static struct {
     int sel_row, sel_prog;
     char *status_msg;
     gboolean scrolled;
+    gboolean logos;
 } G = { .sel_row = -1, .sel_prog = -1 };
 
 static const GuideCh *row_ch(int r)
 {
     return app_guide_ch(r);
 }
+
+static void redraw(void) { if (G.area) gtk_widget_queue_draw(G.area); }
 
 static double tx(gint64 t) { return NAME_W + (double)(t - G.t0) / 60.0 * PX_MIN; }
 
@@ -34,6 +37,8 @@ static void compute_range(void)
     G.t0 = (now - 1800) / 1800 * 1800;
     gint64 end = MAX(app.guide.max_end, now + 3 * 3600);
     G.t1 = MIN(end, now + 26 * 3600);
+    G.logos = FALSE;
+    for (int i = 0; i < app.guide.n && !G.logos; i++) G.logos = app.guide.ch[i].logo != NULL;
     gtk_drawing_area_set_content_width(GTK_DRAWING_AREA(G.area), (int)tx(G.t1) + 20);
     gtk_drawing_area_set_content_height(GTK_DRAWING_AREA(G.area), HDR_H + MAX(app.ch.n, 1) * ROW_H);
 }
@@ -150,8 +155,26 @@ static void draw(GtkDrawingArea *a, cairo_t *cr, int w, int h, gpointer ud)
         cairo_rectangle(cr, sx, y + ROW_H - 1, NAME_W, 1);
         cairo_fill(cr);
         const Channel *c = &app.ch.v[r];
+        guint32 col = r == app.cur ? 0xffb300 : 0xffffff;
+        if (G.logos) {                                     /* numéro, logo, nom */
+            const GuideCh *gc = row_ch(r);
+            cairo_surface_t *im = gc ? logo_get(gc->logo, redraw) : NULL;
+            text(cr, l, c->num, sx + 8, y + 16, 40, col);
+            if (im) {
+                double iw = cairo_image_surface_get_width(im), ih = cairo_image_surface_get_height(im);
+                double k = MIN(1.0, MIN(LOGO_W / iw, LOGO_H / ih));
+                cairo_save(cr);
+                cairo_translate(cr, sx + 50 + (LOGO_W - iw * k) / 2, y + (ROW_H - ih * k) / 2);
+                cairo_scale(cr, k, k);
+                cairo_set_source_surface(cr, im, 0, 0);
+                cairo_paint(cr);
+                cairo_restore(cr);
+            }
+            text(cr, l, c->name, sx + 50 + LOGO_W + 8, y + 16, NAME_W - 50 - LOGO_W - 14, col);
+            continue;
+        }
         char *s = *c->num ? g_strdup_printf("%s  %s", c->num, c->name) : g_strdup(c->name);
-        text(cr, l, s, sx + 10, y + 16, NAME_W - 16, r == app.cur ? 0xffb300 : 0xffffff);
+        text(cr, l, s, sx + 10, y + 16, NAME_W - 16, col);
         g_free(s);
     }
     set_rgb(cr, 0x111114);

@@ -290,6 +290,7 @@
     <string name="set_pip_dec">Decodificación de la imagen del PiP</string>
     <string name="about_title">Acerca de y contacto</string>
     <string name="about_sum">Versión, página del proyecto, preguntas y errores</string>
+    <string name="about_changes">Novedades</string>
     <string name="about_contact">Contacto</string>
     <string name="about_text">Reproductor de TV gratuito e independiente para sintonizadores HDHomeRun.\n\nPreguntas, errores y peticiones:\n%1$s\n\nPágina del proyecto:\n%2$s</string>
     <plurals name="rec_notif_title">

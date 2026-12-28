@@ -13,6 +13,8 @@ object Updater {
     /** Questions, bugs et demandes. */
     const val ISSUES = "https://github.com/$REPO/issues"
     const val SITE = "https://popov2026.github.io/VlcMaster-V2/"
+    /** Historique des versions, en français ou en anglais. */
+    fun changelog(lang: String) = "https://github.com/$REPO/blob/main/CHANGELOG${if (lang == "fr") ".fr" else ""}.md"
     const val PAGE = "https://github.com/$REPO/releases/latest"
 
     data class Info(val tag: String, val version: String, val apkUrl: String?, val newer: Boolean)

@@ -32,6 +32,16 @@ scan = {"start": 0.0, "abort": False}
 opts = None
 
 
+def fake_logo(i):
+    """PNG 360×270 : pavé 200×100 dans de larges marges transparentes, comme les logos de SiliconDust."""
+    c = bytes([(80 * i + 60) % 256, (150 * i + 90) % 256, (40 * i + 120) % 256, 255])
+    inside = b"\0" + bytes(4 * 80) + c * 200 + bytes(4 * 80)
+    raw = b"".join(inside if 85 <= y < 185 else b"\0" + bytes(4 * 360) for y in range(270))
+    part = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+    return (b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", 360, 270, 8, 6, 0, 0, 0))
+            + part(b"IDAT", zlib.compress(raw)) + part(b"IEND", b""))
+
+
 def status():
     if scan["start"] and not scan["abort"]:
         el = time.time() - scan["start"]
@@ -55,7 +65,7 @@ class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.0"
 
     def send(self, code, body, ctype="application/json"):
-        b = body.encode("utf-8")
+        b = body if isinstance(body, bytes) else body.encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(b)))
@@ -75,6 +85,8 @@ class H(BaseHTTPRequestHandler):
             self.send(200, json.dumps(status()))
         elif u.path == "/guide.json":
             self.send(200, json.dumps(fake_guide()))
+        elif u.path.startswith("/logo") and u.path.endswith(".png"):
+            self.send(200, fake_logo(int(u.path[5:-4])), "image/png")
         elif u.path == "/lineup.m3u":
             lines = ["#EXTM3U"]
             for n, name in CHANNELS:

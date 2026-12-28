@@ -24,6 +24,8 @@ public struct GuideCh {
     public var progs: [Prog] = []
     /** XMLTV : noms normalisés (Xmltv.normKey) des display-name, pour relier les chaînes de la playlist. */
     public var keys: [String] = []
+    /** Adresse du logo (vide : aucun). */
+    public var logo = ""
 }
 
 public func nowEpoch() -> Int { Int(Date().timeIntervalSince1970) }
@@ -100,6 +102,7 @@ public struct GuideData {
                 channels[num] = GuideCh(num: num, name: c.str("GuideName"))
                 order.append(num)
             }
+            if channels[num]!.logo.isEmpty { channels[num]!.logo = c.str("ImageURL") }
             for p in progs {
                 let st = p.int("StartTime")
                 let en = p.int("EndTime")

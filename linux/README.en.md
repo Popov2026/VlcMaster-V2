@@ -53,7 +53,7 @@ Features and texts follow the Windows version (`src/`) and the Android version (
   if no address was ever typed and the default address does not answer, discovery runs without asking and a single
   tuner is adopted.
 - **TV guide** (G): `discover.json` → `DeviceAuth` → `api.hdhomerun.com/api/guide.php`, `&Start=` pages
-  up to ~24 h; time grid (mouse or arrows), fixed channel column and hours;
+  up to ~24 h; time grid (mouse or arrows), channel logos (HDHomeRun guide, or `<icon>` in an XMLTV guide), fixed channel column and hours;
   a cell → details, Watch, Record (programme on air), Schedule.  Refreshed every 3 h.
   Times in the system format, 24 h or 12 h (⚙ › Interface).
 - **Scheduled recordings**: right-click (or R) an upcoming programme in the guide › "Schedule recording";
@@ -108,6 +108,9 @@ Features and texts follow the Windows version (`src/`) and the Android version (
     relay (reason, KB, duration, exit code or signal), libVLC events during the relay, download and SHA-256;
   - `HomeRunPlayer-ffmpeg.log`: ffmpeg's output (`-loglevel level+verbose`, statistics every 10 s), appended,
     each start preceded by a `=== date  HomeRun Player version — command line` line.
+  - **sound drop-outs** (`HomeRunPlayer-ac4.log`): those the app detects are recorded with their time and likely cause (hole in the stream, network wait, tuner
+    reception, ffmpeg errors, processor, sound that arrived too late), with a summary every 30 s.
+
   To read them: `less "$XDG_RUNTIME_DIR/HomeRunPlayer-ac4.log"`, or errors only:
   `grep -E '\[(error|fatal)\]' "$XDG_RUNTIME_DIR/HomeRunPlayer-ffmpeg.log"`.
 - **6 languages** (fr, en, es, de, it, pt), system language by default, ⚙ › Language.

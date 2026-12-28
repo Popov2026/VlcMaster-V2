@@ -496,6 +496,8 @@ class MainActivity : AppCompatActivity() {
                 h.removeCallbacks(resetRetries)
                 h.postDelayed(resetRetries, 15_000)
                 scheduleTracks()
+                h.removeCallbacks(lostRun); vlcLost = 0
+                if (ac4Relay) h.postDelayed(lostRun, 5000)
                 h.removeCallbacks(ac4Run)
                 if (!ac4Relay) h.postDelayed(ac4Run, 4000)
             }
@@ -763,6 +765,22 @@ class MainActivity : AppCompatActivity() {
     private var cpuFrom = 0L
     private var cpuApp = 0L
     private var cpuFf = 0L
+    /** Relais AC-4 : sons que libVLC a reçus trop tard et jetés (l'autre cause possible d'une coupure). */
+    private var vlcLost = 0
+    private val lostRun: Runnable = object : Runnable {
+        override fun run() {
+            if (!ac4Relay) return
+            mp?.media?.let { m ->
+                val s = m.stats; m.release()
+                if (s != null) {
+                    if (s.lostAbuffers > vlcLost) Ac4.log("  ! libVLC a jeté ${s.lostAbuffers - vlcLost} morceau(x) de son arrivé(s) trop tard")
+                    vlcLost = s.lostAbuffers
+                }
+            }
+            h.postDelayed(this, 5000)
+        }
+    }
+
     private val cpuRun: Runnable = Runnable {
         if (pip == null) return@Runnable
         val now = android.os.SystemClock.elapsedRealtime()

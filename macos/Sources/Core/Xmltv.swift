@@ -303,6 +303,11 @@ public enum Xmltv {
                         g.channels[id]!.keys.append(k)
                     }
                 }
+                // <icon src="…"/> : logo
+                if g.channels[id]!.logo.isEmpty, let i0 = find(Array("<icon".utf8), b, b0, b1),
+                   let i1 = find([62], b, i0, b1) {
+                    g.channels[id]!.logo = attr(b, i0, i1, "src")
+                }
             } else if isPr && !id.isEmpty {
                 let st = time(attr(b, a0, gt, "start")), en = time(attr(b, a0, gt, "stop"))
                 if st != 0 && en > st && en > lo && st < hi {

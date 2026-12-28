@@ -290,6 +290,7 @@
     <string name="set_pip_dec">Decodifica dell\'immagine del PiP</string>
     <string name="about_title">Informazioni e contatti</string>
     <string name="about_sum">Versione, pagina del progetto, domande e bug</string>
+    <string name="about_changes">Novità</string>
     <string name="about_contact">Contatti</string>
     <string name="about_text">Lettore TV gratuito e indipendente per i sintonizzatori HDHomeRun.\n\nDomande, bug e richieste:\n%1$s\n\nPagina del progetto:\n%2$s</string>
     <plurals name="rec_notif_title">

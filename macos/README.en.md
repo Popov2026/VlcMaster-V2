@@ -34,7 +34,7 @@ macOS 11 Big Sur or newer, Apple Silicon and Intel Macs (universal app arm64 + x
 - **TV guide** (G): `discover.json` → `DeviceAuth` → `api.hdhomerun.com/api/guide.php`, pages chained
   with `&Start=` up to ~24 h, over **IPv4** (Network framework: over IPv6, which macOS prefers, the service does not
   recognise the tuner; if IPv4 is unreachable, ordinary request); an answer that is not a guide is shown
-  ("unexpected answer (N bytes): start…"); time grid (fixed channel column and hours); clicking a channel (left
+  ("unexpected answer (N bytes): start…"); time grid (fixed channel column and hours), channel logos (HDHomeRun guide, or `<icon>` in an XMLTV guide); clicking a channel (left
   column) starts it; a cell → details, Watch, Record (programme on air) or Schedule recording (upcoming
   programme). Keyboard in the grid: arrows (channel, previous / next programme), Page Up/Down, Enter = watch,
   Space = details, Home = now, Esc = close; on opening, the cell of the channel being watched is selected.
@@ -109,6 +109,8 @@ macOS 11 Big Sur or newer, Apple Silicon and Intel Macs (universal app arm64 + x
     or signal), VLCKit events during the relay, download and SHA-256;
   - `$TMPDIR/HomeRunPlayer-ffmpeg.log`: ffmpeg's output (`-loglevel level+verbose -stats -stats_period 10`),
     appended, each start preceded by "=== date HomeRun Player version — command line".
+  - **Sound drop-outs** (`HomeRunPlayer-ac4.log`): those the app detects are recorded with their time and likely cause (hole in the stream,
+    network wait, tuner reception, ffmpeg errors, processor, sound that arrived too late); summary every 30 s.
   - To read or send them: *AC-4 logs…* button, or in Terminal:
     `cat "$TMPDIR/HomeRunPlayer-ac4.log"` and `cat "$TMPDIR/HomeRunPlayer-ffmpeg.log"`
     (`open -R "$TMPDIR/HomeRunPlayer-ac4.log"` shows them in the Finder).

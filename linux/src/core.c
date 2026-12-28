@@ -278,6 +278,8 @@ long long guide_merge(Guide *g, const JVal *arr)
         if (!num || !*num || !progs || progs->t != J_ARR) continue;
         GuideCh *gc = guide_get_or_add(g, num, json_str(c, "GuideName"));
         if (!gc) continue;
+        const char *lo = json_str(c, "ImageURL");
+        if (!gc->logo && lo && *lo) gc->logo = xstrdup(lo);
         for (int j = 0; j < progs->cnt; j++) {
             const JVal *p = &progs->v[j];
             long long st = (long long)json_num(p, "StartTime", 0), en = (long long)json_num(p, "EndTime", 0);
@@ -325,6 +327,7 @@ void guide_free(Guide *g)
         free(c->num);
         free(c->name);
         free(c->id);
+        free(c->logo);
     }
     free(g->ch);
     memset(g, 0, sizeof *g);

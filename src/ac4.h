@@ -36,6 +36,8 @@ typedef struct {                             /* relais d'une image */
     char    src[1024];
     HANDLE  proc;                            /* ffmpeg en cours (g_acCs) */
     wchar_t err[400];                        /* dernière erreur utile de ffmpeg (fin de relais) */
+    long long ffPos;                         /* journal de ffmpeg déjà examiné */
+    ULONGLONG whyAt;                         /* dernière recherche de cause */
 } Ac4Relay;
 static Ac4Relay g_acR[2] = { { .path = "ac4", .label = "" }, { .path = "ac4pip", .label = " du PIP" } };
 #define g_acOn g_acR[0].on                   /* image principale lue par le relais */
@@ -187,6 +189,7 @@ static HANDLE Ac4SpawnEx(const char *src, Ac4Relay *r, HANDLE *proc)
     }
     { char c8[2400]; Ac4Log("ffmpeg lancé, pid %lu : %s", pi.dwProcessId, Ac4U8(cmd, c8, sizeof c8)); }
     if (g_acJob) AssignProcessToJobObject(g_acJob, pi.hProcess);
+    if (r) { WIN32_FILE_ATTRIBUTE_DATA fa; if (GetFileAttributesExW(g_acFfLog, GetFileExInfoStandard, &fa)) r->ffPos = ((long long)fa.nFileSizeHigh << 32) | fa.nFileSizeLow; }
     ResumeThread(pi.hThread); CloseHandle(pi.hThread);
     if (!r) { *proc = pi.hProcess; return rd; }
     EnterCriticalSection(&g_acCs);
@@ -194,6 +197,94 @@ static HANDLE Ac4SpawnEx(const char *src, Ac4Relay *r, HANDLE *proc)
     r->proc = pi.hProcess;
     LeaveCriticalSection(&g_acCs);
     return rd;
+}
+
+/* « ; N erreur(s) de ffmpeg, la dernière : … » depuis le dernier appel, sinon "". */
+static const char *Ac4FfNews(Ac4Relay *r, char *o, size_t cap)
+{
+    o[0] = 0;
+    HANDLE f = CreateFileW(g_acFfLog, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (f == INVALID_HANDLE_VALUE) return o;
+    LARGE_INTEGER sz, at; GetFileSizeEx(f, &sz);
+    EnterCriticalSection(&g_acCs);
+    at.QuadPart = r->ffPos > sz.QuadPart - 65536 ? r->ffPos : sz.QuadPart - 65536;
+    r->ffPos = sz.QuadPart;
+    LeaveCriticalSection(&g_acCs);
+    if (at.QuadPart > sz.QuadPart) at.QuadPart = sz.QuadPart;
+    DWORD rd = 0; char *b = (char *)malloc(65537);
+    SetFilePointerEx(f, at, NULL, FILE_BEGIN);
+    if (b && ReadFile(f, b, (DWORD)(sz.QuadPart - at.QuadPart), &rd, NULL)) {
+        b[rd] = 0;
+        int n = 0; const char *last = NULL;
+        for (char *l = b; *l; ) {
+            size_t k = strcspn(l, "\r\n"); char c = l[k]; l[k] = 0;
+            if (strstr(l, "[error]") || strstr(l, "[fatal]") || strstr(l, "corrupt")) { n++; last = l; }
+            l += k + (c != 0);
+        }
+        if (n) snprintf(o, cap, " ; %d erreur(s) de ffmpeg, la dernière : %.200s", n, last);
+    }
+    free(b); CloseHandle(f);
+    return o;
+}
+
+/* Réception du tuner HDHomeRun qui lit cette chaîne (http://<tuner>:5004/auto/v<n°> → status.json), sinon "". */
+static const char *Ac4Tuner(const char *src, char *o, size_t cap)
+{
+    char host[200], num[32]; wchar_t url[260], err[256] = L"";
+    o[0] = 0;
+    if (sscanf(src, "http://%199[^/:]", host) != 1) return o;
+    const char *v = strstr(src, "/v");
+    if (!v || sscanf(v, "/v%31[0-9.]", num) != 1 || (!strstr(src, "/auto/v") && !strstr(src, "/tuner"))) return o;
+    swprintf(url, 260, L"http://%hs/status.json", host);
+    size_t len = 0; char *b = ReadHttp(url, &len, err);
+    if (!b) { snprintf(o, cap, "tuner muet"); return o; }
+    JV j; const char *ok = JVal(b, &j, 0);
+    size_t n = 0;
+    for (int pass = 0; ok && j.t == J_ARR && pass < 2 && !n; pass++)         /* le tuner de cette chaîne, sinon tous ceux qui servent */
+        for (int i = 0; i < j.cnt && n < cap; i++) {
+            const char *vn = JGetS(&j.v[i], "VctNumber"), *rs = JGetS(&j.v[i], "Resource");
+            if (!vn || (!pass && strcmp(vn, num))) continue;
+            int k = snprintf(o + n, cap - n, "%s%s (%s) : signal %.0f %%, qualité %.0f %%, symboles %.0f %%", n ? " ; " : "", rs ? rs : "tuner", vn,
+                JGetN(&j.v[i], "SignalStrengthPercent"), JGetN(&j.v[i], "SignalQualityPercent"), JGetN(&j.v[i], "SymbolQualityPercent"));
+            if (k > 0) n += (size_t)k;
+        }
+    JFree(&j); free(b);
+    return o;
+}
+
+static DWORD WINAPI Ac4Why(LPVOID pv)
+{
+    Ac4Relay *r = (Ac4Relay *)pv;
+    char src[1024], a[700], b[400];
+    EnterCriticalSection(&g_acCs); memcpy(src, r->src, sizeof src); LeaveCriticalSection(&g_acCs);
+    Ac4Tuner(src, a, sizeof a); Ac4FfNews(r, b, sizeof b);
+    if (a[0] || b[0]) Ac4Log("    à ce moment-là : %s%s", a, a[0] ? b : b + 3);
+    return 0;
+}
+
+static void Ac4Say(const char *s) { Ac4Log("  ! %s", s); }
+
+/* Temps de processeur pris par un programme (ms). */
+static ULONGLONG Ac4Cpu(HANDLE p)
+{
+    FILETIME c, e, k, u;
+    if (!p || !GetProcessTimes(p, &c, &e, &k, &u)) return 0;
+    return ((((ULONGLONG)k.dwHighDateTime << 32) | k.dwLowDateTime) + (((ULONGLONG)u.dwHighDateTime << 32) | u.dwLowDateTime)) / 10000;
+}
+
+/* Sons que libVLC a reçus trop tard et jetés : l'autre cause possible d'une coupure (TMR_ACLOST). */
+static int g_acLost;
+static void Ac4Lost(void)
+{
+    if (!g_acOn || g_engine || g_vlcState != 1 || !g_mp) return;
+    libvlc_media_t *m = p_libvlc_media_player_get_media(g_mp);
+    if (!m) return;
+    libvlc_media_stats_t s; memset(&s, 0, sizeof s);
+    if (p_libvlc_media_get_stats(m, &s)) {
+        if (s.lost_abuffers > g_acLost) Ac4Log("  ! libVLC a jeté %d morceau(x) de son arrivé(s) trop tard", s.lost_abuffers - g_acLost);
+        g_acLost = s.lost_abuffers;
+    }
+    p_libvlc_media_release(m);
 }
 
 /* Une connexion de libVLC : « GET /ac4/<gen> » (ac4pip : PIP), puis le flux converti jusqu'à la fin ou au zapping. */
@@ -234,19 +325,33 @@ static DWORD WINAPI Ac4Client(LPVOID pv)
     if (send(s, ok, (int)sizeof ok - 1, 0) > 0) {
         char *buf = (char *)malloc(188 * 1024);
         DWORD rd;
+        TsWatch *w = (TsWatch *)malloc(sizeof *w);
+        ULONGLONG cpu = Ac4Cpu(proc);
+        if (w) TwInit(w, 0, 1, Ac4Say);
         why = "fin de la sortie de ffmpeg (ffmpeg arrêté)";
         for (;;) {
             if (!buf) { why = "mémoire insuffisante"; break; }
             if (gen != r->gen) { why = "zapping (nouvelle génération)"; break; }
+            ULONGLONG r0 = GetTickCount64(), r1;
             if (!ReadFile(out, buf, 188 * 1024, &rd, NULL) || !rd) break;
+            r1 = GetTickCount64();
+            if (w && TwFeed(w, buf, rd, (long long)r1, total ? (long long)(r1 - r0) : 0) && (!r->whyAt || r1 - r->whyAt >= 10000)) {
+                r->whyAt = r1;                           /* cause : 10 s au moins entre deux recherches */
+                HANDLE t = CreateThread(NULL, 0, Ac4Why, r, 0, NULL); if (t) CloseHandle(t);
+            }
             if (!total) Ac4Log("  premiers octets de ffmpeg après %llu ms", GetTickCount64() - t0);
             total += rd;
             DWORD k = 0;
             while (k < rd) { int sn = send(s, buf + k, (int)(rd - k), 0); if (sn <= 0) break; k += (DWORD)sn; }
             if (k < rd) { why = "libVLC a fermé la connexion"; break; }
-            if (GetTickCount64() - lastLog >= 30000) { lastLog = GetTickCount64(); Ac4Log("  … %llu Ko relayés en %llu s", total / 1024, (lastLog - t0) / 1000); }
+            if (GetTickCount64() - lastLog >= 30000) {
+                ULONGLONG now = GetTickCount64(), c = Ac4Cpu(proc); char sm[300], fn[400];
+                Ac4Log("  …%s %llu Ko relayés en %llu s ; %s ; processeur pour la conversion : %llu %% d'un cœur%s", r->label, total / 1024, (now - t0) / 1000,
+                       w ? TwSummary(w, (long long)now, sm, sizeof sm) : "", c >= cpu ? (c - cpu) * 100 / (now - lastLog) : 0, Ac4FfNews(r, fn, sizeof fn));
+                lastLog = now; cpu = c;
+            }
         }
-        free(buf);
+        free(buf); free(w);
     }
     CloseHandle(out);
     int mine = gen == r->gen;

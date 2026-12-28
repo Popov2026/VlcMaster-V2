@@ -13,6 +13,8 @@
 #define UPD_REPO L"Popov2026/VlcMaster-V2"
 #define UPD_API  L"https://api.github.com/repos/" UPD_REPO L"/releases/latest"
 #define UPD_PAGE L"https://github.com/" UPD_REPO L"/releases/latest"
+/* Historique des versions, en français ou en anglais */
+#define ABOUT_LOG(x) L"<a href=\"https://github.com/" UPD_REPO L"/blob/main/CHANGELOG" x L".md\">CHANGELOG" x L".md</a>"
 #define ABOUT_ISSUES L"https://github.com/" UPD_REPO L"/issues"
 #define ABOUT_SITE   L"https://popov2026.github.io/VlcMaster-V2/"
 
@@ -190,10 +192,12 @@ static HRESULT CALLBACK AboutProc(HWND h, UINT msg, WPARAM w, LPARAM l, LONG_PTR
 /* Version, à quoi sert l'appli, où poser une question ou signaler un bug. */
 static void ShowAbout(HWND owner)
 {
-    wchar_t t[700], head[80];
+    wchar_t t[1100], head[80];
     swprintf(head, 80, L"%ls %ls", APP_NAME, APP_VER);
-    swprintf(t, 700, TR(L"Lecteur TV gratuit et indépendant pour les tuners HDHomeRun.\n\nQuestions, bugs et demandes :\n%ls\n\nPage du projet :\n%ls"),
+    swprintf(t, 1100, TR(L"Lecteur TV gratuit et indépendant pour les tuners HDHomeRun.\n\nQuestions, bugs et demandes :\n%ls\n\nPage du projet :\n%ls"),
              L"<a href=\"" ABOUT_ISSUES L"\">" ABOUT_ISSUES L"</a>", L"<a href=\"" ABOUT_SITE L"\">" ABOUT_SITE L"</a>");
+    size_t n = wcslen(t);
+    swprintf(t + n, 1100 - n, L"\n\n%ls : %ls", TR(L"Nouveautés"), g_lang ? ABOUT_LOG(L"") : ABOUT_LOG(L".fr"));
     TASKDIALOGCONFIG c; memset(&c, 0, sizeof c);
     c.cbSize = sizeof c; c.hwndParent = owner; c.hInstance = g_hi;
     c.dwFlags = TDF_ENABLE_HYPERLINKS | TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW | TDF_SIZE_TO_CONTENT;

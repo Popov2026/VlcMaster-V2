@@ -11,6 +11,8 @@ data class Prog(val start: Long, val end: Long, val title: String, val episode: 
 
 class GuideCh(val num: String, val name: String) {
     val progs = ArrayList<Prog>()
+    /** Adresse du logo ("" = aucun). */
+    var logo = ""
 }
 
 fun nowEpoch(): Long = System.currentTimeMillis() / 1000
@@ -80,7 +82,7 @@ object Guide {
         val x = xml ?: return
         val m = Xmltv.map(list, x)
         val conv = HashMap<Xmltv.XCh, GuideCh>()
-        xmlMap = m.mapValues { (_, g) -> conv.getOrPut(g) { GuideCh("", g.name).also { it.progs.addAll(g.progs) } } }
+        xmlMap = m.mapValues { (_, g) -> conv.getOrPut(g) { GuideCh("", g.name).also { it.progs.addAll(g.progs); it.logo = g.logo } } }
         linked = m.size
     }
 
@@ -142,6 +144,7 @@ object Guide {
             val progs = c.optJSONArray("Guide") ?: continue
             if (num.isEmpty()) continue
             val g = res.getOrPut(num) { GuideCh(num, c.optString("GuideName", "")) }
+            if (g.logo.isEmpty()) g.logo = c.optString("ImageURL", "")
             for (j in 0 until progs.length()) {
                 val p = progs.optJSONObject(j) ?: continue
                 val st = p.optLong("StartTime")

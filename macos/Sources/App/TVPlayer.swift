@@ -71,10 +71,12 @@ final class TVPlayer: NSObject {
     private var everShown = false
     private var startedAt = Date()
     private var lastTrackCount = -1
+    private var lostSound = 0
     private var volume = 100
 
     static func options() -> [String] {
-        var o = ["--no-stats", "--http-reconnect", "--audio-time-stretch", "--no-video-title-show"]
+        var o = [Prefs.ac4 ? "--stats" : "--no-stats",      // compteurs : sons perdus, pour le journal
+                 "--http-reconnect", "--audio-time-stretch", "--no-video-title-show"]
         let deint = Prefs.deinterlace
         if deint != "off" {
             o += ["--deinterlace=1", "--deinterlace-mode=\(deint)"]
@@ -144,6 +146,7 @@ final class TVPlayer: NSObject {
         startedAt = Date()
         playingSince = nil
         lastTrackCount = -1
+        lostSound = 0
         applyAspect()
     }
 
@@ -293,6 +296,11 @@ final class TVPlayer: NSObject {
     @objc private func tick() {
         guard url != nil else { return }
         let st = mp.state
+        if st == .playing, onVLCEvent != nil, Prefs.ac4, let m = mp.media {
+            let n = Int(m.numberOfLostAudioBuffers)
+            if n > lostSound { onVLCEvent?("! \(n - lostSound) morceau(x) de son arrivé(s) trop tard, jeté(s)") }
+            lostSound = n
+        }
         if st == .playing {
             if playingSince == nil {
                 playingSince = Date()

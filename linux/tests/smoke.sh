@@ -257,13 +257,13 @@ fi
 # ---- liste : avancement des émissions (guide XMLTV local), encart rouvert au démarrage et ses repères ; barre en icônes ;
 #      bordure fine : barre au survol, bord droit tiré à la souris, fenêtre déplacée en glissant l'image
 if command -v xdotool >/dev/null && command -v openbox >/dev/null; then
-  python3 - "$OUT/guide.xml" <<'EOF'
+  python3 - "$OUT/guide.xml" $PORT <<'EOF'
 import sys, time
 now = time.time()
 f = lambda t: time.strftime("%Y%m%d%H%M%S +0000", time.gmtime(t))
 n = ["TF1", "France 2", "France 3", "France 5", "M6", "Arte"]
 x = ['<?xml version="1.0" encoding="UTF-8"?><tv>']
-x += [f'<channel id="{i}"><display-name>{c}</display-name></channel>' for i, c in enumerate(n)]
+x += [f'<channel id="{i}"><display-name>{c}</display-name><icon src="http://127.0.0.1:{sys.argv[2]}/logo{i}.png"/></channel>' for i, c in enumerate(n)]
 x += [f'<programme start="{f(now - 1800 + k * 3600)}" stop="{f(now + 1800 + k * 3600)}" channel="{i}"><title>Émission {k} de {c}</title></programme>'
       for i, c in enumerate(n) for k in range(8)]
 open(sys.argv[1], "w", encoding="utf-8").write("".join(x) + "</tv>")
@@ -303,9 +303,11 @@ EOF
     drag $((X + WIDTH - 200)) $((Y + HEIGHT / 2)) 60 80
     geo "déplacée"
     shot "$3"
+    xdotool key g; sleep 4
+    shot "$4"
     kill $pid; wait $pid || true
     kill $wm
-  ' "$BIN" "$OUT/par.log" "$OUT/par1.png" "$OUT/par2.png" | tee "$OUT/par_geo.txt"
+  ' "$BIN" "$OUT/par.log" "$OUT/par1.png" "$OUT/par2.png" "$OUT/logos.png" | tee "$OUT/par_geo.txt"
   cat "$OUT/par.log"
   grep -q "liste : avancement affiché sur [1-9]" "$OUT/par.log" || { echo "ÉCHEC liste : avancement des émissions"; exit 1; }
   grep -q "encart rouvert : France 3" "$OUT/par.log" || { echo "ÉCHEC encart : non rouvert au démarrage"; exit 1; }
@@ -313,6 +315,7 @@ EOF
   grep -q "repère « PIP » : France 3" "$OUT/par.log" || { echo "ÉCHEC liste : repère PIP"; exit 1; }
   grep -q "barre de commandes affichée au survol" "$OUT/par.log" || { echo "ÉCHEC bordure fine : barre au survol"; exit 1; }
   grep -q "barre de commandes : icônes" "$OUT/par.log" || { echo "ÉCHEC barre : pas en icônes"; exit 1; }
+  test "$(grep -c "logo : 112x56" "$OUT/par.log")" = 6 || { echo "ÉCHEC guide : logos des chaînes"; exit 1; }
   python3 - "$OUT/par.log" <<'EOF' || { echo "ÉCHEC encart : taille demandée non respectée"; exit 1; }
 import re, sys
 v = [tuple(map(int, m)) for m in re.findall(r"encart : (\d+) px sur (\d+) \((\d+) % demandés", open(sys.argv[1], encoding="utf-8", errors="replace").read())]

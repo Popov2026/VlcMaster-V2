@@ -290,6 +290,8 @@
     <string name="set_pip_dec">PiP picture decoding</string>
     <string name="about_title">About and contact</string>
     <string name="about_sum">Version, project page, questions and bugs</string>
+    <string name="about_changes">What\'s new</string>
+    <string name="lang_code">en</string>
     <string name="about_contact">Contact</string>
     <string name="about_text">Free, independent TV player for HDHomeRun tuners.\n\nQuestions, bugs and requests:\n%1$s\n\nProject page:\n%2$s</string>
     <plurals name="rec_notif_title">

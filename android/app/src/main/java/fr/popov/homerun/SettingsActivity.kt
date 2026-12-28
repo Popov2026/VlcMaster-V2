@@ -212,9 +212,9 @@ class SettingsActivity : AppCompatActivity() {
                     .setMessage(R.string.ac4_no_log).setPositiveButton(android.R.string.ok, null).show()
                 return
             }
-            // fin de chaque journal (l'écran et le partage ont leurs limites : ~60 Ko chacun)
+            // fin de chaque journal (l'écran et le partage ont leurs limites : 120 Ko pour l'appli, 60 pour ffmpeg)
             val text = files.joinToString("\n\n") { f ->
-                val n = minOf(f.length(), 60_000L)
+                val n = minOf(f.length(), if (f == files[0]) 120_000L else 60_000L)
                 val b = java.io.RandomAccessFile(f, "r").use { r -> r.seek(f.length() - n); ByteArray(n.toInt()).also { r.readFully(it) } }
                 "##### ${f.absolutePath} (${f.length() / 1024} Ko)${if (n < f.length()) " — fin" else ""}\n" + String(b, Charsets.UTF_8)
             }
@@ -267,6 +267,12 @@ class SettingsActivity : AppCompatActivity() {
             dlg.setNeutralButton(R.string.about_contact) { _, _ ->
                 runCatching { startActivity(i) }.onFailure {
                     android.widget.Toast.makeText(ctx, Updater.ISSUES, android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+            val log = Updater.changelog(getString(R.string.lang_code))
+            dlg.setNegativeButton(R.string.about_changes) { _, _ ->
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(log))) }.onFailure {
+                    android.widget.Toast.makeText(ctx, log, android.widget.Toast.LENGTH_LONG).show()
                 }
             }
             dlg.show()

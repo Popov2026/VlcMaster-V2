@@ -402,6 +402,13 @@ static void ParseXmltv(char *x, GuideResult *r)
                 NormKey(w, g->key[k], 48);
                 if (g->key[k][0]) k++;
             }
+            const char *ic = g ? strstr(gt, "<icon") : NULL;          /* <icon src="…"/> : logo */
+            if (ic && ic < e && !g->logo[0]) {
+                const char *ie = strchr(ic, '>');
+                char b[512] = "";
+                if (ie && ie < e) XmlAttr(ic, ie, "src", b, sizeof b);
+                if (strlen(b) < sizeof g->logo) strcpy(g->logo, b);
+            }
         } else if (isPr && id[0]) {
             XmlAttr(p, gt, "start", a1, sizeof a1);
             XmlAttr(p, gt, "stop", a2, sizeof a2);

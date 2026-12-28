@@ -17,7 +17,7 @@ class XmltvTest {
     private val xml = """<?xml version="1.0" encoding="UTF-8"?>
         <!DOCTYPE tv SYSTEM "xmltv.dtd">
         <tv>
-          <channel id="TF1.fr"><display-name>TF1 HD</display-name><display-name>TF1</display-name></channel>
+          <channel id="TF1.fr"><display-name>TF1 HD</display-name><display-name>TF1</display-name><icon src="http://x/tf1.png"/></channel>
           <channel id="C+.fr"><display-name>Canal+</display-name></channel>
           <channel id="TSF.fr"><display-name>TF1 Séries Films</display-name></channel>
           <programme start="20261202213000 +0100" stop="20261202223000 +0100" channel="TF1.fr">
@@ -31,6 +31,12 @@ class XmltvTest {
           <programme start="20261210000000 +0000" stop="20261210010000 +0000" channel="C+.fr"><title>Trop tard</title></programme>
           <programme start="20261202200000 +0000" stop="20261202230000 +0000" channel="TSF.fr"><title>Série</title></programme>
         </tv>""".trimIndent()
+
+    @Test fun logos() {
+        val g = Xmltv.parse(ByteArrayInputStream(xml.toByteArray()), now)
+        assertEquals("http://x/tf1.png", g.first { it.id == "TF1.fr" }.logo)
+        assertEquals("", g.first { it.id == "C+.fr" }.logo)
+    }
 
     @Test fun times() {
         assertEquals(1796241600L, Xmltv.time("20261202210000 +0100"))      // 20:00 UTC

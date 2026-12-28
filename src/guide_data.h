@@ -158,6 +158,7 @@ typedef struct { long long st, en; wchar_t *title, *ep, *syn; } Prog;
 typedef struct {
     wchar_t num[16]; wchar_t name[64];
     char id[64]; wchar_t key[4][48];          /* XMLTV : identifiant et noms normalisés (NormKey) */
+    char logo[256];                           /* adresse du logo (logos.h), vide si aucun */
     Prog *p; int n, cap;
 } GuideCh;
 typedef struct { GuideCh *ch; int n, cap; long long maxEnd; wchar_t err[256]; int xml; } GuideResult;
@@ -166,6 +167,7 @@ typedef struct { wchar_t base[256]; wchar_t xml[1024]; LONG gen; } GuideArg;
 static GuideCh  *g_gd;
 static int       g_ngd;
 static long long g_gdEnd;
+static int       g_gdLogos;              /* le guide donne des logos : colonne des chaînes élargie */
 static wchar_t   g_gdInfo[200] = L"";   /* rempli au démarrage (traduit) */
 static LONG      g_gdGen;
 static HWND      g_gw, g_grid;           /* fenêtre Guide TV (guide_ui.h) */
@@ -243,6 +245,8 @@ static void MergeGuide(GuideResult *r, const JV *arr)
             wcscpy(g->num, wnum);
             const char *nm = JGetS(c, "GuideName");
             Utf8ToW(nm ? nm : "", g->name, 64);
+            const char *lo = JGetS(c, "ImageURL");
+            if (lo && strlen(lo) < sizeof g->logo) strcpy(g->logo, lo);
         }
         for (int j = 0; j < progs->cnt; j++) {
             const JV *p = &progs->v[j];
@@ -447,6 +451,8 @@ static void OnGuide(WPARAM gen, GuideResult *r)
             GuideClear();
             g_gd = r->ch; g_ngd = r->n; g_gdEnd = r->maxEnd; g_gdXml = r->xml; g_gdAt = GetTickCount64();
             r->ch = NULL;
+            g_gdLogos = 0;
+            for (int i = 0; i < g_ngd && !g_gdLogos; i++) g_gdLogos = g_gd[i].logo[0] != 0;
             wchar_t hm[16]; FmtHM(g_gdEnd, hm);
             SYSTEMTIME d; EpochToLocal(g_gdEnd, &d);
             static const wchar_t *jours[7] = { L"dimanche", L"lundi", L"mardi", L"mercredi", L"jeudi", L"vendredi", L"samedi" };
