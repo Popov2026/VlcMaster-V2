@@ -65,7 +65,7 @@ class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.0"
 
     def send(self, code, body, ctype="application/json"):
-        b = body.encode("utf-8")
+        b = body if isinstance(body, bytes) else body.encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(b)))

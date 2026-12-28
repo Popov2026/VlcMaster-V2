@@ -3,11 +3,14 @@ import XCTest
 
 final class TsWatchTests: XCTestCase {
     private func pes(_ pid: Int, _ id: UInt8, _ ms: Int) -> [UInt8] {
-        let t = (ms * 90) & ((1 << 33) - 1)
+        let t: Int = (ms * 90) & 0x1_ffff_ffff
         var p = [UInt8](repeating: 0xff, count: 188)
-        let h: [UInt8] = [0x47, UInt8(0x40 | pid >> 8), UInt8(pid & 255), 0x10, 0, 0, 1, id, 0, 0, 0x84, 0x80, 5,
-                          UInt8(0x21 | ((t >> 30) & 7) << 1), UInt8((t >> 22) & 255), UInt8(((t >> 15) & 127) << 1 | 1),
-                          UInt8((t >> 7) & 255), UInt8((t & 127) << 1 | 1)]
+        var h: [UInt8] = [0x47, UInt8(0x40 | (pid >> 8)), UInt8(pid & 255), 0x10, 0, 0, 1, id, 0, 0, 0x84, 0x80, 5]
+        h.append(UInt8(0x21 | (((t >> 30) & 7) << 1)))
+        h.append(UInt8((t >> 22) & 255))
+        h.append(UInt8((((t >> 15) & 127) << 1) | 1))
+        h.append(UInt8((t >> 7) & 255))
+        h.append(UInt8(((t & 127) << 1) | 1))
         p.replaceSubrange(0..<h.count, with: h)
         return p
     }
@@ -28,7 +31,12 @@ final class TsWatchTests: XCTestCase {
         var l = [String]()
         let w = TsWatch { l.append($0) }
         let t0 = (1 << 33) / 90 - 500
-        XCTAssertFalse(run(w, (0..<100).flatMap { pes(0x31, 0xe0, t0 + $0 * 32 + 900) + pes(0x34, 0xbd, t0 + $0 * 32) }))
+        var b = [UInt8]()
+        for k in 0..<100 {
+            b.append(contentsOf: pes(0x31, 0xe0, t0 + k * 32 + 900))
+            b.append(contentsOf: pes(0x34, 0xbd, t0 + k * 32))
+        }
+        XCTAssertFalse(run(w, b))
         XCTAssertEqual(l, [])
         XCTAssertTrue(w.summary(now: 3200).hasPrefix("son sans coupure"))
     }
@@ -36,19 +44,25 @@ final class TsWatchTests: XCTestCase {
     func testHoles() {
         var l = [String]()
         let w = TsWatch { l.append($0) }
-        XCTAssertTrue(run(w, (0..<50).filter { !(20...29).contains($0) }.flatMap { pes(0x34, 0xbd, $0 * 32) }))
+        var b = [UInt8]()
+        for k in 0..<50 where k < 20 || k > 29 { b.append(contentsOf: pes(0x34, 0xbd, k * 32)) }
+        XCTAssertTrue(run(w, b))
         XCTAssertEqual(w.holeMs, 320)
         XCTAssertEqual(l.count, 1)
         // plusieurs trames par paquet : pas de fausse coupure
         let w2 = TsWatch { l.append($0) }
-        _ = run(w2, (0..<60).filter { $0 != 40 }.flatMap { pes(0x34, 0xc0, $0 * 371) })
+        b.removeAll()
+        for k in 0..<60 where k != 40 { b.append(contentsOf: pes(0x34, 0xc0, k * 371)) }
+        _ = run(w2, b)
         XCTAssertEqual(w2.holes, 1)
     }
 
     func testSoundGoneAndWait() {
         var l = [String]()
         let w = TsWatch { l.append($0) }
-        _ = run(w, pes(0x34, 0xbd, 0) + (0..<200).flatMap { pes(0x31, 0xe0, $0 * 33) })
+        var b = pes(0x34, 0xbd, 0)
+        for k in 0..<200 { b.append(contentsOf: pes(0x31, 0xe0, k * 33)) }
+        _ = run(w, b)
         XCTAssertEqual(l.filter { $0.contains("SON ABSENT") }.count, 1)
         XCTAssertTrue(run(w, pes(0x31, 0xe0, 6700), waited: 1500))
         XCTAssertEqual(w.waits, 1)
