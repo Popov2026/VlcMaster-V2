@@ -4,7 +4,7 @@
 
 🇫🇷 Français · 🇬🇧 [English version](README.en.md)
 
-Page du projet : https://popov2026.github.io/VlcMaster-V2/
+Page du projet : https://popov2026.github.io/VlcMaster-V2/ · **[Historique des versions](CHANGELOG.fr.md)**
 
 Lecteur TV natif pour **HDHomeRun** (ou toute playlist M3U), écrit en **C / Win32**, avec guide TV et enregistrement.
 Anciennement *VLC Master*.
@@ -99,7 +99,9 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
     `%TEMP%\HomeRunPlayer-ffmpeg.log`. Le décodeur AC-4 de librempeg n'est pas un décodeur Dolby officiel.
   - **journaux** (bouton *Journaux AC-4…*) : `%TEMP%\HomeRunPlayer-ac4.log` (pistes vues, relais, lancement de ffmpeg,
     octets relayés, code de sortie, événements de libVLC, téléchargement) et `%TEMP%\HomeRunPlayer-ffmpeg.log` (ffmpeg en
-    mode détaillé) ; si le relais échoue, l'image affiche l'erreur précise de ffmpeg.
+    mode détaillé) ; si le relais échoue, l'image affiche l'erreur précise de ffmpeg ;
+    **coupures du son** : celles que l'appli détecte sont notées avec l'heure et leur cause probable (trou dans le flux, attente du réseau,
+    réception du tuner, erreurs de ffmpeg, processeur, son arrivé trop tard), avec un bilan toutes les 30 s.
   - **enregistrements** : une chaîne AC-4 est enregistrée par ffmpeg avec le son **converti en AC-3** (image copiée
     telle quelle), lisible ensuite par VLC ; la piste AC-4 d'origine n'est pas gardée. Regarder la chaîne pendant son
     enregistrement lit ce fichier (un seul tuner, un seul ffmpeg) ; à la fin de l'enregistrement, le relais reprend.
@@ -128,7 +130,7 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
   reliées par `tvg-id`, sinon par leur nom (sans accents, « HD » ignoré, noms tronqués par le tuner compris) ; le nombre de chaînes
   reliées s'affiche à côté de la case *Guide TV*. Programmes de 6 h avant à 4 jours après maintenant, guide retéléchargé toutes les 6 h.
 - **Guide TV** (automatique avec un HDHomeRun, environ 24 h de programmes) :
-  - fenêtre **Guide TV** en grille horaire, avec la ligne « maintenant », l'avancement de chaque émission, et les détails (épisode, durée, résumé) ; double-clic ou Entrée pour regarder ; un clic sur le numéro ou le nom d'une chaîne (colonne de gauche) la lance ;
+  - fenêtre **Guide TV** en grille horaire, avec la ligne « maintenant », l'avancement de chaque émission, les logos des chaînes (guide HDHomeRun ou `<icon>` d'un guide XMLTV) et les détails (épisode, durée, résumé) ; double-clic ou Entrée pour regarder ; un clic sur le numéro ou le nom d'une chaîne (colonne de gauche) la lance ;
   - programme en cours (avec barre d'avancement) sous chaque chaîne de la liste et dans la barre d'état ;
   - émission en cours et suivante dans le HUD ;
   - source : le service guide de SiliconDust (api.hdhomerun.com), interrogé avec l'identifiant de ton tuner ; on peut le désactiver dans Paramètres.

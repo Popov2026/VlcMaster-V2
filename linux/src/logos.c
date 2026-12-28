@@ -106,6 +106,8 @@ static void load_done(gpointer ud)
     Load *j = ud;
     g_hash_table_remove(busy, j->url);
     g_hash_table_insert(imgs, j->url, j->img);
+    if (hr_debug)
+        g_message("logo : %dx%d", j->img ? cairo_image_surface_get_width(j->img) : 0, j->img ? cairo_image_surface_get_height(j->img) : 0);
     j->ready();
     g_free(j);
 }

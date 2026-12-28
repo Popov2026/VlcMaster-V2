@@ -35,7 +35,7 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
 - **Guide TV** (G) : `discover.json` → `DeviceAuth` → `api.hdhomerun.com/api/guide.php`, pages enchaînées
   avec `&Start=` jusqu'à ~24 h, en **IPv4** (framework Network : en IPv6, que macOS préfère, le service ne reconnaît
   pas le tuner ; si l'IPv4 est injoignable, requête ordinaire) ; une réponse qui n'est pas un guide est affichée
-  (« réponse inattendue (N octets) : début… ») ; grille horaire (colonne des chaînes et heures fixes) ; un clic sur une chaîne (colonne de gauche) la lance ;
+  (« réponse inattendue (N octets) : début… ») ; grille horaire (colonne des chaînes et heures fixes), logos des chaînes (guide HDHomeRun ou `<icon>` d'un guide XMLTV) ; un clic sur une chaîne (colonne de gauche) la lance ;
   une case → détails,
   Regarder, Enregistrer (émission en cours) ou Programmer l'enregistrement (émission à venir). Clavier dans la
   grille : flèches (chaîne, émission précédente / suivante), Page préc./suiv., Entrée = regarder, Espace = détails,
@@ -111,6 +111,8 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
     Ko, durée, code de sortie ou signal de ffmpeg), événements de VLCKit pendant le relais, téléchargement et SHA-256 ;
   - `$TMPDIR/HomeRunPlayer-ffmpeg.log` : la sortie de ffmpeg (`-loglevel level+verbose -stats -stats_period 10`),
     en ajout, chaque lancement précédé de « === date HomeRun Player version — ligne de commande ».
+  - **Coupures du son** (`HomeRunPlayer-ac4.log`) : celles que l'appli détecte sont notées avec l'heure et leur cause probable (trou dans le flux,
+    attente du réseau, réception du tuner, erreurs de ffmpeg, processeur, son arrivé trop tard) ; bilan toutes les 30 s.
   - Pour les lire ou les envoyer : bouton *Journaux AC-4…*, ou dans Terminal :
     `cat "$TMPDIR/HomeRunPlayer-ac4.log"` et `cat "$TMPDIR/HomeRunPlayer-ffmpeg.log"`
     (`open -R "$TMPDIR/HomeRunPlayer-ac4.log"` les montre dans le Finder).

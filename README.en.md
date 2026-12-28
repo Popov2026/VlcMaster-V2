@@ -4,7 +4,7 @@
 
 🇫🇷 [Version française](README.md) · 🇬🇧 English
 
-Project page: https://popov2026.github.io/VlcMaster-V2/
+Project page: https://popov2026.github.io/VlcMaster-V2/ · **[Change log](CHANGELOG.md)**
 
 Native TV player for **HDHomeRun** (or any M3U playlist), written in **C / Win32**, with a TV guide and recording.
 Formerly *VLC Master*.
@@ -100,7 +100,9 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
     `%TEMP%\HomeRunPlayer-ffmpeg.log`. The librempeg AC-4 decoder is not an official Dolby decoder.
   - **logs** (*AC-4 logs…* button): `%TEMP%\HomeRunPlayer-ac4.log` (tracks seen, relay, ffmpeg start, bytes relayed,
     exit code, libVLC events, download) and `%TEMP%\HomeRunPlayer-ffmpeg.log` (ffmpeg in verbose mode); if the relay
-    fails, the picture shows the exact ffmpeg error.
+    fails, the picture shows the exact ffmpeg error;
+    **sound drop-outs**: those the app detects are recorded with their time and likely cause (hole in the stream, network wait, tuner
+    reception, ffmpeg errors, processor, sound that arrived too late), with a summary every 30 s.
   - **recordings**: an AC-4 channel is recorded by ffmpeg with the sound **converted to AC-3** (picture copied as it
     is), so VLC can play it back; the original AC-4 track is not kept. Watching the channel while it records reads that
     file (a single tuner, a single ffmpeg); when the recording ends, the relay takes over again.
@@ -130,7 +132,7 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
   of matched channels is shown next to the *TV guide* box. Programmes from 6 h before to 4 days after now, guide downloaded
   again every 6 h.
 - **TV guide** (automatic with an HDHomeRun, about 24 h of programmes):
-  - **TV guide** window as a time grid, with the "now" line, the progress of each programme, and the details (episode, duration, summary); double-click or Enter to watch; clicking a channel's number or name (left column) starts it;
+  - **TV guide** window as a time grid, with the "now" line, the progress of each programme, channel logos (HDHomeRun guide, or `<icon>` in an XMLTV guide) and the details (episode, duration, summary); double-click or Enter to watch; clicking a channel's number or name (left column) starts it;
   - current programme (with progress bar) under each channel in the list and in the status bar;
   - current and next programme in the HUD;
   - source: the SiliconDust guide service (api.hdhomerun.com), queried with your tuner's ID; it can be turned off in Settings.
