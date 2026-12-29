@@ -24,7 +24,7 @@ public enum Ac4 {
 
     /** Codecs audio que VLC 3 sait décoder (fourcc libVLC). */
     static let okCodecs: Set<String> = ["mp4a", "a52 ", "eac3", "mpga", "mp3 ", "mp2 ", "lpcm", "araw", "dts ",
-                                        "opus", "vorb", "flac", "alac", "mlp ", "trhd", "s16l", "s16b", "f32l"]
+                                        "opus", "vorb", "flac", "alac", "mlp ", "trhd", "s16l", "s16b", "f32l", "ADTS", "LATM", "LOAS"]
 
     /** fourcc libVLC (VLC_FOURCC : 1ᵉʳ caractère dans l'octet de poids faible) → texte. */
     public static func fourcc(_ f: UInt32) -> String {

@@ -246,6 +246,7 @@ class MainActivity : AppCompatActivity() {
             Timeshift.stop()            // arrière-plan : différé abandonné, segments effacés
             tsReset()
             stopPip()
+            Ac4.left()
             if (viewsAttached) { mp?.detachViews(); viewsAttached = false }
         }
     }
@@ -291,7 +292,7 @@ class MainActivity : AppCompatActivity() {
             hideUi()
             hud.visibility = View.GONE
             flashView.visibility = View.GONE
-            if (pip != null) { if (soundOnPip) setSound(false); stopPip() }
+            if (pip != null) { if (soundOnPip) setSound(false); if (stopPip()) mainBackToHw() }
         } else resumePip()
     }
 
@@ -836,13 +837,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Fermé par l'utilisateur : il ne sera pas rouvert au prochain démarrage. */
-    private fun closePip() { prefs.pipOn = false; stopPip() }
+    private fun closePip() { prefs.pipOn = false; if (stopPip()) mainBackToHw() }
+
+    /** La seconde image avait pris le décodeur AC-4 : la principale le reprend, au lieu de rester sur ffmpeg. */
+    private fun mainBackToHw() {
+        val ch = curCh ?: return
+        if (!playing || !ac4Relay || !Ac4.hwReady(this)) return
+        Ac4.log("seconde image fermée : l'image principale reprend le décodeur de l'appareil")
+        playCh(ch, true)
+    }
 
     /** Repères « TV » et « PIP » de la liste. */
     private fun refreshBadges() { adapter.notifyItemRangeChanged(0, channels.size, "badge") }
 
-    private fun stopPip() {
-        val p = pip ?: return
+    /** Ferme la seconde image ; vrai si la principale peut reprendre le décodeur AC-4 de l'appareil. */
+    private fun stopPip(): Boolean {
+        val p = pip ?: return false
         pip = null
         h.removeCallbacks(pipCodecRun)
         h.removeCallbacks(cpuRun)
@@ -856,6 +866,7 @@ class MainActivity : AppCompatActivity() {
         pipBox.visibility = View.GONE
         sideLayout()
         refreshBadges()
+        return Ac4.pipClosed()
     }
 
     /** Le son suit l'image touchée. */
@@ -889,6 +900,7 @@ class MainActivity : AppCompatActivity() {
         if (pip == null) return
         val a = curCh ?: return
         val b = pipCh ?: return
+        if (pipRelay) { pip?.stop(); Ac4.stop(Ac4.pip) }          // rend le décodeur AC-4 à l'image principale
         playCh(b)
         startPip(a)
     }

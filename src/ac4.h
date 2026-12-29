@@ -152,8 +152,9 @@ static void Ac4Stop(void) { Ac4StopR(&g_acR[0]); }
 
 /* Lance ffmpeg sur src ; renvoie l'extrémité de lecture de sa sortie (MPEG-TS), ou NULL.
    r : ffmpeg de ce relais (r->proc, un seul à la fois) ; NULL : le processus est rendu dans proc à
-   l'appelant (enregistrement converti, record.h), qui l'arrête et le ferme lui-même. */
-static HANDLE Ac4SpawnEx(const char *src, Ac4Relay *r, HANDLE *proc)
+   l'appelant (enregistrement converti, record.h), qui l'arrête et le ferme lui-même.
+   gen : génération servie ; si la chaîne change pendant le lancement, ce ffmpeg est arrêté (NULL). */
+static HANDLE Ac4SpawnEx(const char *src, Ac4Relay *r, long gen, HANDLE *proc)
 {
     SECURITY_ATTRIBUTES sa = { sizeof sa, NULL, TRUE };
     HANDLE rd = NULL, wr = NULL;
@@ -193,6 +194,12 @@ static HANDLE Ac4SpawnEx(const char *src, Ac4Relay *r, HANDLE *proc)
     ResumeThread(pi.hThread); CloseHandle(pi.hThread);
     if (!r) { *proc = pi.hProcess; return rd; }
     EnterCriticalSection(&g_acCs);
+    if (gen != r->gen) {                               /* ne pas toucher à celui de la nouvelle chaîne */
+        LeaveCriticalSection(&g_acCs);
+        Ac4Log("  ffmpeg lancé trop tard (chaîne changée) : arrêté");
+        TerminateProcess(pi.hProcess, 0); CloseHandle(pi.hProcess); CloseHandle(rd);
+        return NULL;
+    }
     if (r->proc) { TerminateProcess(r->proc, 0); CloseHandle(r->proc); }
     r->proc = pi.hProcess;
     LeaveCriticalSection(&g_acCs);
@@ -309,7 +316,7 @@ static DWORD WINAPI Ac4Client(LPVOID pv)
     char src[1024];
     EnterCriticalSection(&g_acCs); memcpy(src, r->src, sizeof src); LeaveCriticalSection(&g_acCs);
     Ac4Log("  source : %s", src);
-    HANDLE out = Ac4SpawnEx(src, r, NULL);
+    HANDLE out = Ac4SpawnEx(src, r, gen, NULL);
     if (!out) {
         Ac4Log("  → 503 (ffmpeg non lancé)");
         static const char er[] = "HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n";
@@ -424,7 +431,7 @@ static int Ac4PlayUrl(Ac4Relay *r, const Channel *c, char *out, size_t cap)
 static int Ac4AudioCodecOk(uint32_t f)
 {
     static const char *ok[] = { "mp4a", "a52 ", "eac3", "mpga", "mp3 ", "mp2 ", "lpcm", "araw", "dts ", "opus",
-                                "vorb", "flac", "alac", "mlp ", "trhd", "s16l", "s16b", "f32l" };
+                                "vorb", "flac", "alac", "mlp ", "trhd", "s16l", "s16b", "f32l", "ADTS", "LATM", "LOAS" };
     char s[5]; memcpy(s, &f, 4); s[4] = 0;
     for (int i = 0; i < (int)(sizeof ok / sizeof ok[0]); i++) if (!memcmp(s, ok[i], 4)) return 1;
     return 0;
