@@ -55,10 +55,15 @@ object Ac4 {
 
     fun enabled(ctx: Context) = Prefs.get(ctx).sp.getBoolean(KEY_ON, false)
 
-    /** Réglage « décodeur de l'appareil » ; [Relay.hwBad] = il a échoué depuis le lancement de l'appli. */
+    /** Réglage « décodeur de l'appareil » ; [HwPolicy] = ses échecs, et qui l'utilise. */
     fun hwEnabled(ctx: Context) = Prefs.get(ctx).sp.getBoolean("ac4_hw", true)
-    fun hwReady(ctx: Context, r: Relay = main) = !main.hwBad && !r.hwBad && hwEnabled(ctx) && Codecs.ac4 != null
-    fun hwRetry() { main.hwBad = false; pip.hwBad = false }
+    fun hwReady(ctx: Context, r: Relay = main) = hw.ready(r.pic) && hwEnabled(ctx) && Codecs.ac4 != null
+    fun hwRetry() = hw.reset()
+    private val hw = HwPolicy()
+    /** Seconde image fermée : vrai si l'image principale, passée à ffmpeg à cause d'elle, peut reprendre le décodeur de l'appareil. */
+    fun pipClosed(): Boolean = hw.pipClosed()
+    /** Appli quittée : un échec passager du décodeur ne dure pas. */
+    fun left() = hw.left()
 
     private fun ffReady(ctx: Context) = enabled(ctx) && binary(ctx) != null
 
@@ -162,7 +167,7 @@ object Ac4 {
 
     private fun fcc(s: String) = s[0].code or (s[1].code shl 8) or (s[2].code shl 16) or (s[3].code shl 24)
     private val audioOk = listOf("mp4a", "a52 ", "eac3", "mpga", "mp3 ", "mp2 ", "lpcm", "araw", "dts ", "opus",
-        "vorb", "flac", "alac", "mlp ", "trhd", "s16l", "s16b", "f32l").map(::fcc).toSet()
+        "vorb", "flac", "alac", "mlp ", "trhd", "s16l", "s16b", "f32l", "ADTS", "LATM", "LOAS").map(::fcc).toSet()
 
     /** Image présente et aucune piste son lisible par VLC ?  Pistes vues et décision au journal. */
     fun looksLikeAc4(m: IMedia?, name: String = ""): Boolean {
@@ -194,11 +199,11 @@ object Ac4 {
 
     /** État du relais d'une image : l'image principale et la seconde image ont chacune le leur. */
     class Relay internal constructor(internal val path: String, internal val label: String) {
+        internal val pic get() = if (path == "ac4pip") 1 else 0
         internal val gen = AtomicInteger(0)
         @Volatile internal var src: String = ""
         @Volatile internal var bin: File? = null
         @Volatile internal var hw = false
-        @Volatile internal var hwBad = false
         @Volatile internal var proc: Process? = null
         @Volatile internal var lastErr: String? = null
         @Volatile internal var ffPos = 0L                         // journal de ffmpeg déjà examiné
@@ -266,7 +271,7 @@ object Ac4 {
             }
             log("  source : ${r.src}")
             if (r.hw && client302(r, g, out)) return
-            val sp = spawn(r) ?: run {
+            val sp = spawn(r, g) ?: run {
                 log("  → 503 (ffmpeg non lancé)")
                 out.write("HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n".toByteArray()); return
             }
@@ -305,7 +310,8 @@ object Ac4 {
                 val mine = g == gen.get()
                 if (!mine && why.startsWith("fin de la sortie")) why = "zapping (ffmpeg arrêté par l'appli)"
                 synchronized(r.lock) { if (r.proc === p) r.proc = null }
-                if (mine) p.destroy()
+                p.destroy()                                  // toujours : jamais de ffmpeg oublié, qui garderait un tuner
+                if (!mine) runCatching { p.inputStream.close() }
                 val code = exitCode(p, 2000)
                 runCatching { sp.second.join(1500) }          // fin du journal de ffmpeg écrite
                 log("  relais terminé : $why ; ${total / 1024} Ko en ${(SystemClock.elapsedRealtime() - t0) / 1000} s ; " +
@@ -329,8 +335,12 @@ object Ac4 {
         var sent = 0L
         var why: String; var bad = false
         log("  décodeur de l'appareil : ${Codecs.ac4}")
-        var r: Ac4Remux? = null
+        var r: Ac4Remux? = null; var heard = false
         val c = runCatching { URL(rl.src).openConnection() as HttpURLConnection }.getOrElse { log("  adresse : $it"); return false }
+        // la chaîne d'avant rend d'abord le décodeur : l'appareil n'en a peut-être qu'un
+        val use = hw.enter(rl.pic, 3000) { g == gen.get() }
+        val waited = SystemClock.elapsedRealtime() - t0
+        if (waited > 200) log("  décodeur rendu par la chaîne précédente après $waited ms")
         try {
             c.connectTimeout = 8000; c.readTimeout = 8000
             val st = c.responseCode
@@ -360,6 +370,7 @@ object Ac4 {
                 if (wIn.feed(buf, n, r1, if (first) 0 else r1 - r0)) explain(rl)
                 first = false
                 r.feed(buf, n)
+                if (!heard && r.channels > 0) { heard = true; hw.works() }
                 if (r1 - lastLog >= 30_000) {
                     lastLog = r1
                     log("  …${rl.label} ${sent / 1024} Ko relayés en ${(r1 - t0) / 1000} s ; ${wOut.summary(r1)} ; réception : ${wIn.summary(r1)}")
@@ -375,11 +386,14 @@ object Ac4 {
         }
         log("  décodeur de l'appareil, fin : $why ; ${r?.channels ?: 0} voies, ${sent / 1024} Ko en ${(SystemClock.elapsedRealtime() - t0) / 1000} s")
         if (bad && g == gen.get()) {
-            // seconde image : l'appareil n'a peut-être qu'un seul décodeur, pris par l'image principale, qui le garde
-            rl.hwBad = true; rl.hw = false
-            log("  → ${if (rl.bin != null) "ffmpeg à la place" else "conversion par ffmpeg désactivée : pas de son"} jusqu'à la fermeture de l'appli")
+            // l'appareil n'a peut-être qu'un seul décodeur, demandé par les deux images
+            val temp = hw.failed(use); hw.leave(use)
+            rl.hw = false
+            log("  → ${if (rl.bin != null) "ffmpeg à la place" else "conversion par ffmpeg désactivée : pas de son"} " +
+                if (temp) "jusqu'à la fermeture de la seconde image ou de l'appli" else "jusqu'à l'arrêt complet de l'appli")
             return sent > 0
         }
+        hw.leave(use)
         if (sent == 0L) runCatching { out.write("HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n".toByteArray()) }
         return true
     }
@@ -486,9 +500,9 @@ object Ac4 {
     }
 
     /** Lance ffmpeg ; renvoie le processus et le thread qui recopie son journal. */
-    private fun spawn(r: Relay): Pair<Process, Thread>? = r.bin?.let { spawn(it, r.src, r) }
+    private fun spawn(r: Relay, g: Int): Pair<Process, Thread>? = r.bin?.let { spawn(it, r.src, r, g) }
 
-    private fun spawn(b: File, src: String, relay: Relay?): Pair<Process, Thread>? {
+    private fun spawn(b: File, src: String, relay: Relay?, g: Int = 0): Pair<Process, Thread>? {
         val cmd = listOf(b.absolutePath, "-hide_banner", "-nostdin", "-loglevel", "level+verbose", "-stats", "-stats_period", "10",
             "-fflags", "+genpts+discardcorrupt", "-probesize", "5000000", "-analyzeduration", "3000000",
             "-i", src, "-map", "0:v:0?", "-map", "0:a?", "-c:v", "copy", "-c:a", "ac3", "-b:a", "384k",
@@ -515,7 +529,15 @@ object Ac4 {
                     }
                 }
             }, "ac4-log").apply { isDaemon = true; start() }
-            relay?.run { synchronized(lock) { proc?.destroy(); proc = p } }
+            // zapping pendant le lancement : celui-ci est arrêté tout de suite, sans toucher à celui de la nouvelle chaîne
+            val late = relay != null && synchronized(relay.lock) {
+                if (relay.gen.get() != g) true else { relay.proc?.destroy(); relay.proc = p; false }
+            }
+            if (late) {
+                p.destroy(); runCatching { p.inputStream.close() }
+                log("ffmpeg lancé trop tard${relay?.label} (chaîne changée) : arrêté")
+                return null
+            }
             log("ffmpeg lancé${relay?.label ?: " (enregistrement)"}, pid ${pid(p) ?: "?"} : $line")
             Log.i(TAG, "ffmpeg lancé : $src")
             p to t

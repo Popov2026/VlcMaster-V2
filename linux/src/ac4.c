@@ -431,6 +431,20 @@ static gpointer client_thread(gpointer pv)
     if (ff_log && !g_stat(ff_log, &lst)) { g_mutex_lock(&mu); r->ff_pos = (long)lst.st_size; g_mutex_unlock(&mu); }
     GSubprocess *p = url ? spawn(url, r) : NULL;
     g_free(url);
+    /* chaîne changée pendant le lancement : arrêté ici, sans toucher au ffmpeg de la nouvelle */
+    GSubprocess *old = NULL;
+    if (p) {
+        g_mutex_lock(&mu);
+        gboolean late = g != g_atomic_int_get(&r->gen);
+        if (!late) { old = r->proc; r->proc = g_object_ref(p); }
+        g_mutex_unlock(&mu);
+        if (late) {
+            ac4_log("  ffmpeg lancé trop tard (chaîne changée) : arrêté");
+            g_subprocess_force_exit(p);
+            g_subprocess_wait(p, NULL, NULL);
+            g_clear_object(&p);
+        }
+    }
     if (!p) {
         ac4_log("  → 503 (ffmpeg non lancé)");
         static const char er[] = "HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n";
@@ -438,10 +452,6 @@ static gpointer client_thread(gpointer pv)
         close(s);
         return NULL;
     }
-    g_mutex_lock(&mu);
-    GSubprocess *old = r->proc;
-    r->proc = g_object_ref(p);
-    g_mutex_unlock(&mu);
     if (old) { g_subprocess_force_exit(old); g_subprocess_wait(old, NULL, NULL); g_object_unref(old); }
 
     static const char ok[] = "HTTP/1.0 200 OK\r\nContent-Type: video/mp2t\r\nCache-Control: no-cache\r\n\r\n";
@@ -583,7 +593,7 @@ gboolean ac4_active(gboolean pip) { return rl[!!pip].on; }
 static gboolean audio_codec_ok(uint32_t f)
 {
     static const char *ok[] = { "mp4a", "a52 ", "eac3", "mpga", "mp3 ", "mp2 ", "lpcm", "araw", "dts ", "opus",
-                                "vorb", "flac", "alac", "mlp ", "trhd", "s16l", "s16b", "f32l" };
+                                "vorb", "flac", "alac", "mlp ", "trhd", "s16l", "s16b", "f32l", "ADTS", "LATM", "LOAS" };
     char s[4];
     memcpy(s, &f, 4);
     for (size_t i = 0; i < G_N_ELEMENTS(ok); i++)
