@@ -228,7 +228,15 @@
     <string name="set_ac4_logs">Log AC-4…</string>
     <string name="set_ac4_logs_help">Cosa fanno l\'app e ffmpeg durante la conversione dell\'audio: visualizzare o inviare</string>
     <string name="ac4_no_log">Nessun log AC-4 per ora.</string>
+    <string name="about_changes">Novità</string>
+    <string name="lang_code">en</string>
     <string name="ac4_share">Condividi</string>
+    <string name="log_send">Invia allo sviluppatore…</string>
+    <string name="log_send_body">Descrivete il problema: ora, canali, che cosa avete visto o sentito.</string>
+    <string name="log_send_web">Nessuna app di posta su questo dispositivo. Su un telefono o PC della stessa rete, aprite questo indirizzo:\n\n%1$s\n\nScaricate il log, poi inviatelo a:\n%2$s\n\nTenete aperta questa finestra fino alla fine del download. Il log contiene nomi di canali e indirizzi della rete locale.</string>
+    <string name="log_send_nonet">Nessuna app di posta e nessuna rete locale su questo dispositivo: il log non può essere inviato da qui.</string>
+    <string name="log_page_1">1. Scaricate il log</string>
+    <string name="log_page_2">2. Allegatelo a un\'e-mail per %s</string>
     <string name="km_act_none">non assegnato</string>
     <string name="km_act_ok">OK: elenco canali, conferma</string>
     <string name="km_act_chup">Canale successivo</string>
@@ -290,7 +298,6 @@
     <string name="set_pip_dec">Decodifica dell\'immagine del PiP</string>
     <string name="about_title">Informazioni e contatti</string>
     <string name="about_sum">Versione, pagina del progetto, domande e bug</string>
-    <string name="about_changes">Novità</string>
     <string name="about_contact">Contatti</string>
     <string name="about_text">Lettore TV gratuito e indipendente per i sintonizzatori HDHomeRun.\n\nDomande, bug e richieste:\n%1$s\n\nPagina del progetto:\n%2$s</string>
     <plurals name="rec_notif_title">

@@ -105,6 +105,53 @@ final class Ac4Manager {
         return any
     }
 
+    static let logMail = "contact.popovradio@gmail.com"
+
+    /** Fin (2 Mo) d'un journal, à partir d'un début de ligne ; nil s'il est vide ou absent. */
+    private static func logTail(_ path: String, cap: Int = 2 << 20) -> Data? {
+        guard let d = FileManager.default.contents(atPath: path), !d.isEmpty else { return nil }
+        var t = d
+        if d.count > cap {
+            t = d.suffix(cap)
+            if let nl = t.firstIndex(of: 10) { t = t.suffix(from: t.index(after: nl)) }
+        }
+        let name = (path as NSString).lastPathComponent
+        var out = Data("\n##### \(name) (\(d.count / 1024) Ko)\(d.count > cap ? " — fin" : "")\n".utf8)
+        out.append(t)
+        return out
+    }
+
+    /**
+     * « Envoyer au développeur » : e-mail tout prêt, journal joint si la messagerie le permet, sinon montré dans le
+     * Finder.  Rien ne part sans l'utilisateur.  false s'il n'y a aucun journal.          (↔ src/update.h)
+     */
+    func sendLogs() -> Bool {
+        let parts = [log.path, ffLogPath].compactMap { Ac4Manager.logTail($0) }
+        if parts.isEmpty { return false }
+        var d = Data(("HomeRun Player \(Prefs.appVersion) — macOS \(ProcessInfo.processInfo.operatingSystemVersionString), "
+            + "\(Ac4Manager.machine())\n\(Ac4Manager.logMail)\n").utf8)
+        for p in parts { d.append(p) }
+        let f = FileManager.default.temporaryDirectory.appendingPathComponent("HomeRunPlayer-log.txt")
+        do { try d.write(to: f) } catch { UI.alert(error.localizedDescription); return true }
+        if UI.alert(L("log_send"), L("log_send_ask", Ac4Manager.logMail, f.path), buttons: [L("ok"), L("cancel")]) != 0 { return true }
+        let subject = "HomeRun Player \(Prefs.appVersion) — AC-4 log — macOS"
+        let body = L("log_send_body")
+        let items: [Any] = [body, f]
+        if let s = NSSharingService(named: .composeEmail), s.canPerform(withItems: items) {
+            s.recipients = [Ac4Manager.logMail]
+            s.subject = subject
+            s.perform(withItems: items)
+            return true
+        }
+        NSWorkspace.shared.activateFileViewerSelecting([f])
+        var c = URLComponents()
+        c.scheme = "mailto"
+        c.path = Ac4Manager.logMail
+        c.queryItems = [URLQueryItem(name: "subject", value: subject), URLQueryItem(name: "body", value: body)]
+        if let u = c.url { NSWorkspace.shared.open(u) }
+        return true
+    }
+
     /** Cause de l'échec du relais en cours, si ffmpeg s'est arrêté ou n'a pas démarré. */
     var failText: String? { active ? relay.lastError : nil }
     var pipFailText: String? { pipActive ? pipRelay.lastError : nil }

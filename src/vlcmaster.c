@@ -109,7 +109,7 @@ enum {
     IDS_RECDIR, IDS_RECBROWSE, IDS_RECMARGIN, IDS_RECMARGINSPIN, IDS_RECPRE, IDS_RECPRESPIN,
     IDS_ENGINE, IDS_MPCPATH, IDS_MPCBROWSE, IDS_TAB, IDS_LANG, IDS_PIPPOS, IDS_PIPSIZE, IDS_PIPSIZESPIN, IDS_SCAN, IDS_TUNERPAGE, IDS_UPDCHK, IDS_UPDNOW, IDS_TIMESHIFT, IDS_VLCDL, IDS_DETECT,
     IDS_PLSEL, IDS_PLNAME, IDS_EPG, IDS_EPGBROWSE,
-    IDS_AC4, IDS_AC4DL, IDS_TIMEFMT, IDS_AC4LOG,
+    IDS_AC4, IDS_AC4DL, IDS_TIMEFMT, IDS_AC4LOG, IDS_AC4SEND,
     IDS_KMLV, IDS_KMSET, IDS_KMCLR, IDS_KMRST, IDS_ABOUT,
 
     IDM_PLAY = 300, IDM_RENAME, IDM_HIDE, IDM_SHOWWEB,
@@ -273,7 +273,7 @@ static struct {
     HWND tunerInfo, scanBtn, tunerPage, scanInfo;
     HWND updChk, updNow, updInfo;
     HWND timeshift, tsInfo;
-    HWND ac4Chk, ac4Dl, ac4Info, ac4Logs;                                  /* son ATSC 3.0 (ac4.h) */
+    HWND ac4Chk, ac4Dl, ac4Info, ac4Logs, ac4Send;                                  /* son ATSC 3.0 (ac4.h) */
     HWND kmHelp, kmPad, kmTest, kmLv, kmSet, kmClr, kmRst;                 /* manette / télécommande (keymap.h) */
     HWND lv, up, down, rename, orig, showall, hint, close, about;
 } U;
@@ -3176,7 +3176,8 @@ static int LayoutSettings(int W, int H, BOOL apply)
     P(U.ac4Chk, x, y, lw, rh); y += rh + SS(4);                      /* son ATSC 3.0 (AC-4) */
     P(U.ac4Info, x, y, lw, lh * 3 + SS(2)); y += lh * 3 + SS(8);
     P(U.ac4Dl, x, y, SS(300), rh);
-    P(U.ac4Logs, x + SS(310), y, SS(200), rh); y += rh;
+    P(U.ac4Logs, x + SS(310), y, SS(200), rh); y += rh + SS(8);
+    P(U.ac4Send, x, y, SS(300), rh); y += rh;
 
     int closeY = H - m - rh;
     PAGE(4);                                          /* Chaînes : toute la largeur */
@@ -3498,6 +3499,7 @@ static void CreateSettingsControls(HWND h)
     U.ac4Info = Mk(h, WC_STATICW, L"", SS_LEFT | SS_NOPREFIX, 0, -1);
     U.ac4Dl   = Mk(h, WC_BUTTONW, TR(L"Télécharger ffmpeg AC-4 et activer"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_AC4DL);
     U.ac4Logs = Mk(h, WC_BUTTONW, TR(L"Journaux AC-4…"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_AC4LOG);
+    U.ac4Send = Mk(h, WC_BUTTONW, TR(L"Envoyer au développeur…"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_AC4SEND);
     U.vlcInfo = Mk(h, WC_STATICW, L"", SS_LEFT | SS_NOPREFIX, 0, -1);
     U.lblEng  = Mk(h, WC_STATICW, TR(L"Moteur"), SS_LEFT, 0, -1);
     U.engine  = Mk(h, WC_COMBOBOXW, NULL, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 0, IDS_ENGINE);
@@ -3708,6 +3710,7 @@ static void SettingsCommand(HWND h, int id, int code)
             if (GetFileAttributesW(f[i]) != INVALID_FILE_ATTRIBUTES) { ShellExecuteW(h, NULL, L"notepad.exe", f[i], NULL, SW_SHOWNORMAL); any = 1; }
         if (!any) MessageBoxW(h, TR(L"Aucun journal AC-4 pour l'instant."), APP_NAME, MB_ICONINFORMATION);
         break; }
+    case IDS_AC4SEND: SendLogs(h); break;
     case IDS_TIMESHIFT:
         C.timeshift = Button_GetCheck(U.timeshift) == BST_CHECKED;
         /* Chaîne en cours : on la rouvre tout de suite par le bon chemin (direct ou différé). */

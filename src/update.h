@@ -209,3 +209,88 @@ static void ShowAbout(HWND owner)
     TdFn td = (TdFn)(void *)GetProcAddress(LoadLibraryW(L"comctl32.dll"), "TaskDialogIndirect");
     if (!td || FAILED(td(&c, NULL, NULL, NULL))) ShellExecuteW(owner, L"open", ABOUT_SITE, NULL, NULL, SW_SHOWNORMAL);
 }
+
+/* ------------------------------------------------------------------ */
+/* Envoyer les journaux AC-4 au développeur                            */
+/* ------------------------------------------------------------------ */
+#define LOG_MAIL "contact.popovradio@gmail.com"
+
+/* Ajoute à « out » la fin (2 Mo) d'un journal, à partir d'un début de ligne ; 1 s'il a du contenu. */
+static int LogAppend(HANDLE out, const wchar_t *path)
+{
+    HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+    if (f == INVALID_HANDLE_VALUE) return 0;
+    LARGE_INTEGER len, pos; DWORD n = 0, w;
+    const DWORD cap = 2u << 20;
+    char *b = NULL, t[400], p8[300];
+    if (!GetFileSizeEx(f, &len) || len.QuadPart <= 0 || !(b = malloc(cap))) { CloseHandle(f); return 0; }
+    int cut = len.QuadPart > (LONGLONG)cap;
+    pos.QuadPart = cut ? len.QuadPart - cap : 0;
+    SetFilePointerEx(f, pos, NULL, FILE_BEGIN);
+    int ok = ReadFile(f, b, cap, &n, NULL) && n;
+    CloseHandle(f);
+    if (ok) {
+        const char *s = b, *nl = cut ? memchr(b, '\n', n) : NULL;
+        if (nl) { n -= (DWORD)(nl + 1 - b); s = nl + 1; }
+        const wchar_t *name = wcsrchr(path, L'\\');
+        int k = snprintf(t, sizeof t, "\r\n##### %s (%lu Ko)%s\r\n", Ac4U8(name ? name + 1 : path, p8, sizeof p8),
+                         (unsigned long)(len.QuadPart / 1024), cut ? " — fin" : "");
+        WriteFile(out, t, (DWORD)k, &w, NULL);
+        ok = WriteFile(out, s, n, &w, NULL) && w == n;
+    }
+    free(b);
+    return ok;
+}
+
+/* Réunit les journaux dans %TEMP%\HomeRunPlayer-log.txt ; 0 s'il n'y en a aucun. */
+static int LogBuild(wchar_t *path, int cap)
+{
+    wchar_t dir[MAX_PATH]; GetTempPathW(MAX_PATH, dir);
+    swprintf(path, cap, L"%lsHomeRunPlayer-log.txt", dir);
+    HANDLE o = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (o == INVALID_HANDLE_VALUE) return 0;
+    char t[400], v8[40]; DWORD w;
+    OSVERSIONINFOW os; memset(&os, 0, sizeof os); os.dwOSVersionInfoSize = sizeof os;
+    typedef LONG (WINAPI *RgvFn)(OSVERSIONINFOW *);
+    RgvFn rgv = (RgvFn)(void *)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion");
+    if (rgv) rgv(&os);
+    int k = snprintf(t, sizeof t, "\xEF\xBB\xBFHomeRun Player %s — Windows %lu.%lu.%lu\r\n" LOG_MAIL "\r\n", Ac4U8(APP_VER, v8, sizeof v8),
+                     os.dwMajorVersion, os.dwMinorVersion, os.dwBuildNumber);
+    WriteFile(o, t, (DWORD)k, &w, NULL);
+    int any = LogAppend(o, g_acLog);
+    any |= LogAppend(o, g_acFfLog);
+    CloseHandle(o);
+    if (!any) DeleteFileW(path);
+    return any;
+}
+
+/* Ajoute « s » à une adresse mailto (UTF-8, tout ce qui n'est pas simple en %XX). */
+static void MailEnc(wchar_t *o, int cap, const wchar_t *s)
+{
+    char u[1200]; Ac4U8(s, u, sizeof u);
+    int n = (int)wcslen(o);
+    for (const unsigned char *p = (const unsigned char *)u; *p && n < cap - 4; p++) {
+        if ((*p >= '0' && *p <= '9') || (*p >= 'A' && *p <= 'Z') || (*p >= 'a' && *p <= 'z') || strchr("-._~", *p)) o[n++] = *p;
+        else { static const wchar_t hx[] = L"0123456789ABCDEF"; o[n++] = L'%'; o[n++] = hx[*p >> 4]; o[n++] = hx[*p & 15]; }
+    }
+    o[n] = 0;
+}
+
+/* Bouton « Envoyer au développeur… » : e-mail tout prêt, et le fichier à joindre montré dans son dossier. */
+static void SendLogs(HWND owner)
+{
+    wchar_t path[MAX_PATH], t[1600], u[2000], s[400];
+    if (!LogBuild(path, MAX_PATH)) { MessageBoxW(owner, TR(L"Aucun journal AC-4 pour l'instant."), APP_NAME, MB_ICONINFORMATION); return; }
+    swprintf(t, 1600, TR(L"Un message à %ls va s'ouvrir dans votre messagerie.\n\nJoignez-y ce fichier s'il n'y est pas déjà :\n%ls\n\nIl contient des noms de chaînes, des adresses de votre réseau local et des noms de dossiers. Rien ne part tant que vous n'envoyez pas le message."),
+             L"" LOG_MAIL, path);
+    if (MessageBoxW(owner, t, APP_NAME, MB_OKCANCEL | MB_ICONINFORMATION) != IDOK) return;
+    wcscpy(u, L"mailto:" LOG_MAIL L"?subject=");
+    swprintf(s, 400, L"HomeRun Player %ls — AC-4 log — Windows", APP_VER);
+    MailEnc(u, 2000, s);
+    wcscat(u, L"&body=");
+    MailEnc(u, 2000, TR(L"Décrivez le problème : heure, chaînes, ce que vous avez vu ou entendu."));
+    swprintf(s, 400, L"/select,\"%ls\"", path);
+    ShellExecuteW(owner, NULL, L"explorer.exe", s, NULL, SW_SHOWNORMAL);
+    ShellExecuteW(owner, L"open", u, NULL, NULL, SW_SHOWNORMAL);
+}
+

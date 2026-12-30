@@ -272,6 +272,9 @@
 "ac4_dl_failed" = "ffmpeg AC-4 kann nicht heruntergeladen werden: %@";
 "ac4_logs" = "AC-4-Protokolle…";
 "ac4_no_logs" = "Noch kein AC-4-Protokoll.";
+"log_send" = "An den Entwickler senden…";
+"log_send_ask" = "In Ihrem E-Mail-Programm wird eine Nachricht an %1$@ geöffnet.\n\nHängen Sie diese Datei an, falls sie noch fehlt:\n%2$@\n\nSie enthält Sendernamen, Adressen Ihres lokalen Netzwerks und Ordnernamen. Es wird nichts gesendet, bevor Sie die Nachricht abschicken.";
+"log_send_body" = "Beschreiben Sie das Problem: Uhrzeit, Sender, was Sie gesehen oder gehört haben.";
 "ac4_ff_stopped" = "AC-4-Ton: ffmpeg wurde beendet — %@";
 "ac4_ff_nostart" = "AC-4-Ton: ffmpeg konnte nicht starten (%@)";
 "btn_size" = "▣ Größe";

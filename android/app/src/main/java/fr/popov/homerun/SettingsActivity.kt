@@ -229,7 +229,8 @@ class SettingsActivity : AppCompatActivity() {
             val sv = android.widget.ScrollView(ctx).apply { addView(tv) }
             androidx.appcompat.app.AlertDialog.Builder(ctx).setTitle(R.string.set_ac4_logs)
                 .setView(sv)
-                .setPositiveButton(R.string.ac4_share) { _, _ ->
+                .setPositiveButton(R.string.log_send) { _, _ -> sendLogs() }
+                .setNeutralButton(R.string.ac4_share) { _, _ ->
                     val i = Intent(Intent.ACTION_SEND).setType("text/plain")
                         .putExtra(Intent.EXTRA_SUBJECT, "HomeRun Player — " + getString(R.string.set_ac4_logs).trimEnd('…'))
                         .putExtra(Intent.EXTRA_TEXT, text)
@@ -238,6 +239,45 @@ class SettingsActivity : AppCompatActivity() {
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
             sv.post { sv.fullScroll(android.view.View.FOCUS_DOWN) }
+        }
+
+        private var logSrv: LogServer? = null
+        private var logDlg: androidx.appcompat.app.AlertDialog? = null
+
+        /** E-mail au développeur, journal joint ; sans messagerie, adresse locale où prendre le journal. */
+        private fun sendLogs() {
+            val ctx = requireContext()
+            val out = java.io.File(ctx.cacheDir, "logs/" + LogSend.FILE)
+            viewLifecycleOwner.lifecycleScope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching { LogSend.build(out, LogSend.about(ctx), listOf(Ac4.appLogFile(ctx), Ac4.ffLogFile(ctx))) }.getOrDefault(false)
+                }
+                if (!ok) { message(getString(R.string.ac4_no_log)); return@launch }
+                if (LogSend.hasMail(ctx) && runCatching { startActivity(LogSend.mailIntent(ctx, out)) }.isSuccess) return@launch
+                val srv = withContext(Dispatchers.IO) {
+                    LogSend.lanAddress()?.let { a ->
+                        runCatching {
+                            LogServer(out, LogServer.page(getString(R.string.log_page_1), getString(R.string.log_page_2, LogSend.MAIL),
+                                LogSend.subject(ctx), getString(R.string.log_send_body) + "\n\n\n" + LogSend.about(ctx)), a)
+                        }.getOrNull()
+                    }
+                }
+                if (srv == null) { message(getString(R.string.log_send_nonet)); return@launch }
+                logSrv?.close(); logSrv = srv
+                logDlg = message(getString(R.string.log_send_web, srv.url, LogSend.MAIL)).apply {
+                    window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    setOnDismissListener { srv.close() }
+                }
+            }
+        }
+
+        private fun message(t: String) = androidx.appcompat.app.AlertDialog.Builder(requireContext())
+            .setTitle(R.string.log_send).setMessage(t).setPositiveButton(android.R.string.ok, null).show()
+
+        override fun onDestroyView() {
+            logDlg?.dismiss(); logDlg = null
+            logSrv?.close(); logSrv = null
+            super.onDestroyView()
         }
 
         /** Texte de assets/ffmpeg-ac4/ (SOURCE.txt, puis LICENSE.txt). */

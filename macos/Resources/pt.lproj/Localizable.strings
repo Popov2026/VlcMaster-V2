@@ -272,6 +272,9 @@
 "ac4_dl_failed" = "Não é possível transferir o ffmpeg AC-4: %@";
 "ac4_logs" = "Registos AC-4…";
 "ac4_no_logs" = "Ainda não há registo AC-4.";
+"log_send" = "Enviar ao programador…";
+"log_send_ask" = "Vai abrir-se uma mensagem para %1$@ na sua aplicação de e-mail.\n\nAnexe este ficheiro se ainda não estiver lá:\n%2$@\n\nContém nomes de canais, endereços da sua rede local e nomes de pastas. Nada é enviado até enviar a mensagem.";
+"log_send_body" = "Descreva o problema: hora, canais, o que viu ou ouviu.";
 "ac4_ff_stopped" = "Som AC-4: o ffmpeg parou — %@";
 "ac4_ff_nostart" = "Som AC-4: o ffmpeg não conseguiu iniciar (%@)";
 "btn_size" = "▣ Tamanho";

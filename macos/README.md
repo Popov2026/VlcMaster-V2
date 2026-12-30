@@ -113,7 +113,10 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
     en ajout, chaque lancement précédé de « === date HomeRun Player version — ligne de commande ».
   - **Coupures du son** (`HomeRunPlayer-ac4.log`) : celles que l'appli détecte sont notées avec l'heure et leur cause probable (trou dans le flux,
     attente du réseau, réception du tuner, erreurs de ffmpeg, processeur, son arrivé trop tard) ; bilan toutes les 30 s.
-  - Pour les lire ou les envoyer : bouton *Journaux AC-4…*, ou dans Terminal :
+  - Bouton *Envoyer au développeur…* : réunit la fin des deux journaux dans `HomeRunPlayer-log.txt` et ouvre un e-mail à
+    contact.popovradio@gmail.com ; le fichier est joint
+    quand la messagerie le permet, sinon montré dans le Finder ; rien ne part sans vous.
+  - Pour les lire : bouton *Journaux AC-4…*, ou dans Terminal :
     `cat "$TMPDIR/HomeRunPlayer-ac4.log"` et `cat "$TMPDIR/HomeRunPlayer-ffmpeg.log"`
     (`open -R "$TMPDIR/HomeRunPlayer-ac4.log"` les montre dans le Finder).
 - **Format de l'heure** (⚙ › Interface) : celui du système (par défaut, réglage 12/24 h de macOS), 24 heures (20:30)

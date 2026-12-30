@@ -272,6 +272,9 @@
 "ac4_dl_failed" = "No se puede descargar ffmpeg AC-4: %@";
 "ac4_logs" = "Registros AC-4…";
 "ac4_no_logs" = "Todavía no hay registro AC-4.";
+"log_send" = "Enviar al desarrollador…";
+"log_send_ask" = "Se abrirá un mensaje para %1$@ en su aplicación de correo.\n\nAdjunte este archivo si aún no está:\n%2$@\n\nContiene nombres de canales, direcciones de su red local y nombres de carpetas. No se envía nada hasta que usted envíe el mensaje.";
+"log_send_body" = "Describa el problema: hora, canales, lo que vio u oyó.";
 "ac4_ff_stopped" = "Sonido AC-4: ffmpeg se detuvo — %@";
 "ac4_ff_nostart" = "Sonido AC-4: ffmpeg no pudo iniciarse (%@)";
 "btn_size" = "▣ Tamaño";

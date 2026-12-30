@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Seul le dossier du journal à envoyer (LogSend.kt) peut être lu par la messagerie. -->
+<paths>
+    <cache-path name="logs" path="logs/" />
+</paths>

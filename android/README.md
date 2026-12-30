@@ -53,8 +53,10 @@ pour tuners HDHomeRun. Téléphones, tablettes et Android TV (télécommande / D
   Seconde image (encart ou côte à côte) : son converti seulement quand on l'écoute ; elle redémarre alors une fois.
   Licence (AGPL v3) et source : ⚙ › « ffmpeg :
   licence et source ».  Code : `Ac4.kt` (↔ `src/ac4.h` sous Windows).
-  - **Journaux** (⚙ › « Journaux AC-4… » : affichage, puis *Partager* pour les envoyer par e-mail ou
-    messagerie, même depuis une TV) — dans le dossier privé de l'appli (`/data/data/fr.popov.homerun/files/`),
+  - **Journaux** (⚙ › « Journaux AC-4… » : affichage, puis *Envoyer au développeur…* : e-mail à
+    contact.popovradio@gmail.com avec le journal joint ; sans messagerie (boîtier TV), l'appli affiche une adresse à ouvrir
+    sur un téléphone ou un PC du même réseau pour télécharger le journal, tant que la fenêtre reste ouverte ;
+    *Partager* l'envoie à une autre appli) — dans le dossier privé de l'appli (`/data/data/fr.popov.homerun/files/`),
     bornés à 4 Mo (l'ancien gardé en `.old`) :
     `HomeRunPlayer-ac4.log` (version, ABI et ffmpeg présent, pistes vues par la détection, relais, connexions de
     libVLC, ligne de commande et pid de ffmpeg, octets relayés, fin et code de sortie, événements de libVLC) et

@@ -272,6 +272,9 @@
 "ac4_dl_failed" = "Cannot download ffmpeg AC-4: %@";
 "ac4_logs" = "AC-4 logs…";
 "ac4_no_logs" = "No AC-4 log yet.";
+"log_send" = "Send to the developer…";
+"log_send_ask" = "A message to %1$@ will open in your e-mail app.\n\nAttach this file if it is not already there:\n%2$@\n\nIt contains channel names, addresses on your local network and folder names. Nothing is sent until you send the message.";
+"log_send_body" = "Describe the problem: time, channels, what you saw or heard.";
 "ac4_ff_stopped" = "AC-4 sound: ffmpeg stopped — %@";
 "ac4_ff_nostart" = "AC-4 sound: ffmpeg could not start (%@)";
 "btn_size" = "▣ Size";
