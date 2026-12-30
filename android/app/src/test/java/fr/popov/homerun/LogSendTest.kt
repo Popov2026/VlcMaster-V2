@@ -8,7 +8,7 @@ import java.net.InetAddress
 import java.net.URL
 
 class LogSendTest {
-    private fun tmp(t: String) = File.createTempFile("hr", ".log").apply { writeText(t); deleteOnExit() }
+    private fun tmp(t: String) = File.createTempFile("homerun", ".log").apply { writeText(t); deleteOnExit() }
 
     @Test fun reunitLesJournaux() {
         val out = tmp("")

@@ -1,6 +1,7 @@
 package fr.popov.homerun
 
 import android.content.ClipData
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -52,16 +53,29 @@ object LogSend {
         return true
     }
 
-    /** Une vraie messagerie est installée (Android TV et certains boîtiers ont une fausse appli qui répond « rien à faire »). */
-    fun hasMail(ctx: Context): Boolean = runCatching {
-        ctx.packageManager.queryIntentActivities(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")), 0)
-            .any { realMail(it.activityInfo.packageName) }
-    }.getOrDefault(false)
+    /**
+     * Messageries installées qui acceptent un fichier joint (paquet, nom affiché).  Android TV et certains boîtiers
+     * ont une fausse appli qui répond « rien à faire » : elle ne compte pas.
+     */
+    fun mailApps(ctx: Context): List<Pair<String, String>> = runCatching {
+        val pm = ctx.packageManager
+        pm.queryIntentActivities(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")), 0)
+            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }.distinctBy { it.first }
+            .filter { (p, _) -> realMail(p) && Intent(Intent.ACTION_SEND).setType("text/plain").setPackage(p).resolveActivity(pm) != null }
+    }.getOrDefault(emptyList())
+
+    /** Écran d'écriture d'e-mail de [pkg] qui accepte aussi un fichier (Gmail en a un autre, pour Chat) ; null : au choix d'Android. */
+    private fun composer(ctx: Context, pkg: String): ComponentName? {
+        val pm = ctx.packageManager
+        fun of(i: Intent) = pm.queryIntentActivities(i.setPackage(pkg), 0).map { ComponentName(it.activityInfo.packageName, it.activityInfo.name) }
+        val send = of(Intent(Intent.ACTION_SEND).setType("text/plain"))
+        return of(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))).firstOrNull { it in send }
+    }
 
     fun realMail(pkg: String) = !pkg.contains("stub", true) && !pkg.endsWith(".fallback")
 
-    /** E-mail tout prêt, journal joint ; proposé aux messageries seulement. */
-    fun mailIntent(ctx: Context, f: File): Intent {
+    /** E-mail tout prêt, journal joint, pour la messagerie [pkg] (un « selector » mailto: est refusé par Android 15). */
+    fun mailIntent(ctx: Context, f: File, pkg: String): Intent {
         val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".logs", f)
         return Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_EMAIL, arrayOf(MAIL))
@@ -69,7 +83,8 @@ object LogSend {
             .putExtra(Intent.EXTRA_TEXT, ctx.getString(R.string.log_send_body) + "\n\n\n" + about(ctx) + "\n")
             .putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            .apply { clipData = ClipData.newRawUri(FILE, uri); selector = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")) }
+            .setPackage(pkg)
+            .apply { clipData = ClipData.newRawUri(FILE, uri); composer(ctx, pkg)?.let { component = it } }
     }
 
     /** Adresse IPv4 de l'appareil sur le réseau local (ni VPN, ni réseau mobile). */

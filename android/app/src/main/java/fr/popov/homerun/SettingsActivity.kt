@@ -253,7 +253,15 @@ class SettingsActivity : AppCompatActivity() {
                     runCatching { LogSend.build(out, LogSend.about(ctx), listOf(Ac4.appLogFile(ctx), Ac4.ffLogFile(ctx))) }.getOrDefault(false)
                 }
                 if (!ok) { message(getString(R.string.ac4_no_log)); return@launch }
-                if (LogSend.hasMail(ctx) && runCatching { startActivity(LogSend.mailIntent(ctx, out)) }.isSuccess) return@launch
+                val apps = LogSend.mailApps(ctx)
+                fun mail(i: Int) = runCatching { startActivity(LogSend.mailIntent(ctx, out, apps[i].first)) }.isSuccess
+                if (apps.size == 1 && mail(0)) return@launch
+                if (apps.size > 1) {
+                    androidx.appcompat.app.AlertDialog.Builder(ctx).setTitle(R.string.log_send)
+                        .setItems(apps.map { it.second }.toTypedArray()) { _, i -> mail(i) }
+                        .setNegativeButton(android.R.string.cancel, null).show()
+                    return@launch
+                }
                 val srv = withContext(Dispatchers.IO) {
                     LogSend.lanAddress()?.let { a ->
                         runCatching {
