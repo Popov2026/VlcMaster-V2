@@ -5,6 +5,12 @@
 L'essentiel de chaque version de HomeRun Player ; le numéro mène aux notes complètes et aux fichiers.
 Sans autre précision, une nouveauté concerne Windows, Linux, macOS et Android (Windows seul jusqu'à la 3.7).
 
+## [3.22.1](https://github.com/Popov2026/VlcMaster-V2/releases/tag/v3.22.1) — 30/12/2026
+
+- **Deux chaînes AC-4 côte à côte (Android)** : à la fermeture de la seconde image, la chaîne principale reprend le décodeur de l'appareil au lieu de rester sur FFmpeg jusqu'à l'arrêt forcé de l'appli.
+- **Changements de chaîne rapides** : un FFmpeg lancé en retard est arrêté (Android) et ne coupe plus le son de la nouvelle chaîne (Windows, Linux).
+- Une chaîne au son AAC ordinaire n'est plus prise pour de l'AC-4.
+
 ## [3.22](https://github.com/Popov2026/VlcMaster-V2/releases/tag/v3.22) — 29/12/2026
 
 - **Logos des chaînes** dans le guide TV : ceux du guide HDHomeRun, ou d'un guide XMLTV qui en donne.
