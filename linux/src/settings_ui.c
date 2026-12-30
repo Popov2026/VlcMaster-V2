@@ -376,6 +376,7 @@ static void on_ac4_toggled(GObject *o, GParamSpec *ps, gpointer ud)
 
 static void on_ac4_logs(GtkButton *b, gpointer ud) { (void)b; (void)ud; ac4_open_logs(GTK_WINDOW(S.win)); }
 
+static void on_ac4_send(GtkButton *b, gpointer ud) { (void)b; (void)ud; ac4_send_logs(GTK_WINDOW(S.win)); }
 static void on_ac4_dl(GtkButton *b, gpointer ud)
 {
     (void)b; (void)ud;
@@ -863,6 +864,9 @@ void settings_window_show(void)
     GtkWidget *lb = gtk_button_new_with_label(T(S_ac4_logs));
     g_signal_connect(lb, "clicked", G_CALLBACK(on_ac4_logs), NULL);
     gtk_box_append(GTK_BOX(ab), lb);
+    GtkWidget *sb = gtk_button_new_with_label(T(S_log_send));
+    g_signal_connect(sb, "clicked", G_CALLBACK(on_ac4_send), NULL);
+    gtk_box_append(GTK_BOX(ab), sb);
     gtk_widget_set_halign(ab, GTK_ALIGN_START);
     gtk_grid_attach(GTK_GRID(grid), ab, 1, row_n++, 1, 1);
 

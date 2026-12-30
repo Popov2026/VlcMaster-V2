@@ -103,7 +103,10 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
   arrêté — <première erreur de ffmpeg> (code N) », ou « Son AC-4 : ffmpeg n'a pas pu démarrer (<raison>) » ; les
   nouvelles tentatives continuent.
   **Journaux** (⚙ Paramètres › Lecture › « Journaux AC-4… » les ouvre), dans `$XDG_RUNTIME_DIR` (souvent
-  `/run/user/1000`, sinon `/tmp`), bornés à 4 Mo (l'ancien est gardé en `.old`) :
+  `/run/user/1000`, sinon `/tmp`), bornés à 4 Mo (l'ancien est gardé en `.old`) ;
+    bouton *Envoyer au développeur…* : réunit la fin des deux journaux dans `HomeRunPlayer-log.txt` et ouvre un e-mail à
+    contact.popovradio@gmail.com ; le fichier à joindre
+    est dans le dossier Téléchargements, rien ne part sans vous :
   - `HomeRunPlayer-ac4.log` : ce que fait l'appli, horodaté à la milliseconde — en-tête (version, option, ffmpeg
     présent ou non, chemin, taille), pistes vues par la détection, relais (chaîne, source, génération, adresse
     locale), connexions de libVLC, ligne de commande et pid de ffmpeg, délai des premiers octets, octets relayés

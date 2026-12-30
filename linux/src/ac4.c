@@ -834,6 +834,69 @@ void ac4_open_logs(GtkWindow *parent)
     if (!any) ui_message(parent, APP_NAME, T(S_ac4_no_logs));
 }
 
+#define LOG_MAIL "contact.popovradio@gmail.com"
+
+/* Ajoute à « o » la fin (2 Mo) d'un journal, à partir d'un début de ligne ; TRUE s'il a du contenu. */
+static gboolean log_append(GString *o, const char *path)
+{
+    char *b = NULL;
+    gsize n = 0;
+    const gsize cap = 2u << 20;
+    if (!path || !g_file_get_contents(path, &b, &n, NULL) || !n) { g_free(b); return FALSE; }
+    const char *s = b;
+    gsize k = n;
+    if (n > cap) {
+        s = b + n - cap;
+        const char *nl = memchr(s, '\n', cap);
+        if (nl) s = nl + 1;
+        k = (gsize)(b + n - s);
+    }
+    char *name = g_path_get_basename(path);
+    g_string_append_printf(o, "\n##### %s (%lu Ko)%s\n", name, (unsigned long)(n / 1024), n > cap ? " — fin" : "");
+    g_string_append_len(o, s, (gssize)k);
+    g_free(name);
+    g_free(b);
+    return TRUE;
+}
+
+static void send_ok(gpointer data)
+{
+    const char *path = data;
+    char *dir = g_path_get_dirname(path), *uri = g_filename_to_uri(dir, NULL, NULL);
+    char *su = g_uri_escape_string("HomeRun Player " APP_VERSION " — AC-4 log — Linux", NULL, FALSE);
+    char *bo = g_uri_escape_string(T(S_log_send_body), NULL, FALSE);
+    char *m = g_strdup_printf("mailto:" LOG_MAIL "?subject=%s&body=%s", su, bo);
+    if (uri) ui_open_uri(NULL, uri);
+    ui_open_uri(NULL, m);
+    g_free(m); g_free(bo); g_free(su); g_free(uri); g_free(dir);
+}
+
+/* Bouton « Envoyer au développeur… » : journaux réunis dans Téléchargements (une messagerie en bac à sable n'a pas
+   accès à $XDG_RUNTIME_DIR), e-mail tout prêt et dossier ouvert pour joindre le fichier. */
+void ac4_send_logs(GtkWindow *parent)
+{
+    const char *d = g_get_user_special_dir(G_USER_DIRECTORY_DOWNLOAD);
+    if (!d || !g_file_test(d, G_FILE_TEST_IS_DIR)) d = g_get_home_dir();
+    char *osn = g_get_os_info(G_OS_INFO_KEY_PRETTY_NAME);
+    GString *o = g_string_new(NULL);
+    g_string_append_printf(o, "HomeRun Player " APP_VERSION " — %s\n" LOG_MAIL "\n", osn ? osn : "Linux");
+    gboolean any = log_append(o, app_log);
+    any |= log_append(o, ff_log);
+    char *path = g_build_filename(d, "HomeRunPlayer-log.txt", NULL);
+    GError *e = NULL;
+    if (!any) ui_message(parent, APP_NAME, T(S_ac4_no_logs));
+    else if (!g_file_set_contents(path, o->str, (gssize)o->len, &e)) ui_message(parent, APP_NAME, e ? e->message : path);
+    else {
+        char *m = TF(S_log_send_ask, LOG_MAIL, path);
+        ui_confirm(parent, APP_NAME, m, NULL, send_ok, g_strdup(path), g_free);
+        g_free(m);
+    }
+    if (e) g_error_free(e);
+    g_string_free(o, TRUE);
+    g_free(osn);
+    g_free(path);
+}
+
 const char *ac4_folder(void) { return ac4_dir; }
 
 void ac4_shutdown(void)

@@ -101,7 +101,10 @@ Features and texts follow the Windows version (`src/`) and the Android version (
   If ffmpeg stops, the picture shows the reason instead of just "Stream interrupted": "AC-4 sound: ffmpeg
   stopped — <first ffmpeg error> (code N)", or "AC-4 sound: ffmpeg could not start (<reason>)"; retries go on.
   **Logs** (⚙ Settings › Playback › "AC-4 logs…" opens them), in `$XDG_RUNTIME_DIR` (often `/run/user/1000`,
-  otherwise `/tmp`), capped at 4 MB (the old one is kept as `.old`):
+  otherwise `/tmp`), capped at 4 MB (the old one is kept as `.old`);
+    *Send to the developer…* button: puts the end of both logs into `HomeRunPlayer-log.txt` and opens an e-mail to
+    contact.popovradio@gmail.com; the file to attach
+    is in the Downloads folder, and nothing is sent without you:
   - `HomeRunPlayer-ac4.log`: what the app does, timestamped to the millisecond — header (version, option, ffmpeg
     present or not, path, size), tracks seen by detection, relay (channel, source, generation, local address),
     libVLC connections, ffmpeg command line and pid, delay to first bytes, bytes relayed every 30 s, end of the

@@ -99,7 +99,10 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
     `%TEMP%\HomeRunPlayer-ffmpeg.log`. Le décodeur AC-4 de librempeg n'est pas un décodeur Dolby officiel.
   - **journaux** (bouton *Journaux AC-4…*) : `%TEMP%\HomeRunPlayer-ac4.log` (pistes vues, relais, lancement de ffmpeg,
     octets relayés, code de sortie, événements de libVLC, téléchargement) et `%TEMP%\HomeRunPlayer-ffmpeg.log` (ffmpeg en
-    mode détaillé) ; si le relais échoue, l'image affiche l'erreur précise de ffmpeg ;
+    mode détaillé) ;
+    bouton *Envoyer au développeur…* : réunit la fin des deux journaux dans `HomeRunPlayer-log.txt` et ouvre un e-mail à
+    contact.popovradio@gmail.com ; le fichier à joindre est montré dans son dossier, rien ne part sans vous ;
+    si le relais échoue, l'image affiche l'erreur précise de ffmpeg ;
     **coupures du son** : celles que l'appli détecte sont notées avec l'heure et leur cause probable (trou dans le flux, attente du réseau,
     réception du tuner, erreurs de ffmpeg, processeur, son arrivé trop tard), avec un bilan toutes les 30 s.
   - **enregistrements** : une chaîne AC-4 est enregistrée par ffmpeg avec le son **converti en AC-3** (image copiée

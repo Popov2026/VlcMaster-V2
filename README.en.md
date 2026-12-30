@@ -99,8 +99,10 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
   - no time-shift pause on these channels; log of the last relay:
     `%TEMP%\HomeRunPlayer-ffmpeg.log`. The librempeg AC-4 decoder is not an official Dolby decoder.
   - **logs** (*AC-4 logs…* button): `%TEMP%\HomeRunPlayer-ac4.log` (tracks seen, relay, ffmpeg start, bytes relayed,
-    exit code, libVLC events, download) and `%TEMP%\HomeRunPlayer-ffmpeg.log` (ffmpeg in verbose mode); if the relay
-    fails, the picture shows the exact ffmpeg error;
+    exit code, libVLC events, download) and `%TEMP%\HomeRunPlayer-ffmpeg.log` (ffmpeg in verbose mode);
+    *Send to the developer…* button: puts the end of both logs into `HomeRunPlayer-log.txt` and opens an e-mail to
+    contact.popovradio@gmail.com; the file to attach is shown in its folder, and nothing is sent without you;
+    if the relay fails, the picture shows the exact ffmpeg error;
     **sound drop-outs**: those the app detects are recorded with their time and likely cause (hole in the stream, network wait, tuner
     reception, ffmpeg errors, processor, sound that arrived too late), with a summary every 30 s.
   - **recordings**: an AC-4 channel is recorded by ffmpeg with the sound **converted to AC-3** (picture copied as it

@@ -228,7 +228,15 @@
     <string name="set_ac4_logs">Registros AC-4…</string>
     <string name="set_ac4_logs_help">Lo que hacen la app y ffmpeg al convertir el sonido: ver o enviar</string>
     <string name="ac4_no_log">Todavía no hay registro AC-4.</string>
+    <string name="about_changes">Novedades</string>
+    <string name="lang_code">en</string>
     <string name="ac4_share">Compartir</string>
+    <string name="log_send">Enviar al desarrollador…</string>
+    <string name="log_send_body">Describa el problema: hora, canales, lo que vio u oyó.</string>
+    <string name="log_send_web">No hay aplicación de correo en este dispositivo. En un teléfono o PC de la misma red, abra esta dirección:\n\n%1$s\n\nDescargue allí el registro y envíelo a:\n%2$s\n\nMantenga esta ventana abierta hasta que termine la descarga. El registro contiene nombres de canales y direcciones de su red local.</string>
+    <string name="log_send_nonet">Sin aplicación de correo ni red local en este dispositivo: no se puede enviar el registro desde aquí.</string>
+    <string name="log_page_1">1. Descargue el registro</string>
+    <string name="log_page_2">2. Adjúntelo a un correo para %s</string>
     <string name="km_act_none">sin asignar</string>
     <string name="km_act_ok">OK: lista de canales, validar</string>
     <string name="km_act_chup">Canal siguiente</string>
@@ -290,7 +298,6 @@
     <string name="set_pip_dec">Decodificación de la imagen del PiP</string>
     <string name="about_title">Acerca de y contacto</string>
     <string name="about_sum">Versión, página del proyecto, preguntas y errores</string>
-    <string name="about_changes">Novedades</string>
     <string name="about_contact">Contacto</string>
     <string name="about_text">Reproductor de TV gratuito e independiente para sintonizadores HDHomeRun.\n\nPreguntas, errores y peticiones:\n%1$s\n\nPágina del proyecto:\n%2$s</string>
     <plurals name="rec_notif_title">

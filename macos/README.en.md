@@ -111,7 +111,10 @@ macOS 11 Big Sur or newer, Apple Silicon and Intel Macs (universal app arm64 + x
     appended, each start preceded by "=== date HomeRun Player version — command line".
   - **Sound drop-outs** (`HomeRunPlayer-ac4.log`): those the app detects are recorded with their time and likely cause (hole in the stream,
     network wait, tuner reception, ffmpeg errors, processor, sound that arrived too late); summary every 30 s.
-  - To read or send them: *AC-4 logs…* button, or in Terminal:
+  - *Send to the developer…* button: puts the end of both logs into `HomeRunPlayer-log.txt` and opens an e-mail to
+    contact.popovradio@gmail.com; the file is attached
+    when the e-mail app allows it, otherwise shown in the Finder; nothing is sent without you.
+  - To read them: *AC-4 logs…* button, or in Terminal:
     `cat "$TMPDIR/HomeRunPlayer-ac4.log"` and `cat "$TMPDIR/HomeRunPlayer-ffmpeg.log"`
     (`open -R "$TMPDIR/HomeRunPlayer-ac4.log"` shows them in the Finder).
 - **Time format** (⚙ › Interface): the system's (default, macOS 12/24 h setting), 24 hours (20:30)

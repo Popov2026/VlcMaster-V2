@@ -228,7 +228,15 @@
     <string name="set_ac4_logs">AC-4 logs…</string>
     <string name="set_ac4_logs_help">What the app and ffmpeg do while converting the sound: view or send</string>
     <string name="ac4_no_log">No AC-4 log yet.</string>
+    <string name="about_changes">What\'s new</string>
+    <string name="lang_code">en</string>
     <string name="ac4_share">Share</string>
+    <string name="log_send">Send to the developer…</string>
+    <string name="log_send_body">Describe the problem: time, channels, what you saw or heard.</string>
+    <string name="log_send_web">There is no e-mail app on this device. On a phone or PC on the same network, open this address:\n\n%1$s\n\nDownload the log there, then send it to:\n%2$s\n\nKeep this window open until the download is finished. The log contains channel names and addresses on your local network.</string>
+    <string name="log_send_nonet">No e-mail app and no local network on this device: the log cannot be sent from here.</string>
+    <string name="log_page_1">1. Download the log</string>
+    <string name="log_page_2">2. Attach it to an e-mail to %s</string>
     <string name="km_act_none">not assigned</string>
     <string name="km_act_ok">OK: channel list, confirm</string>
     <string name="km_act_chup">Next channel</string>
@@ -290,8 +298,6 @@
     <string name="set_pip_dec">PiP picture decoding</string>
     <string name="about_title">About and contact</string>
     <string name="about_sum">Version, project page, questions and bugs</string>
-    <string name="about_changes">What\'s new</string>
-    <string name="lang_code">en</string>
     <string name="about_contact">Contact</string>
     <string name="about_text">Free, independent TV player for HDHomeRun tuners.\n\nQuestions, bugs and requests:\n%1$s\n\nProject page:\n%2$s</string>
     <plurals name="rec_notif_title">

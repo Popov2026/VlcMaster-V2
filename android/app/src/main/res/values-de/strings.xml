@@ -228,7 +228,15 @@
     <string name="set_ac4_logs">AC-4-Protokolle…</string>
     <string name="set_ac4_logs_help">Was App und ffmpeg bei der Tonumwandlung tun: anzeigen oder senden</string>
     <string name="ac4_no_log">Noch kein AC-4-Protokoll.</string>
+    <string name="about_changes">Neuerungen</string>
+    <string name="lang_code">en</string>
     <string name="ac4_share">Teilen</string>
+    <string name="log_send">An den Entwickler senden…</string>
+    <string name="log_send_body">Beschreiben Sie das Problem: Uhrzeit, Sender, was Sie gesehen oder gehört haben.</string>
+    <string name="log_send_web">Auf diesem Gerät gibt es keine E-Mail-App. Öffnen Sie auf einem Telefon oder PC im selben Netzwerk diese Adresse:\n\n%1$s\n\nLaden Sie dort das Protokoll herunter und senden Sie es an:\n%2$s\n\nLassen Sie dieses Fenster bis zum Ende des Downloads offen. Das Protokoll enthält Sendernamen und Adressen Ihres lokalen Netzwerks.</string>
+    <string name="log_send_nonet">Keine E-Mail-App und kein lokales Netzwerk auf diesem Gerät: Das Protokoll kann von hier nicht gesendet werden.</string>
+    <string name="log_page_1">1. Protokoll herunterladen</string>
+    <string name="log_page_2">2. An eine E-Mail an %s anhängen</string>
     <string name="km_act_none">nicht belegt</string>
     <string name="km_act_ok">OK: Senderliste, bestätigen</string>
     <string name="km_act_chup">Nächster Sender</string>
@@ -290,7 +298,6 @@
     <string name="set_pip_dec">Dekodierung des PiP-Bildes</string>
     <string name="about_title">Info und Kontakt</string>
     <string name="about_sum">Version, Projektseite, Fragen und Fehler</string>
-    <string name="about_changes">Neuerungen</string>
     <string name="about_contact">Kontakt</string>
     <string name="about_text">Kostenloser, unabhängiger TV-Player für HDHomeRun-Tuner.\n\nFragen, Fehler und Wünsche:\n%1$s\n\nProjektseite:\n%2$s</string>
     <plurals name="rec_notif_title">

@@ -272,6 +272,9 @@
 "ac4_dl_failed" = "Impossibile scaricare ffmpeg AC-4: %@";
 "ac4_logs" = "Log AC-4…";
 "ac4_no_logs" = "Nessun log AC-4 per ora.";
+"log_send" = "Invia allo sviluppatore…";
+"log_send_ask" = "Si aprirà un messaggio per %1$@ nel programma di posta.\n\nAllegate questo file se non c'è già:\n%2$@\n\nContiene nomi di canali, indirizzi della rete locale e nomi di cartelle. Non parte nulla finché non inviate il messaggio.";
+"log_send_body" = "Descrivete il problema: ora, canali, che cosa avete visto o sentito.";
 "ac4_ff_stopped" = "Audio AC-4: ffmpeg si è fermato — %@";
 "ac4_ff_nostart" = "Audio AC-4: ffmpeg non è riuscito ad avviarsi (%@)";
 "btn_size" = "▣ Dimensione";

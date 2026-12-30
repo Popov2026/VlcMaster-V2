@@ -54,7 +54,10 @@ for HDHomeRun tuners. Phones, tablets and Android TV (remote / D-pad), Android 5
   Second picture (inset or side by side): its sound is converted only while you listen to it; it then restarts once.
   Licence (AGPL v3) and source: ⚙ › "ffmpeg: licence and
   source".  Code: `Ac4.kt` (↔ `src/ac4.h` on Windows).
-  - **Logs** (⚙ › "AC-4 logs…": shown, then *Share* to send them by e-mail or messaging, even from a TV) — in the
+  - **Logs** (⚙ › "AC-4 logs…": shown, then *Send to the developer…*: an e-mail to
+    contact.popovradio@gmail.com with the log attached; without an e-mail app (TV box), the app shows an address to open
+    on a phone or PC on the same network to download the log, as long as the window stays open;
+    *Share* sends it to another app) — in the
     app's private folder (`/data/data/fr.popov.homerun/files/`), capped at 4 MB (the old one kept as `.old`):
     `HomeRunPlayer-ac4.log` (version, ABI and ffmpeg present, tracks seen by detection, relay, libVLC connections,
     ffmpeg command line and pid, bytes relayed, end and exit code, libVLC events) and

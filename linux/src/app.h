@@ -309,6 +309,7 @@ void ac4_set_enabled(gboolean on);
 const char *ac4_folder(void);
 void ac4_log(const char *fmt, ...) G_GNUC_PRINTF(1, 2);   /* journal HomeRunPlayer-ac4.log (tous threads) */
 char *ac4_fail_text(gboolean pip);                       /* cause du dernier échec du relais (« ffmpeg s'est arrêté — … »), ou NULL */
+void ac4_send_logs(GtkWindow *parent);           /* bouton « Envoyer au développeur… » */
 void ac4_open_logs(GtkWindow *parent);           /* bouton « Journaux AC-4… » */
 gboolean ac4_rec_convert(const char *url);        /* enregistrer cette chaîne avec le son converti en AC-3 ? */
 GSubprocess *ac4_spawn_rec(const char *url);      /* ffmpeg pour un enregistrement (sortie MPEG-TS sur stdout) */

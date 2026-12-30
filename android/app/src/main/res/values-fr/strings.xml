@@ -228,7 +228,15 @@
     <string name="set_ac4_logs">Journaux AC-4…</string>
     <string name="set_ac4_logs_help">Ce que font l\'appli et ffmpeg pendant la conversion du son : à afficher ou à envoyer</string>
     <string name="ac4_no_log">Aucun journal AC-4 pour l\'instant.</string>
+    <string name="about_changes">Nouveautés</string>
+    <string name="lang_code">fr</string>
     <string name="ac4_share">Partager</string>
+    <string name="log_send">Envoyer au développeur…</string>
+    <string name="log_send_body">Décrivez le problème : heure, chaînes, ce que vous avez vu ou entendu.</string>
+    <string name="log_send_web">Aucune messagerie sur cet appareil. Sur un téléphone ou un PC du même réseau, ouvrez cette adresse :\n\n%1$s\n\nTéléchargez-y le journal, puis envoyez-le à :\n%2$s\n\nGardez cette fenêtre ouverte jusqu\'à la fin du téléchargement. Le journal contient des noms de chaînes et des adresses de votre réseau local.</string>
+    <string name="log_send_nonet">Aucune messagerie et aucun réseau local sur cet appareil : le journal ne peut pas être envoyé d\'ici.</string>
+    <string name="log_page_1">1. Téléchargez le journal</string>
+    <string name="log_page_2">2. Joignez-le à un e-mail pour %s</string>
     <string name="km_act_none">non affecté</string>
     <string name="km_act_ok">OK : liste des chaînes, valider</string>
     <string name="km_act_chup">Chaîne suivante</string>
@@ -290,8 +298,6 @@
     <string name="set_pip_dec">Décodage de l\'image du PIP</string>
     <string name="about_title">À propos et contact</string>
     <string name="about_sum">Version, page du projet, questions et bugs</string>
-    <string name="about_changes">Nouveautés</string>
-    <string name="lang_code">fr</string>
     <string name="about_contact">Contact</string>
     <string name="about_text">Lecteur TV gratuit et indépendant pour les tuners HDHomeRun.\n\nQuestions, bugs et demandes :\n%1$s\n\nPage du projet :\n%2$s</string>
     <plurals name="rec_notif_title">
