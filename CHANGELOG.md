@@ -5,6 +5,10 @@
 The main changes in each HomeRun Player version; the number links to the full notes and the files.
 Unless stated otherwise, a change applies to Windows, Linux, macOS and Android (Windows only up to 3.7).
 
+## [3.23](https://github.com/Popov2026/VlcMaster-V2/releases/tag/v3.23) — 2026-12-30
+
+- **Send the AC-4 logs to the developer**: a button prepares the e-mail and the file to attach. On a TV box without an e-mail app, the app shows an address where a phone or PC on the same network can get the log.
+
 ## [3.22.1](https://github.com/Popov2026/VlcMaster-V2/releases/tag/v3.22.1) — 2026-12-30
 
 - **Two AC-4 channels side by side (Android)**: when the second picture closes, the main channel takes the device's decoder back instead of staying on FFmpeg until the app is force-stopped.
