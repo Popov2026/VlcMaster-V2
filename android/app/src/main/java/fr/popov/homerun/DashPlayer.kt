@@ -17,6 +17,9 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks as MTracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -26,6 +29,9 @@ import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
 import androidx.media3.exoplayer.drm.ExoMediaDrm
 import androidx.media3.exoplayer.drm.FrameworkMediaDrm
 import androidx.media3.exoplayer.drm.MediaDrmCallback
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import java.io.File
 import java.util.UUID
 import kotlin.concurrent.thread
@@ -37,10 +43,13 @@ import kotlin.concurrent.thread
  * fabricant y a installées ; l'appli lui demande seulement d'utiliser celle que nomme le manifeste.  Sans ces
  * licences (la plupart des appareils), la chaîne ne peut pas être lue.
  *       Méthode publiée par SiliconDust : https://forum.silicondust.com/forum/viewtopic.php?t=80958
+ *
+ * [clear] : chaîne AC-4 non chiffrée (option « AC-4 direct », Ac4.direct) ; le flux MPEG-TS du tuner est lu tel quel
+ * et le son envoyé sans conversion à la sortie audio, que l'appareil ou la télé décode : ni ffmpeg, ni libVLC.
  */
 @OptIn(UnstableApi::class)
 class DashPlayer(ctx: Context, private val surface: SurfaceView, private val url: String,
-                 private val cb: Callback) {
+                 private val clear: Boolean, private val cb: Callback) {
     enum class Fail { BUSY, NO_LICENSE, STREAM, PLAYER }
     interface Callback {
         fun onDashPicture()
@@ -59,9 +68,17 @@ class DashPlayer(ctx: Context, private val surface: SurfaceView, private val url
     private var told = false
 
     var volume = 1f
-        set(v) { field = v.coerceIn(0f, 1f); player?.volume = field }
+        set(v) { field = v.coerceIn(0f, 1f); player?.let { it.volume = field; mute(it) } }
+
+    /** Son non décodé (AC-4 direct) : le volume n'agit pas dessus ; pour le couper, la piste est arrêtée. */
+    private fun mute(p: ExoPlayer) {
+        val off = volume == 0f
+        if ((C.TRACK_TYPE_AUDIO in p.trackSelectionParameters.disabledTrackTypes) != off)
+            p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, off).build()
+    }
 
     fun start() {
+        if (clear) { openTs(); return }
         if (!swept) { swept = true; File(app.cacheDir, "dash").deleteRecursively() }      // restes d'un arrêt brutal
         Ac4.log("chaîne chiffrée : $url")
         st.start()
@@ -100,13 +117,27 @@ class DashPlayer(ctx: Context, private val surface: SurfaceView, private val url
                 .build(AtscDrm.NoServer)
             f.setDrmSessionManagerProvider { mgr }
         }
-        val p = ExoPlayer.Builder(app, DefaultRenderersFactory(app).setEnableDecoderFallback(true))
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), false)
-            .build()
-        player = p
         // vitesse fixe : pas d'accélération ni de ralenti pour rattraper le direct
         val live = MediaItem.LiveConfiguration.Builder().setMinPlaybackSpeed(1f).setMaxPlaybackSpeed(1f).build()
         val item = MediaItem.Builder().setUri(Uri.parse("hdhrdash://live/" + Uri.encode(manifest, "/"))).setLiveConfiguration(live).build()
+        play(f.createMediaSource(item))
+    }
+
+    /** Chaîne non chiffrée : MPEG-TS du tuner.  Une coupure remonte tout de suite : c'est l'appli qui rouvre la chaîne. */
+    private fun openTs() {
+        Ac4.log("AC-4 direct : $url")
+        val http = DefaultHttpDataSource.Factory().setConnectTimeoutMs(8_000).setReadTimeoutMs(25_000)      // réglage du tuner : plusieurs secondes
+        play(ProgressiveMediaSource.Factory(http).setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(0))
+            .createMediaSource(MediaItem.fromUri(url)))
+    }
+
+    private fun play(src: MediaSource) {
+        val b = ExoPlayer.Builder(app, DefaultRenderersFactory(app).setEnableDecoderFallback(true))
+        // direct sans durée connue : 2 s d'avance au départ, 3 s après une attente
+        if (clear) b.setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(10_000, 20_000, 2_000, 3_000).build())
+        val p = b.setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), false)
+            .build()
+        player = p
         p.addListener(object : Player.Listener {
             override fun onRenderedFirstFrame() { behind = 0; Ac4.log("  première image"); cb.onDashPicture() }
             override fun onVideoSizeChanged(s: VideoSize) {
@@ -120,7 +151,8 @@ class DashPlayer(ctx: Context, private val surface: SurfaceView, private val url
                 }
                 told = true
                 val a = t.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
-                if (a.isNotEmpty() && a.none { it.isSupported }) cb.onDashNoSound()
+                // [clear] : la chaîne a du son ; aucune piste reconnue est aussi un échec
+                if ((clear || a.isNotEmpty()) && a.none { it.isSupported }) cb.onDashNoSound()
             }
             private var stall = 0L
             override fun onPlaybackStateChanged(s: Int) {
@@ -134,7 +166,12 @@ class DashPlayer(ctx: Context, private val surface: SurfaceView, private val url
                 if (e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && behind++ < 5) {
                     p.seekToDefaultPosition(); p.prepare(); return
                 }
-                fail(if (st.ended) Fail.STREAM else Fail.PLAYER, e.errorCodeName)
+                val http = generateSequence(e as Throwable) { it.cause }.filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
+                fail(when {
+                    http?.responseCode == 503 -> Fail.BUSY                 // tous les tuners sont pris
+                    if (clear) e.errorCode in 2000..2999 else st.ended -> Fail.STREAM
+                    else -> Fail.PLAYER
+                }, e.errorCodeName)
             }
         })
         p.addAnalyticsListener(object : AnalyticsListener {
@@ -147,7 +184,9 @@ class DashPlayer(ctx: Context, private val surface: SurfaceView, private val url
         })
         p.setVideoSurfaceView(surface)
         p.volume = volume
-        p.setMediaSource(f.createMediaSource(item))
+        mute(p)
+        Tracks.code(Prefs.get(app).audioPref)?.let { p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setPreferredAudioLanguage(it).build() }
+        p.setMediaSource(src)
         p.playWhenReady = true
         p.prepare()
     }
@@ -168,6 +207,7 @@ class DashPlayer(ctx: Context, private val surface: SurfaceView, private val url
             out += Triple(f.label?.let { "$n — $it" } ?: n, g.isTrackSelected(k)) {
                 p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                     .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, k)).build()
+                f.language?.let { Prefs.get(app).audioPref = Tracks.langKey(it) }      // gardée pour les autres chaînes
             }
         }
         return out

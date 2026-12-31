@@ -45,7 +45,17 @@ object Codecs {
         return o.toString()
     }
 
-    /** La sortie (HDMI, puce son Dolby) accepte-t-elle l'AC-4 non décodé ?  Information seulement. */
+    private val movie by lazy { AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build() }
+
+    @Suppress("DEPRECATION")
+    private fun direct(mask: Int) = Build.VERSION.SDK_INT >= 29 && AudioTrack.isDirectPlaybackSupported(
+        AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_AC4).setSampleRate(48000).setChannelMask(mask).build(), movie)
+
+    /** La sortie audio (puce Dolby du boîtier, ou télé en HDMI) accepte-t-elle l'AC-4 non décodé ?  Option « AC-4 direct ». */
+    fun directAc4(): Boolean = runCatching { direct(AudioFormat.CHANNEL_OUT_STEREO) || direct(AudioFormat.CHANNEL_OUT_5POINT1) }.getOrDefault(false)
+
+    /** Le détail, pour le journal. */
     private fun passthrough(ctx: Context): String {
         if (Build.VERSION.SDK_INT < 28) return "inconnu (avant Android 9)"
         return runCatching {
@@ -53,13 +63,8 @@ object Codecs {
             val dev = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter { AudioFormat.ENCODING_AC4 in it.encodings }
                 .joinToString(", ") { "type ${it.type}" }.ifEmpty { "non annoncé" }
             val direct = if (Build.VERSION.SDK_INT >= 29) {
-                val attr = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build()
                 listOf("stéréo" to AudioFormat.CHANNEL_OUT_STEREO, "5.1" to AudioFormat.CHANNEL_OUT_5POINT1).joinToString(", ") { (n, m) ->
-                    @Suppress("DEPRECATION")
-                    val ok = AudioTrack.isDirectPlaybackSupported(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_AC4)
-                        .setSampleRate(48000).setChannelMask(m).build(), attr)
-                    "$n ${if (ok) "OUI" else "non"}"
+                    "$n ${if (direct(m)) "OUI" else "non"}"
                 }
             } else "?"
             "$direct ; sorties : $dev"

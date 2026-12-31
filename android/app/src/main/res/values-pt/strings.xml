@@ -291,6 +291,11 @@
     <string name="km_help_tv">Escolha uma ação para lhe dar uma tecla ou um botão. «Testar» mostra a tecla recebida sem agir e fecha após 6 s sem premir. Na lista e no guia, as setas, OK e Voltar mantêm a sua função.</string>
     <string name="km_test_btn">Testar</string>
     <string name="km_sum">Testar as teclas e escolher a sua função</string>
+    <string name="set_ac4_direct">Som AC-4 direto: enviá-lo sem conversão para a saída de áudio</string>
+    <string name="set_ac4_direct_help">A box ou a TV descodifica o som: quase sem carga para o processador. Só a imagem principal; ajuste o volume com o comando da TV. Legendas e pausa em diferido indisponíveis nestes canais. Se falhar, a app volta à conversão.</string>
+    <string name="set_ac4_direct_none">A saída de áudio deste dispositivo não aceita AC-4 (requer Android 10 ou posterior).</string>
+    <string name="ac4_direct">Som AC-4: enviado diretamente para a saída de áudio</string>
+    <string name="ac4_direct_failed">AC-4 direto impossível neste canal: regresso à conversão</string>
     <string name="set_ac4_hw">Som AC-4: usar primeiro o descodificador do dispositivo</string>
     <string name="set_ac4_hw_found">Descodificador encontrado: %s. Sem conversão; se falhar, o ffmpeg assume, se estiver ativado.</string>
     <string name="set_ac4_hw_none">Este dispositivo não oferece nenhum descodificador AC-4 às aplicações: a conversão com ffmpeg continua a ser necessária.</string>

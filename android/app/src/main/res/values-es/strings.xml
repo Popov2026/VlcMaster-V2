@@ -291,6 +291,11 @@
     <string name="km_help_tv">Elija una acción para darle una tecla o un botón. «Probar» muestra la tecla recibida sin actuar y se cierra tras 6 s sin pulsaciones. En la lista y la guía, las flechas, OK y Atrás conservan su función.</string>
     <string name="km_test_btn">Probar</string>
     <string name="km_sum">Probar las teclas y elegir su función</string>
+    <string name="set_ac4_direct">Sonido AC-4 directo: enviarlo sin conversión a la salida de audio</string>
+    <string name="set_ac4_direct_help">El dispositivo o el televisor decodifica el sonido: casi sin carga para el procesador. Solo la imagen principal; ajuste el volumen con el mando del televisor. Sin subtítulos ni pausa en diferido en estos canales. Si falla, la app vuelve a la conversión.</string>
+    <string name="set_ac4_direct_none">La salida de audio de este dispositivo no acepta AC-4 (se requiere Android 10 o posterior).</string>
+    <string name="ac4_direct">Sonido AC-4: enviado directamente a la salida de audio</string>
+    <string name="ac4_direct_failed">AC-4 directo imposible en este canal: vuelta a la conversión</string>
     <string name="set_ac4_hw">Sonido AC-4: usar primero el decodificador del dispositivo</string>
     <string name="set_ac4_hw_found">Decodificador encontrado: %s. Sin conversión; si falla, ffmpeg lo sustituye si está activado.</string>
     <string name="set_ac4_hw_none">Este dispositivo no ofrece ningún decodificador AC-4 a las aplicaciones: sigue siendo necesaria la conversión con ffmpeg.</string>

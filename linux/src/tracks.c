@@ -66,9 +66,37 @@ static char *pretty(const char *raw)
 
 typedef struct { int id; char *label, key[160]; } Trk;
 
+/* Relais AC-4 : langues proposées avec un id à partir de AC_TRK ; en choisir une relit la chaîne (cfg.audio_pref). */
+#define AC_TRK 100000
+
+static int cur_audio(libvlc_media_player_t *mp)
+{
+    char al[8][40];
+    int ac;
+    return ac4_langs(mp == app.pip, al, 8, &ac) ? AC_TRK + ac : libvlc_audio_get_track(mp);
+}
+
+static void set_audio(libvlc_media_player_t *mp, int id, const char *key)
+{
+    gboolean same = id == cur_audio(mp);
+    cfg_set(&cfg.audio_pref, key);
+    if (id < AC_TRK) libvlc_audio_set_track(mp, id);
+    else if (same) return;
+    else if (mp == app.pip) app_start_pip(app.pip_idx);
+    else app_play_restart();
+}
+
 static int list_tracks(libvlc_media_player_t *mp, gboolean spu, Trk *out, int cap)
 {
     if (!mp) return 0;
+    char al[8][40];
+    int ac, na = spu ? 0 : ac4_langs(mp == app.pip, al, MIN(cap, 8), &ac);
+    for (int i = 0; i < na; i++) {                      /* relais AC-4 : une seule langue convertie */
+        out[i].id = AC_TRK + i;
+        out[i].label = pretty(al[i]);
+        track_key(al[i], out[i].key, sizeof out[i].key);
+    }
+    if (na) return na;
     libvlc_track_description_t *d = spu ? libvlc_video_get_spu_description(mp) : libvlc_audio_get_track_description(mp);
     int n = 0;
     for (libvlc_track_description_t *t = d; t && n < cap; t = t->p_next) {
@@ -96,7 +124,7 @@ void tracks_apply_prefs(libvlc_media_player_t *mp)
         int n = list_tracks(mp, FALSE, t, 32);
         for (int i = 0; i < n; i++)
             if (!strcmp(t[i].key, cfg.audio_pref)) {
-                if (libvlc_audio_get_track(mp) != t[i].id) libvlc_audio_set_track(mp, t[i].id);
+                if (t[i].id < AC_TRK && libvlc_audio_get_track(mp) != t[i].id) libvlc_audio_set_track(mp, t[i].id);
                 break;
             }
         free_tracks(t, n);
@@ -119,11 +147,10 @@ char *tracks_cycle_audio(libvlc_media_player_t *mp)
     Trk t[32];
     int n = list_tracks(mp, FALSE, t, 32);
     if (!n) return NULL;
-    int cur = libvlc_audio_get_track(mp), i = 0;
+    int cur = cur_audio(mp), i = 0;
     while (i < n && t[i].id != cur) i++;
     Trk *x = &t[(i + 1) % n];
-    libvlc_audio_set_track(mp, x->id);
-    cfg_set(&cfg.audio_pref, x->key);
+    set_audio(mp, x->id, x->key);
     char *r = g_strdup(x->label);
     free_tracks(t, n);
     cfg_save();
@@ -171,8 +198,7 @@ static void on_choice(gpointer p)
         libvlc_video_set_spu(c->mp, c->id);
         cfg_set(&cfg.spu_pref, c->id < 0 ? "off" : c->key);
     } else {
-        libvlc_audio_set_track(c->mp, c->id);
-        cfg_set(&cfg.audio_pref, c->key);
+        set_audio(c->mp, c->id, c->key);
     }
     cfg_save();
     app_flash(c->label);
@@ -201,7 +227,7 @@ void tracks_menu(GtkWidget *anchor, libvlc_media_player_t *mp)
     if (!na && !ns) {
         menu_add(m, T(S_trk_none), NULL, NULL, NULL);
     } else {
-        int ca = libvlc_audio_get_track(mp), cs = libvlc_video_get_spu(mp);
+        int ca = cur_audio(mp), cs = libvlc_video_get_spu(mp);
         for (int i = 0; i < na; i++) add_choice(m, mp, 0, a[i].id, a[i].key, a[i].label, a[i].id == ca);
         if (ns) {
             menu_add_separator(m);

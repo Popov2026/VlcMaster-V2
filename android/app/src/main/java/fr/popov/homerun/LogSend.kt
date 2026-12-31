@@ -106,6 +106,7 @@ class LogServer(private val file: File, private val page: String, addr: InetAddr
         Thread({
             while (!srv.isClosed) {
                 val s = runCatching { srv.accept() }.getOrNull() ?: continue
+                if (srv.isClosed) { runCatching { s.close() }; break }        // arrivée pendant la fermeture : plus rien n'est servi
                 Thread({ runCatching { s.use { serve(it) } } }, "journal").apply { isDaemon = true }.start()
             }
         }, "journaux").apply { isDaemon = true }.start()

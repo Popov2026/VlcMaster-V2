@@ -86,6 +86,10 @@ static void TrackToken(const wchar_t *name, wchar_t *tok, int cap)
     wcsncpy(tok, name, (size_t)cap - 1); tok[cap - 1] = 0;
 }
 
+/* Relais AC-4 de l'image écoutée : il ne convertit qu'une langue ; les autres sont proposées avec un id à partir de AC_TRK. */
+#define AC_TRK 100000
+static Ac4Relay *TrackRelay(void) { return &g_acR[PipHasSound() && g_mp2 ? 1 : 0]; }
+
 static libvlc_media_player_t *TrackPlayer(void) { return (PipHasSound() && g_mp2) ? g_mp2 : g_mp; }
 
 /* Pistes de l'image qui a le son ; *cur = id de la piste active. */
@@ -105,6 +109,12 @@ static int TracksGet(int spu, Track *out, int max, int *cur)
     }
     libvlc_media_player_t *mp = TrackPlayer();
     if (!mp) return 0;
+    AcLangs al;
+    if (!spu && Ac4Langs(TrackRelay(), &al)) {
+        for (; n < al.n && n < max; n++) { out[n].id = AC_TRK + n; Ac4LangLabel(&al, n, out[n].name, 128); }
+        *cur = AC_TRK + TrackRelay()->track;
+        return n;
+    }
     libvlc_track_description_t *l = spu ? p_libvlc_video_get_spu_description(mp) : p_libvlc_audio_get_track_description(mp);
     for (libvlc_track_description_t *t = l; t && n < max; t = t->p_next) {
         if (t->i_id < 0) continue;                       /* « Désactiver » : ajouté par nous pour les sous-titres */
@@ -126,6 +136,12 @@ static void TrackSet(int spu, int id)
     if (g_engine) {
         wchar_t b[16]; swprintf(b, 16, L"%d", id);
         MpcSend(spu ? CMD_SETSUBTITLETRACK : CMD_SETAUDIOTRACK, b);
+        return;
+    }
+    if (id >= AC_TRK) {                                  /* relu avec l'autre langue (C.prefAudio) */
+        Ac4Relay *r = TrackRelay();
+        if (id - AC_TRK == r->track) return;
+        if (r == &g_acR[1]) PipRequest(0); else { g_tsWhy = "langue du son AC-4 changée"; RequestPlayCur(); }
         return;
     }
     libvlc_media_player_t *mp = TrackPlayer();
@@ -168,10 +184,10 @@ static void TracksOnMpc(int spu, const wchar_t *s)
 /* Choix d'une piste (menu, touche) : appliqué et mémorisé. */
 static void TrackChoose(int spu, const Track *t, int index, int count)
 {
-    TrackSet(spu, t ? t->id : -1);
     wchar_t *pref = spu ? C.prefSpu : C.prefAudio;
     if (!t || (!spu && index == 0)) pref[0] = 0;        /* 1re piste audio ou sous-titres désactivés : défaut */
     else TrackToken(t->name, pref, 64);
+    TrackSet(spu, t ? t->id : -1);                       /* après la mémorisation : le relais AC-4 la lit */
     wchar_t f[200];
     if (!t) swprintf(f, 200, TR(L"Sous-titres : désactivés"));
     else swprintf(f, 200, spu ? TR(L"Sous-titres : %ls  (%d/%d)") : TR(L"Audio : %ls  (%d/%d)"), t->name, index + 1, count);
@@ -205,7 +221,7 @@ static void TracksApplyPref(void)
         Track t[MAXTRK]; int cur, n = TracksGet(spu, t, MAXTRK, &cur);
         for (int i = 0; i < n; i++) {
             wchar_t tok[64]; TrackToken(t[i].name, tok, 64);
-            if (!_wcsicmp(tok, pref)) { if (t[i].id != cur) TrackSet(spu, t[i].id); break; }
+            if (!_wcsicmp(tok, pref)) { if (t[i].id != cur && t[i].id < AC_TRK) TrackSet(spu, t[i].id); break; }
         }
     }
 }

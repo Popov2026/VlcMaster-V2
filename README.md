@@ -92,7 +92,8 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
     qui contient un décodeur AC-4, par le workflow `ffmpeg-ac4.yml` ; licence AGPL v3, source dans `SOURCE.txt`) dans `ffmpeg-ac4\`
     à côté de `HomeRunPlayer.ini`, après vérification de son empreinte SHA-256 ;
   - une chaîne dont VLC ne lit aucune piste son (image présente) est repérée au bout de 4 s, retenue, puis relue par ffmpeg :
-    image copiée telle quelle, son converti en AC-3 (toutes les langues), servi à libVLC par un petit serveur local ;
+    image copiée telle quelle, son converti en AC-3, servi à libVLC par un petit serveur local ;
+  - une seule langue est convertie, celle choisie avec ♫ Langue (sinon la première) : deux fois moins de travail pour le processeur quand la chaîne en a deux. En choisir une autre relit la chaîne ; les enregistrements gardent toutes les langues ;
   - sans l'option, un message indique comment avoir le son ; décocher la case revient à VLC seul ;
   - seconde image (encart ou côte à côte) : son converti seulement quand on l'écoute ; elle redémarre alors une fois ;
   - pas de pause en différé sur ces chaînes ; journal du dernier relais :

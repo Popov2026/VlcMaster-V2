@@ -291,6 +291,11 @@
     <string name="km_help_tv">Wählen Sie eine Aktion, um ihr eine Taste zuzuweisen. „Testen“ zeigt die empfangene Taste, ohne etwas auszulösen, und schließt nach 6 s ohne Druck. In Liste und Programm behalten Pfeile, OK und Zurück ihre Funktion.</string>
     <string name="km_test_btn">Testen</string>
     <string name="km_sum">Tasten testen und ihre Funktion wählen</string>
+    <string name="set_ac4_direct">AC-4-Ton direkt: ohne Umwandlung an den Audioausgang senden</string>
+    <string name="set_ac4_direct_help">Die Box oder der Fernseher dekodiert den Ton: kaum Prozessorlast. Nur Hauptbild; Lautstärke mit der Fernbedienung des Fernsehers einstellen. Untertitel und Timeshift sind auf diesen Sendern nicht verfügbar. Bei einem Fehler kehrt die App zur Umwandlung zurück.</string>
+    <string name="set_ac4_direct_none">Der Audioausgang dieses Geräts nimmt kein AC-4 an (mindestens Android 10).</string>
+    <string name="ac4_direct">AC-4-Ton: direkt an den Audioausgang gesendet</string>
+    <string name="ac4_direct_failed">AC-4 direkt auf diesem Sender nicht möglich: zurück zur Umwandlung</string>
     <string name="set_ac4_hw">AC-4-Ton: zuerst den Decoder dieses Geräts verwenden</string>
     <string name="set_ac4_hw_found">Decoder gefunden: %s. Keine Umwandlung; bei einem Fehler übernimmt ffmpeg, falls aktiviert.</string>
     <string name="set_ac4_hw_none">Dieses Gerät stellt Apps keinen AC-4-Decoder bereit: Die Umwandlung mit ffmpeg ist weiterhin nötig.</string>

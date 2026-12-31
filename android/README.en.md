@@ -68,6 +68,13 @@ for HDHomeRun tuners. Phones, tablets and Android TV (remote / D-pad), Android 5
     stream, network wait, tuner reception, ffmpeg errors, processor, sound that arrived too late); summary every 30 s.
   - **Error on screen**: if ffmpeg stops, the picture shows "AC-4 sound: ffmpeg stopped — <first ffmpeg error>
     (code N)" (or "ffmpeg could not start (…)"), kept during the retries.
+  - **Direct AC-4** (⚙ › "Direct AC-4 sound", off by default): some boxes offer no AC-4 decoder to apps but accept this
+    sound as it is on their audio output, where the box's Dolby chip or the TV decodes it (Android 10 or later; the option is
+    greyed out otherwise).  The channel is then played by Media3 (`DashPlayer.kt`) without ffmpeg, so with almost no
+    processor load.  Main picture only; the second picture still uses the device's decoder or ffmpeg.  Set the volume on
+    the TV (0 in the app does mute the sound); no subtitles, no live pause.  If it fails on a channel, the app goes back
+    to conversion until it is closed.
+  - **Languages**: only one language is converted, the one chosen with ♫ Language (otherwise the first): half the processor work on a channel with two. Choosing another one reopens the channel; recordings keep every language.
   - **The device's own decoder**: if the box offers an AC-4 decoder to apps (MediaCodec `audio/ac4`), it is tried
     first, without ffmpeg (can be turned off in ⚙): `Ac4Remux.kt` replaces the AC-4 tracks of the stream with PCM
     (SMPTE 302M) that libVLC can read. If it fails, ffmpeg takes over, if enabled. Recordings always go through

@@ -41,6 +41,36 @@ object Tracks {
         return b.lowercase() + (if (isAD(raw)) "|ad" else "") + (if (isHoH(raw)) "|hoh" else "")
     }
 
+    /** Clé mémorisée d'une langue donnée par son code (« spa », « es » → « spanish »), comme celles des pistes de VLC. */
+    fun langKey(code: String): String = Locale(code.substringBefore('-')).getDisplayLanguage(Locale.ENGLISH).lowercase()
+    /** Clés des pistes d'une chaîne ; une langue présente deux fois est numérotée (« english|2 »). */
+    fun langKeys(l: List<String>): List<String> = l.mapIndexed { i, c ->
+        val k = langKey(c); val n = l.take(i).count { langKey(it) == k }
+        if (n > 0) "$k|${n + 1}" else k }
+    /** Code de langue de cette clé, null si aucune langue n'est choisie ou reconnue. */
+    fun code(key: String): String? = enNames[key.substringBefore('|')]
+
+    /** Relais ffmpeg qui alimente ce lecteur, et de quoi le relancer dans une autre langue (MainActivity). */
+    var relayOf: (MediaPlayer) -> Ac4.Relay? = { null }
+    var relayRestart: (Ac4.Relay) -> Unit = {}
+    /** Pistes que le relais ne convertit pas toutes : numéro à partir de [RELAY]. */
+    private const val RELAY = 100_000
+    private fun relayTracks(ctx: Context, mp: MediaPlayer): List<T>? {
+        val r = relayOf(mp) ?: return null
+        val l = Ac4.langs(r.src)
+        if (r.track < 0 || l.size < 2) return null
+        val keys = langKeys(l)
+        return l.mapIndexed { i, c -> T(RELAY + i, c, langName(ctx, c) + (keys[i].substringAfter('|', "").let { if (it.isEmpty()) "" else " $it" }), keys[i]) }
+    }
+    private fun curAudio(ctx: Context, mp: MediaPlayer) = if (relayTracks(ctx, mp) != null) RELAY + relayOf(mp)!!.track else mp.audioTrack
+    /** Piste choisie par l'utilisateur : mémorisée ; une langue que le relais ne convertit pas encore le relance. */
+    private fun setAudio(ctx: Context, mp: MediaPlayer, t: T) {
+        Prefs.get(ctx).audioPref = t.key
+        if (t.id < RELAY) { mp.setAudioTrack(t.id); return }
+        val r = relayOf(mp) ?: return
+        if (r.track != t.id - RELAY) relayRestart(r)
+    }
+
     /** Nom de langue lisible dans la langue de l'interface. */
     private fun langName(ctx: Context, s: String): String {
         when (s.lowercase()) {
@@ -67,7 +97,8 @@ object Tracks {
         return s
     }
 
-    fun audio(ctx: Context, mp: MediaPlayer?): List<T> =
+    fun audio(ctx: Context, mp: MediaPlayer?): List<T> = mp?.let { relayTracks(ctx, it) } ?: vlcAudio(ctx, mp)
+    private fun vlcAudio(ctx: Context, mp: MediaPlayer?): List<T> =
         mp?.audioTracks.orEmpty().filter { it.id >= 0 }.map { T(it.id, it.name ?: "", pretty(ctx, it.name ?: ""), key(it.name ?: "")) }
 
     fun spu(ctx: Context, mp: MediaPlayer?): List<T> =
@@ -84,7 +115,7 @@ object Tracks {
         if (!heard) {
             if (cur >= 0) { off[mp] = cur; mp.setAudioTrack(-1) }
         } else {
-            val l = audio(ctx, mp)
+            val l = vlcAudio(ctx, mp)
             val t = l.firstOrNull { p.audioPref.isNotEmpty() && it.key == p.audioPref }
                 ?: if (cur < 0) l.firstOrNull { it.id == off[mp] } ?: l.firstOrNull() else null
             if (t != null && cur != t.id) mp.setAudioTrack(t.id)
@@ -102,10 +133,10 @@ object Tracks {
     fun cycleAudio(ctx: Context, mp: MediaPlayer?): String? {
         val l = audio(ctx, mp)
         if (l.isEmpty() || mp == null) return null
-        val i = l.indexOfFirst { it.id == mp.audioTrack }
+        val cur = curAudio(ctx, mp)
+        val i = l.indexOfFirst { it.id == cur }
         val t = l[(i + 1) % l.size]
-        mp.setAudioTrack(t.id)
-        Prefs.get(ctx).audioPref = t.key
+        setAudio(ctx, mp, t)
         return t.label
     }
 
@@ -133,11 +164,11 @@ object Tracks {
         }
         val labels = ArrayList<String>()
         val actions = ArrayList<() -> String>()
-        val curA = mp.audioTrack
+        val curA = curAudio(ctx, mp)
         val curS = mp.spuTrack
         for (t in aud) {
             labels += (if (t.id == curA) "● " else "    ") + ctx.getString(R.string.trk_audio_item, t.label)
-            actions += { mp.setAudioTrack(t.id); Prefs.get(ctx).audioPref = t.key; t.label }
+            actions += { setAudio(ctx, mp, t); t.label }
         }
         if (spu.isNotEmpty()) {
             labels += (if (curS < 0) "● " else "    ") + ctx.getString(R.string.trk_spu_item, ctx.getString(R.string.trk_spu_off))

@@ -83,6 +83,7 @@ jobs:
             echo "ffmpeg (libffmpeg_ac4.so) pour HomeRun Player : son AC-4 des chaînes ATSC 3.0"
             echo "Source : $LRM_REPO"
             echo "Commit : $LRM_SHA"
+            echo "Modification : libavfilter/formats.c, conversion_filter ardftsrc remplacé par aasrc"
             echo "Licence : AGPL v3 ou ultérieure (LICENSE.txt)"
             echo "Compilation : https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
             echo "Script : android/tools/build_ffmpeg_ac4.sh (NDK $NDK_VER, API 21)"

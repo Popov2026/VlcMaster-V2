@@ -87,7 +87,7 @@ Features and texts follow the Windows version (`src/`) and the Android version (
   installed only when you ask for it.
   ⚙ Settings › Playback › "ATSC 3.0 channel sound": the button downloads `ffmpeg-ac4-linux-x86_64.tar.gz`
   (static ffmpeg built from [librempeg](https://github.com/librempeg/librempeg), which contains an AC-4 decoder,
-  AGPL v3+ licence) from the `ffmpeg-ac4-2` pre-release, checks its SHA-256 (constant in `src/ac4.c`) and installs
+  AGPL v3+ licence) from the `ffmpeg-ac4-3` pre-release, checks its SHA-256 (constant in `src/ac4.c`) and installs
   it in `~/.local/share/homerun-player/ffmpeg-ac4/`.  4 s after a channel starts, if VLC sees the picture but no
   audio track it can decode, the channel is noted (`~/.config/homerun-player/ac4.ini`) then played through a relay:
   ffmpeg reads the tuner stream, copies the picture and converts the sound to AC-3, served to libVLC by a small
@@ -95,6 +95,7 @@ Features and texts follow the Windows version (`src/`) and the Android version (
   by VLC" message.
   Second picture (inset or side by side): its sound is converted only while you listen to it; it then restarts once.
   ffmpeg stops when zapping and with the app.
+  Languages: only one language is converted, the one chosen with ♫ Language (otherwise the first): half the processor work on a channel with two. Choosing another one reopens the channel; recordings keep every language.
   **Recordings**: an AC-4 channel is recorded by ffmpeg with the sound converted to AC-3 (picture copied, original
   AC-4 track not kept); watching it while it records reads that file (a single tuner, a single ffmpeg), and the
   relay takes over when the recording ends.
@@ -241,7 +242,7 @@ builds the `.tar.gz` and the `.deb`, checks the `.deb` installs and publishes th
 fully static binary), checks it has the `ac4` decoder and does the app's conversion (HTTP stream → picture copied +
 AC-3 sound on standard output), produces `ffmpeg-ac4-linux-x86_64.tar.gz` (ffmpeg, LICENSE.txt, SOURCE.txt) and its
 SHA-256, then tries the app with that ffmpeg (`tests/smoke.sh`).  Manual run with `publish`: the archive is attached
-to the `ffmpeg-ac4-2` pre-release.  The published archive must be the one whose fingerprint is in `src/ac4.c`
+to the `ffmpeg-ac4-3` pre-release.  The published archive must be the one whose fingerprint is in `src/ac4.c`
 (`AC4_PKG_SHA`): otherwise the app refuses it; after a new build, update the constant.
 
 ## Layout

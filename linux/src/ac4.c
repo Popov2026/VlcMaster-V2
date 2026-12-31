@@ -5,7 +5,7 @@
  * (⚙ Paramètres › Lecture) :
  *  - le bouton télécharge ffmpeg-ac4-linux-x86_64.tar.gz (ffmpeg statique compilé depuis librempeg, qui contient
  *    un décodeur AC-4 ; workflow .github/workflows/ffmpeg-ac4-linux.yml), vérifie son SHA-256 et installe ffmpeg
- *    dans ~/.local/share/homerun-player/ffmpeg-ac4-2/ ;
+ *    dans ~/.local/share/homerun-player/ffmpeg-ac4-3/ ;
  *  - une chaîne dont VLC ne trouve aucune piste son lisible (image présente) est notée dans
  *    ~/.config/homerun-player/ac4.ini puis relue par un relais : ffmpeg lit le flux du tuner, garde l'image telle
  *    quelle et convertit le son en AC-3 ; un petit serveur HTTP local (127.0.0.1) passe le résultat à libVLC ;
@@ -39,10 +39,11 @@
 #include "app.h"
 #include "json.h"
 #include "tswatch.h"
+#include "aclang.h"
 
-#define AC4_PKG_URL "https://github.com/" UPD_REPO "/releases/download/ffmpeg-ac4-2/ffmpeg-ac4-linux-x86_64.tar.gz"
+#define AC4_PKG_URL "https://github.com/" UPD_REPO "/releases/download/ffmpeg-ac4-3/ffmpeg-ac4-linux-x86_64.tar.gz"
 /* archive du workflow ffmpeg-ac4-linux.yml (empreinte du run indiqué dans le README) */
-#define AC4_PKG_SHA "e1aa87f1623a9fbd4de61e3ae19fd6cdd67ae66fd550e284c0cd0feda7469a30"   /* run 47651248620 (filtres de conversion) */
+#define AC4_PKG_SHA "1f1286f0cc15901ab17b4928f95d265164b861224ad70f16668c40dec0292517"   /* run 53020420570 (fréquence du son par aasrc) */
 
 static char *ac4_dir;                     /* dossier de ffmpeg */
 static gboolean ac4_busy;                 /* téléchargement en cours */
@@ -59,6 +60,7 @@ typedef struct {                          /* relais d'une image */
     long ff_pos;                          /* journal de ffmpeg déjà examiné */
     gint64 why_at;                        /* dernière recherche de cause */
     guint lost_id; int lost;              /* sons jetés par libVLC */
+    int track;                            /* piste son convertie, -1 = toutes */
 } Relay;
 static Relay rl[2] = { { .path = "ac4", .label = "" }, { .path = "ac4pip", .label = " de l'encart" } };
 
@@ -224,13 +226,80 @@ static void child_setup(gpointer ud)
 #endif
 }
 
+/* ---- langues : seule celle qu'on écoute est convertie (aclang.h) ---- */
+
+/* Nom de la piste i, écrit comme ceux de VLC : « AC-4 - [English] », « AC-4 - [English 2] ». */
+static void lang_raw(const AcLangs *l, int i, char *o, size_t cap)
+{
+    const char *n = AlName(l->code[i], NULL);
+    int k = AlRank(l, i);
+    if (k > 1) g_snprintf(o, cap, "AC-4 - [%s %d]", n ? n : l->code[i], k);
+    else g_snprintf(o, cap, "AC-4 - [%s]", n ? n : l->code[i]);
+}
+
+/* Langues de la chaîne lue par le relais ; 0 si ffmpeg les convertit toutes, ou s'il n'y en a qu'une. */
+int ac4_langs(gboolean pip, char names[][40], int cap, int *cur)
+{
+    Relay *r = &rl[!!pip];
+    if (!r->on || r->track < 0) return 0;
+    AcLangs l = { 0 };
+    g_mutex_lock(&mu);
+    const AcLangs *p = r->src ? AlGet(r->src) : NULL;
+    if (p) l = *p;
+    g_mutex_unlock(&mu);
+    if (l.n < 2) return 0;
+    int n = MIN(l.n, cap);
+    for (int i = 0; i < n; i++) lang_raw(&l, i, names[i], 40);
+    *cur = r->track;
+    return n;
+}
+
+/* Piste à convertir : la langue mémorisée, sinon la première ; -1 = toutes (langue voulue, mais pistes encore inconnues). */
+static int pick_track(const char *url)
+{
+    if (!cfg.audio_pref || !*cfg.audio_pref) return 0;
+    AcLangs l = { 0 };
+    g_mutex_lock(&mu);
+    const AcLangs *p = AlGet(url);
+    if (p) l = *p;
+    g_mutex_unlock(&mu);
+    if (!l.n) return -1;
+    for (int i = 0; i < l.n; i++) {
+        char raw[40], key[160];
+        lang_raw(&l, i, raw, sizeof raw);
+        track_key(raw, key, sizeof key);
+        if (!strcmp(key, cfg.audio_pref)) return i;
+    }
+    return 0;
+}
+
+/* Premiers octets reçus : langues de la chaîne, lues dans le journal de ffmpeg.  FALSE : la piste demandée n'existe plus. */
+static gboolean learn_langs(Relay *r, const char *url)
+{
+    char *t = ff_log_tail();
+    AcLangs l = { 0 };
+    if (t) AlParse(t, url, &l);
+    g_free(t);
+    if (!l.n) return TRUE;
+    g_mutex_lock(&mu);
+    AlPut(url, &l);
+    g_mutex_unlock(&mu);
+    GString *s = g_string_new(NULL);
+    for (int i = 0; i < l.n; i++) g_string_append_printf(s, "%s%s", i ? ", " : "", l.code[i]);
+    int k = r->track;
+    ac4_log("  langues : %s ; convertie : %s", s->str, k < 0 ? "toutes" : k < l.n ? l.code[k] : "piste absente, relance");
+    g_string_free(s, TRUE);
+    return k < l.n;
+}
+
 /* Lance ffmpeg sur url ; renvoie le processus (sortie MPEG-TS sur stdout), ou NULL (cause dans r->err ; r = NULL : enregistrement). */
 static GSubprocess *spawn(const char *url, Relay *r)
 {
-    char *exe = ffmpeg_path();
+    char *exe = ffmpeg_path(), map[16] = "0:a?";           /* enregistrement (r = NULL) : toutes les langues */
+    if (r && r->track >= 0) g_snprintf(map, sizeof map, "0:a:%d?", r->track);
     const char *argv[] = { exe, "-hide_banner", "-nostdin", "-loglevel", "level+verbose", "-stats", "-stats_period", "10",
         "-fflags", "+genpts+discardcorrupt", "-probesize", "5000000", "-analyzeduration", "3000000", "-i", url,
-        "-map", "0:v:0?", "-map", "0:a?", "-c:v", "copy", "-c:a", "ac3", "-b:a", "384k", "-f", "mpegts", "pipe:1", NULL };
+        "-map", "0:v:0?", "-map", map, "-c:v", "copy", "-c:a", "ac3", "-b:a", "384k", "-f", "mpegts", "pipe:1", NULL };
     GString *cmd = g_string_new(NULL);
     for (int i = 0; argv[i]; i++) {
         char *q = g_shell_quote(argv[i]);
@@ -314,7 +383,7 @@ static char *ff_news(Relay *r)
         size_t k = strcspn(l, "\r\n");
         gboolean more = l[k] != 0;
         l[k] = 0;
-        if (strstr(l, "[error]") || strstr(l, "[fatal]") || strstr(l, "corrupt")) { n++; last = l; }
+        if (strncmp(l, "===", 3) && (strstr(l, "[error]") || strstr(l, "[fatal]") || strstr(l, "corrupt"))) { n++; last = l; }
         l += k + more;
     }
     char *o = n ? g_strdup_printf(" ; %d erreur(s) de ffmpeg, la dernière : %.200s", n, last) : g_strdup("");
@@ -430,7 +499,6 @@ static gpointer client_thread(gpointer pv)
     GStatBuf lst;
     if (ff_log && !g_stat(ff_log, &lst)) { g_mutex_lock(&mu); r->ff_pos = (long)lst.st_size; g_mutex_unlock(&mu); }
     GSubprocess *p = url ? spawn(url, r) : NULL;
-    g_free(url);
     /* chaîne changée pendant le lancement : arrêté ici, sans toucher au ffmpeg de la nouvelle */
     GSubprocess *old = NULL;
     if (p) {
@@ -450,6 +518,7 @@ static gpointer client_thread(gpointer pv)
         static const char er[] = "HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n";
         send_all(s, er, sizeof er - 1);
         close(s);
+        g_free(url);
         return NULL;
     }
     if (old) { g_subprocess_force_exit(old); g_subprocess_wait(old, NULL, NULL); g_object_unref(old); }
@@ -475,7 +544,10 @@ static gpointer client_thread(gpointer pv)
                 r->why_at = r1;                            /* cause : 10 s au moins entre deux recherches */
                 g_thread_unref(g_thread_new("ac4-why", why_thread, r));
             }
-            if (!total) ac4_log("  premiers octets de ffmpeg après %lld ms", (long long)((g_get_monotonic_time() - t0) / 1000));
+            if (!total) {
+                ac4_log("  premiers octets de ffmpeg après %lld ms", (long long)((g_get_monotonic_time() - t0) / 1000));
+                if (!learn_langs(r, url)) { why = "piste son absente"; break; }      /* la chaîne a changé de pistes */
+            }
             total += (guint64)rd;
             if (!send_all(s, buf, (size_t)rd)) { why = "libVLC a fermé la connexion"; break; }
             gint64 now = g_get_monotonic_time();
@@ -493,6 +565,7 @@ static gpointer client_thread(gpointer pv)
         g_free(buf);
         g_free(w);
     }
+    g_free(url);
     gboolean mine = g == g_atomic_int_get(&r->gen);
     gboolean ended = !strncmp(why, "fin de la sortie", 16);
     if (!mine && ended) { why = "zapping (ffmpeg arrêté par l'appli)"; ended = FALSE; }
@@ -577,6 +650,7 @@ char *ac4_play_url(const char *url, gboolean pip)
     g_free(r->src);
     r->src = g_strdup(url);
     g_mutex_unlock(&mu);
+    r->track = pick_track(url);
     int g = g_atomic_int_add(&r->gen, 1) + 1;
     kill_proc(r);
     r->on = TRUE;
@@ -800,7 +874,7 @@ void ac4_set_enabled(gboolean on)
 void ac4_init(void)
 {
     const char *o = g_getenv("HR_AC4_DIR");   /* essais : autre dossier de ffmpeg */
-    ac4_dir = o && *o ? g_strdup(o) : g_build_filename(g_get_user_data_dir(), "homerun-player", "ffmpeg-ac4-2", NULL);   /* -2 : filtres de conversion */
+    ac4_dir = o && *o ? g_strdup(o) : g_build_filename(g_get_user_data_dir(), "homerun-player", "ffmpeg-ac4-3", NULL);   /* -3 : conversion allégée */
     app_log = rt_path("HomeRunPlayer-ac4.log");
     ff_log = rt_path("HomeRunPlayer-ffmpeg.log");
     rotate(app_log);

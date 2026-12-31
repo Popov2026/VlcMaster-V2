@@ -11,11 +11,11 @@ import Darwin
 final class Ac4Manager {
     static let shared = Ac4Manager()
 
-    /** ~/Library/Application Support/HomeRun Player/ffmpeg-ac4-2 */
+    /** ~/Library/Application Support/HomeRun Player/ffmpeg-ac4-3 */
     let dir: URL
     let relay: Ac4Relay
     /** Relais de l'encart. */
-    private let pipRelay: Ac4Relay
+    let pipRelay: Ac4Relay
     /** L'image principale passe par le relais. */
     private(set) var active = false
     /** L'encart passe par le relais. */
@@ -32,7 +32,7 @@ final class Ac4Manager {
     private init() {
         let sup = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        dir = sup.appendingPathComponent("HomeRun Player/ffmpeg-ac4-2", isDirectory: true)   // -2 : filtres de conversion
+        dir = sup.appendingPathComponent("HomeRun Player/ffmpeg-ac4-3", isDirectory: true)   // -3 : conversion allégée
         let tmp = FileManager.default.temporaryDirectory
         let appLog = tmp.appendingPathComponent("HomeRunPlayer-ac4.log").path
         ffLogPath = tmp.appendingPathComponent("HomeRunPlayer-ffmpeg.log").path
@@ -171,7 +171,7 @@ final class Ac4Manager {
 
     /** Adresse à donner au lecteur principal pour la chaîne url (relais ou flux direct). */
     func playURL(for url: String, name: String = "") -> String {
-        if wants(url), let r = relay.url(for: url, name: name) {
+        if wants(url), let r = relay.url(for: url, name: name, audioPref: Prefs.audioPref) {
             active = true
             return r
         }
@@ -187,7 +187,7 @@ final class Ac4Manager {
 
     /** Même chose pour l'encart, quand c'est lui qu'on écoute. */
     func pipURL(for url: String, name: String = "") -> String {
-        if wants(url), let r = pipRelay.url(for: url, name: name + " (encart)") {
+        if wants(url), let r = pipRelay.url(for: url, name: name + " (encart)", audioPref: Prefs.audioPref) {
             pipActive = true
             return r
         }

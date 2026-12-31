@@ -291,6 +291,11 @@
     <string name="km_help_tv">Choisissez une action pour lui donner une touche ou un bouton. « Tester » affiche la touche reçue sans agir, et se ferme après 6 s sans appui. Dans la liste et le guide, les flèches, OK et Retour gardent leur rôle.</string>
     <string name="km_test_btn">Tester</string>
     <string name="km_sum">Essayer les touches et choisir leur rôle</string>
+    <string name="set_ac4_direct">Son AC-4 direct : l\'envoyer sans conversion à la sortie audio</string>
+    <string name="set_ac4_direct_help">Le boîtier ou la télé décode le son : presque pas de charge pour le processeur. Image principale seulement ; réglez le volume avec la télécommande de la télé. Sous-titres et pause en différé indisponibles sur ces chaînes. En cas d\'échec, l\'appli revient à la conversion.</string>
+    <string name="set_ac4_direct_none">La sortie audio de cet appareil n\'accepte pas l\'AC-4 (Android 10 au minimum).</string>
+    <string name="ac4_direct">Son AC-4 : envoyé directement à la sortie audio</string>
+    <string name="ac4_direct_failed">AC-4 direct impossible sur cette chaîne : retour à la conversion</string>
     <string name="set_ac4_hw">Son AC-4 : utiliser d\'abord le décodeur de l\'appareil</string>
     <string name="set_ac4_hw_found">Décodeur trouvé : %s. Pas de conversion ; ffmpeg prend la suite en cas d\'échec, s\'il est activé.</string>
     <string name="set_ac4_hw_none">Cet appareil ne propose aucun décodeur AC-4 aux applications : la conversion par ffmpeg reste nécessaire.</string>

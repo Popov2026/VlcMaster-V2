@@ -22,6 +22,30 @@ final class Ac4Tests: XCTestCase {
         XCTAssertTrue(a.joined(separator: " ").contains("-c:v copy -c:a ac3 -b:a 384k -f mpegts pipe:1"))
     }
 
+    /** Langues lues dans le journal de ffmpeg (chaîne 106.1 d'un testeur), et piste à convertir. */
+    func testLanguages() {
+        let u = "http://10.0.0.2:5004/auto/v106.1"
+        let head = "=== ffmpeg -i \(u)\n[info] Input #0, mpegts, from '\(u)':\n"
+            + "[info]   Stream #0:0[0x31]: Video: hevc (Main), none, 1920x1080\n"
+            + "[info]   Stream #0:1[0x32](eng): Audio: ac4 (AC-4 / 0x342D4341), 42294 Hz, 5.1(side), fltp\n"
+            + "[info]   Stream #0:2[0x39](eng): Data: bin_data (STPP / 0x50505453)\n"
+            + "[info]   Stream #0:3[0x33](spa): Audio: ac4 (AC-4 / 0x342D4341), 42294 Hz, stereo, fltp\n"
+        let all = head + "[info] Stream mapping:\n[info]   Stream #0:1(eng): Audio: ac3, 48000 Hz\n"
+        XCTAssertEqual(Ac4.parseLangs(all, url: u), ["eng", "spa"])
+        XCTAssertEqual(Ac4.parseLangs(head, url: u), [])
+        XCTAssertEqual(Ac4.parseLangs(all, url: u + "0"), [])
+        XCTAssertEqual(Ac4.parseLangs("from 'x':\n Stream #0:1[0x32]: Audio: ac4\nStream mapping", url: "x"), ["und"])
+        let l = ["eng", "spa", "eng"]
+        XCTAssertEqual(Ac4.langNames(l), ["AC-4 - [English]", "AC-4 - [Spanish]", "AC-4 - [English 2]"])
+        XCTAssertEqual(Ac4.pickTrack([], pref: ""), 0)
+        XCTAssertEqual(Ac4.pickTrack([], pref: "spanish"), -1)
+        XCTAssertEqual(Ac4.pickTrack(l, pref: "spanish"), 1)
+        XCTAssertEqual(Ac4.pickTrack(l, pref: "english 2"), 2)
+        XCTAssertEqual(Ac4.pickTrack(l, pref: "french"), 0)
+        XCTAssertTrue(Ac4.ffmpegArgs(src: "s", track: 1).contains("0:a:1?"))
+        XCTAssertTrue(Ac4.ffmpegArgs(src: "s").contains("0:a?"))
+    }
+
     private func tempDir() throws -> URL {
         let d = FileManager.default.temporaryDirectory.appendingPathComponent("ac4test-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
