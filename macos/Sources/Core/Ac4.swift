@@ -43,7 +43,7 @@ public enum Ac4 {
 
     static func ffErrors(_ txt: String) -> [String] {
         txt.split(whereSeparator: { $0.isNewline }).map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { $0.contains("[error]") || $0.contains("[fatal]") || $0.contains("corrupt") }
+            .filter { !$0.hasPrefix("===") && ($0.contains("[error]") || $0.contains("[fatal]") || $0.contains("corrupt")) }
     }
 
     /** http://<tuner>:5004/auto/v<n°> → (adresse de status.json, numéro) ; nil si ce n'est pas un tuner HDHomeRun. */

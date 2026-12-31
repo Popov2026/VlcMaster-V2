@@ -151,7 +151,8 @@ class DashPlayer(ctx: Context, private val surface: SurfaceView, private val url
                 }
                 told = true
                 val a = t.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
-                if (a.isNotEmpty() && a.none { it.isSupported }) cb.onDashNoSound()
+                // [clear] : la chaîne a du son ; aucune piste reconnue est aussi un échec
+                if ((clear || a.isNotEmpty()) && a.none { it.isSupported }) cb.onDashNoSound()
             }
             private var stall = 0L
             override fun onPlaybackStateChanged(s: Int) {

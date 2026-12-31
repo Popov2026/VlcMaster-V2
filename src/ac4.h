@@ -263,7 +263,7 @@ static const char *Ac4FfNews(Ac4Relay *r, char *o, size_t cap)
         int n = 0; const char *last = NULL;
         for (char *l = b; *l; ) {
             size_t k = strcspn(l, "\r\n"); char c = l[k]; l[k] = 0;
-            if (strstr(l, "[error]") || strstr(l, "[fatal]") || strstr(l, "corrupt")) { n++; last = l; }
+            if (strncmp(l, "===", 3) && (strstr(l, "[error]") || strstr(l, "[fatal]") || strstr(l, "corrupt"))) { n++; last = l; }
             l += k + (c != 0);
         }
         if (n) snprintf(o, cap, " ; %d erreur(s) de ffmpeg, la dernière : %.200s", n, last);

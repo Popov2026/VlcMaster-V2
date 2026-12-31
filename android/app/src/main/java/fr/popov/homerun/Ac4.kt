@@ -471,7 +471,7 @@ object Ac4 {
         return if (e.isEmpty()) "" else " ; ${e.size} erreur(s) de ffmpeg, la dernière : ${e.last().take(200)}"
     }
 
-    internal fun ffErrors(txt: String) = txt.split('\n', '\r').filter { "[error]" in it || "[fatal]" in it || "corrupt" in it }.map { it.trim() }
+    internal fun ffErrors(txt: String) = txt.split('\n', '\r').filter { !it.startsWith("===") && ("[error]" in it || "[fatal]" in it || "corrupt" in it) }.map { it.trim() }
 
     private val tunerRe = Regex("^(https?://[^/:]+)(?::\\d+)?/(?:auto|tuner\\d+)/v([\\d.]+)", RegexOption.IGNORE_CASE)
 

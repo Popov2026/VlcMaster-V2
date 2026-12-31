@@ -383,7 +383,7 @@ static char *ff_news(Relay *r)
         size_t k = strcspn(l, "\r\n");
         gboolean more = l[k] != 0;
         l[k] = 0;
-        if (strstr(l, "[error]") || strstr(l, "[fatal]") || strstr(l, "corrupt")) { n++; last = l; }
+        if (strncmp(l, "===", 3) && (strstr(l, "[error]") || strstr(l, "[fatal]") || strstr(l, "corrupt"))) { n++; last = l; }
         l += k + more;
     }
     char *o = n ? g_strdup_printf(" ; %d erreur(s) de ffmpeg, la dernière : %.200s", n, last) : g_strdup("");
