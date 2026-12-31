@@ -23,7 +23,7 @@ permissions:
 env:
   LRM_REPO: https://github.com/librempeg/librempeg
   LRM_SHA: d921505c0a4f639309e6fb422a00a26362cc0b23
-  ASSET_TAG: ffmpeg-ac4-2
+  ASSET_TAG: ffmpeg-ac4-3
 
 jobs:
   build:

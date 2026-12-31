@@ -11,7 +11,7 @@ import Darwin
 final class Ac4Manager {
     static let shared = Ac4Manager()
 
-    /** ~/Library/Application Support/HomeRun Player/ffmpeg-ac4-2 */
+    /** ~/Library/Application Support/HomeRun Player/ffmpeg-ac4-3 */
     let dir: URL
     let relay: Ac4Relay
     /** Relais de l'encart. */
@@ -32,7 +32,7 @@ final class Ac4Manager {
     private init() {
         let sup = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        dir = sup.appendingPathComponent("HomeRun Player/ffmpeg-ac4-2", isDirectory: true)   // -2 : filtres de conversion
+        dir = sup.appendingPathComponent("HomeRun Player/ffmpeg-ac4-3", isDirectory: true)   // -3 : conversion allégée
         let tmp = FileManager.default.temporaryDirectory
         let appLog = tmp.appendingPathComponent("HomeRunPlayer-ac4.log").path
         ffLogPath = tmp.appendingPathComponent("HomeRunPlayer-ffmpeg.log").path

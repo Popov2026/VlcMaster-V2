@@ -88,7 +88,7 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
   installé seulement à la demande, qui décode l'AC-4.
   ⚙ Paramètres › Lecture › « Son des chaînes ATSC 3.0 » : le bouton télécharge `ffmpeg-ac4-linux-x86_64.tar.gz`
   (ffmpeg statique compilé depuis [librempeg](https://github.com/librempeg/librempeg), qui contient un décodeur AC-4,
-  licence AGPL v3+) depuis la pré-release `ffmpeg-ac4-2`, vérifie son SHA-256 (constante de `src/ac4.c`) et
+  licence AGPL v3+) depuis la pré-release `ffmpeg-ac4-3`, vérifie son SHA-256 (constante de `src/ac4.c`) et
   l'installe dans `~/.local/share/homerun-player/ffmpeg-ac4/`.  4 s après le début d'une chaîne, si VLC voit
   l'image mais aucune piste son qu'il sait décoder, la chaîne est notée (`~/.config/homerun-player/ac4.ini`) puis
   relue par un relais : ffmpeg lit le flux du tuner, copie l'image et convertit le son en AC-3, servi à libVLC
@@ -246,7 +246,7 @@ y joint le `.tar.gz` et le `.deb` (il ne crée jamais de release lui-même).
 entièrement statique), vérifie qu'il a le décodeur `ac4` et qu'il fait la conversion de l'appli (flux HTTP → image
 copiée + son AC-3 sur la sortie standard), produit `ffmpeg-ac4-linux-x86_64.tar.gz` (ffmpeg, LICENSE.txt,
 SOURCE.txt) et son SHA-256, puis essaie l'appli avec ce ffmpeg (`tests/smoke.sh`).  Lancement manuel avec
-`publish` : l'archive est jointe à la pré-release `ffmpeg-ac4-2`.  L'archive publiée doit être celle dont
+`publish` : l'archive est jointe à la pré-release `ffmpeg-ac4-3`.  L'archive publiée doit être celle dont
 l'empreinte est dans `src/ac4.c` (`AC4_PKG_SHA`) : sinon l'appli la refuse ; après une nouvelle compilation,
 mettre la constante à jour.
 

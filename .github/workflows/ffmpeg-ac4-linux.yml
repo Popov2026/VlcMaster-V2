@@ -3,7 +3,7 @@
 # convertir le son AC-4 en AC-3, que VLC sait lire).  Pendant Linux de ffmpeg-ac4.yml (Windows).
 #
 # Binaire entièrement statique (compilé dans un conteneur Alpine) : aucune bibliothèque requise, quelle que
-# soit la distribution.  publish = true (lancement manuel) : l'archive est jointe à la pré-release ffmpeg-ac4-2
+# soit la distribution.  publish = true (lancement manuel) : l'archive est jointe à la pré-release ffmpeg-ac4-3
 # (créée si elle n'existe pas encore ; jamais « latest », donc ignorée par la vérification des mises à jour).
 #
 # Licence : le programme ffmpeg de librempeg est sous AGPL v3+.  L'archive contient la licence et SOURCE.txt
@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Joindre l'archive à la pré-release ffmpeg-ac4-2"
+        description: "Joindre l'archive à la pré-release ffmpeg-ac4-3"
         type: boolean
         default: false
 
@@ -30,7 +30,7 @@ permissions:
 env:
   LRM_REPO: https://github.com/librempeg/librempeg
   LRM_SHA: d921505c0a4f639309e6fb422a00a26362cc0b23
-  ASSET_TAG: ffmpeg-ac4-2
+  ASSET_TAG: ffmpeg-ac4-3
   ALPINE: alpine:3.20
   PKG: ffmpeg-ac4-linux-x86_64
 

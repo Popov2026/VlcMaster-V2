@@ -88,7 +88,7 @@ macOS 11 Big Sur or newer, Apple Silicon and Intel Macs (universal app arm64 + x
   AC-4 (picture without sound). 4 s after a channel starts, if the picture is there with no audio track VLC can
   play, the channel is noted as AC-4.
   Option ⚙ › *ATSC 3.0 sound*: "Download ffmpeg AC-4 and enable" installs `ffmpeg-ac4-macos-universal.zip`
-  (`ffmpeg-ac4-2` pre-release, SHA-256 checked) into `~/Library/Application Support/HomeRun Player/ffmpeg-ac4-2/`.
+  (`ffmpeg-ac4-3` pre-release, SHA-256 checked) into `~/Library/Application Support/HomeRun Player/ffmpeg-ac4-3/`.
   An AC-4 channel is then played through a relay: ffmpeg reads the tuner stream, copies the picture, converts the
   sound to AC-3, and a small local HTTP server (`127.0.0.1`, `/ac4/<generation>`) passes the result to VLC.
   ffmpeg is stopped when zapping, on stop and on closing.
@@ -222,10 +222,10 @@ mpegts, ac4/ac3/eac3/aac/mp2/mp3 decoders, ac3 encoder), with no dependency othe
 `ac4` decoder present (x86_64 run through Rosetta), test conversion (h264 + aac → picture copied + ac3), test of the
 app's relay (`swift test --filter Ac4Tests` with this ffmpeg). `ffmpeg-ac4-macos-universal` artifact (zip: `ffmpeg`,
 `LICENSE.txt` AGPL v3, `SOURCE.txt`) and its SHA-256, written into `Ac4.zipSHA` (`Sources/Core/Ac4.swift`): zip from
-run 46781864630, SHA-256 `18b514e78459bb0aad466f39563f5ce9d43c483054751f2271da43ad4ce51e7d`.
+run 53015078438, SHA-256 `6a4c0292d16e18c0c274728969ea8421639b7748b39c2e6c9143da0ba16a3d65`.
 
 Publishing (with approval): "Run workflow" with `publish` ticked **and** `from_run` = number of the run whose
-SHA-256 is written in the app: the zip from that run is attached to the `ffmpeg-ac4-2` pre-release without
+SHA-256 is written in the app: the zip from that run is attached to the `ffmpeg-ac4-3` pre-release without
 rebuilding (a new build would give another fingerprint).
 
 ## Installing

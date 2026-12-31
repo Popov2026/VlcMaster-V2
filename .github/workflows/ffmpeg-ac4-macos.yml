@@ -5,7 +5,7 @@
 # Vérifications : décodeur ac4 présent (arm64 et x86_64 via Rosetta), conversion test (h264 + aac →
 # image copiée + ac3), relais de l'appli (swift test, Ac4Relay) avec ce ffmpeg.
 #
-# publish = true : joint le zip à la pré-release ffmpeg-ac4-2 (jamais « latest »).  Avec from_run =
+# publish = true : joint le zip à la pré-release ffmpeg-ac4-3 (jamais « latest »).  Avec from_run =
 # numéro d'une exécution précédente, c'est le zip de cette exécution qui est joint (même SHA-256 que
 # celui inscrit dans macos/Sources/Core/Ac4.swift), sans recompiler.
 #
@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Joindre le zip à la pré-release ffmpeg-ac4-2"
+        description: "Joindre le zip à la pré-release ffmpeg-ac4-3"
         type: boolean
         default: false
       from_run:
@@ -35,7 +35,7 @@ permissions:
 env:
   LRM_REPO: https://github.com/librempeg/librempeg
   LRM_SHA: d921505c0a4f639309e6fb422a00a26362cc0b23
-  ASSET_TAG: ffmpeg-ac4-2
+  ASSET_TAG: ffmpeg-ac4-3
   ZIP: ffmpeg-ac4-macos-universal.zip
 
 jobs:

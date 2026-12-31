@@ -5,7 +5,7 @@
  * (⚙ Paramètres › Lecture) :
  *  - le bouton télécharge ffmpeg-ac4-linux-x86_64.tar.gz (ffmpeg statique compilé depuis librempeg, qui contient
  *    un décodeur AC-4 ; workflow .github/workflows/ffmpeg-ac4-linux.yml), vérifie son SHA-256 et installe ffmpeg
- *    dans ~/.local/share/homerun-player/ffmpeg-ac4-2/ ;
+ *    dans ~/.local/share/homerun-player/ffmpeg-ac4-3/ ;
  *  - une chaîne dont VLC ne trouve aucune piste son lisible (image présente) est notée dans
  *    ~/.config/homerun-player/ac4.ini puis relue par un relais : ffmpeg lit le flux du tuner, garde l'image telle
  *    quelle et convertit le son en AC-3 ; un petit serveur HTTP local (127.0.0.1) passe le résultat à libVLC ;
@@ -41,9 +41,9 @@
 #include "tswatch.h"
 #include "aclang.h"
 
-#define AC4_PKG_URL "https://github.com/" UPD_REPO "/releases/download/ffmpeg-ac4-2/ffmpeg-ac4-linux-x86_64.tar.gz"
+#define AC4_PKG_URL "https://github.com/" UPD_REPO "/releases/download/ffmpeg-ac4-3/ffmpeg-ac4-linux-x86_64.tar.gz"
 /* archive du workflow ffmpeg-ac4-linux.yml (empreinte du run indiqué dans le README) */
-#define AC4_PKG_SHA "e1aa87f1623a9fbd4de61e3ae19fd6cdd67ae66fd550e284c0cd0feda7469a30"   /* run 47651248620 (filtres de conversion) */
+#define AC4_PKG_SHA "1f1286f0cc15901ab17b4928f95d265164b861224ad70f16668c40dec0292517"   /* run 53020420570 (fréquence du son par aasrc) */
 
 static char *ac4_dir;                     /* dossier de ffmpeg */
 static gboolean ac4_busy;                 /* téléchargement en cours */
@@ -874,7 +874,7 @@ void ac4_set_enabled(gboolean on)
 void ac4_init(void)
 {
     const char *o = g_getenv("HR_AC4_DIR");   /* essais : autre dossier de ffmpeg */
-    ac4_dir = o && *o ? g_strdup(o) : g_build_filename(g_get_user_data_dir(), "homerun-player", "ffmpeg-ac4-2", NULL);   /* -2 : filtres de conversion */
+    ac4_dir = o && *o ? g_strdup(o) : g_build_filename(g_get_user_data_dir(), "homerun-player", "ffmpeg-ac4-3", NULL);   /* -3 : conversion allégée */
     app_log = rt_path("HomeRunPlayer-ac4.log");
     ff_log = rt_path("HomeRunPlayer-ffmpeg.log");
     rotate(app_log);

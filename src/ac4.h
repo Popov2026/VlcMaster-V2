@@ -21,8 +21,8 @@
  * Si la lecture par le relais échoue, l'image affiche la dernière erreur utile de ffmpeg.
  */
 
-#define AC4_ZIP_URL  L"https://github.com/Popov2026/VlcMaster-V2/releases/download/ffmpeg-ac4-2/ffmpeg-ac4-win64.zip"
-#define AC4_ZIP_SHA  "b52efb11c8528dde37a9064c69af9440fec063eb96f5a35123ee7da4b6aafe37"   /* zip du workflow ffmpeg-ac4.yml (exécution 47651251226, avec les filtres de conversion) */
+#define AC4_ZIP_URL  L"https://github.com/Popov2026/VlcMaster-V2/releases/download/ffmpeg-ac4-3/ffmpeg-ac4-win64.zip"
+#define AC4_ZIP_SHA  "ed47789fe4a4638e3e15af2fea9a0257a986a0714b357675f376065b9e292a5b"   /* zip du workflow ffmpeg-ac4.yml (exécution 53036356509, fréquence du son par aasrc) */
 
 static wchar_t  g_acDir[MAX_PATH];           /* dossier de ffmpeg.exe */
 static int      g_acBusy;                    /* téléchargement en cours */
@@ -703,7 +703,7 @@ static void Ac4Init(void)
       } }
     wcscpy(g_acDir, g_ini);
     wchar_t *s = wcsrchr(g_acDir, L'\\');
-    if (s) wcscpy(s + 1, L"ffmpeg-ac4-2"); else wcscpy(g_acDir, L"ffmpeg-ac4-2");   /* -2 : avec les filtres de conversion du son */
+    if (s) wcscpy(s + 1, L"ffmpeg-ac4-3"); else wcscpy(g_acDir, L"ffmpeg-ac4-3");   /* -3 : conversion du son allégée */
     { char d8[600]; wchar_t fe[MAX_PATH]; swprintf(fe, MAX_PATH, L"%ls\\ffmpeg.exe", g_acDir);
       WIN32_FILE_ATTRIBUTE_DATA fa; int has = GetFileAttributesExW(fe, GetFileExInfoStandard, &fa);
       Ac4Log("=== HomeRun Player %ls — option son AC-4 %s ; ffmpeg %s (%s, %lu octets)", APP_VER, C.ac4 ? "ACTIVÉE" : "désactivée",
