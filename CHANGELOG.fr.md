@@ -5,6 +5,11 @@
 L'essentiel de chaque version de HomeRun Player ; le numéro mène aux notes complètes et aux fichiers.
 Sans autre précision, une nouveauté concerne Windows, Linux, macOS et Android (Windows seul jusqu'à la 3.7).
 
+## [3.24](https://github.com/Popov2026/VlcMaster-V2/releases/tag/v3.24) — 31/12/2026
+
+- **Son AC-4 direct (Android, option)** : sur les boîtiers dont la sortie audio accepte l'AC-4, le son de l'image principale part sans conversion et le boîtier ou la télé le décode. Presque plus de charge pour le processeur ; en cas d'échec, l'appli revient à la conversion. Pas encore essayé avec un vrai son AC-4.
+- **Conversion AC-4 allégée** : seule la langue écoutée est convertie (♫ Langue pour en changer) et le calcul de fréquence du son demande environ deux fois moins de processeur. Windows, Linux et macOS téléchargent une fois le nouveau FFmpeg.
+
 ## [3.23](https://github.com/Popov2026/VlcMaster-V2/releases/tag/v3.23) — 30/12/2026
 
 - **Envoyer les journaux AC-4 au développeur** : un bouton prépare l'e-mail et le fichier à joindre. Sur un boîtier TV sans messagerie, l'appli affiche une adresse où prendre le journal avec un téléphone ou un PC du même réseau.

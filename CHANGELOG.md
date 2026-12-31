@@ -5,6 +5,11 @@
 The main changes in each HomeRun Player version; the number links to the full notes and the files.
 Unless stated otherwise, a change applies to Windows, Linux, macOS and Android (Windows only up to 3.7).
 
+## [3.24](https://github.com/Popov2026/VlcMaster-V2/releases/tag/v3.24) — 2026-12-31
+
+- **Direct AC-4 sound (Android, option)**: on boxes whose audio output accepts AC-4, the main picture's sound is sent unconverted and the box or the TV decodes it. Almost no processor load; if it fails, the app goes back to conversion. Not tried with real AC-4 sound yet.
+- **Lighter AC-4 conversion**: only the language you listen to is converted (♫ Language to change it), and the sample rate step takes about half the processor work. Windows, Linux and macOS download the new FFmpeg once.
+
 ## [3.23](https://github.com/Popov2026/VlcMaster-V2/releases/tag/v3.23) — 2026-12-30
 
 - **Send the AC-4 logs to the developer**: a button prepares the e-mail and the file to attach. On a TV box without an e-mail app, the app shows an address where a phone or PC on the same network can get the log.
