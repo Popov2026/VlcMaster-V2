@@ -291,6 +291,11 @@
     <string name="km_help_tv">Choose an action to give it a key or a button. “Test” shows the key received without acting, and closes after 6 s without a press. In the list and the guide, the arrows, OK and Back keep their role.</string>
     <string name="km_test_btn">Test</string>
     <string name="km_sum">Test the keys and choose what they do</string>
+    <string name="set_ac4_direct">Direct AC-4 sound: send it unconverted to the audio output</string>
+    <string name="set_ac4_direct_help">The box or the TV decodes the sound: almost no processor load. Main picture only; set the volume with the TV remote. Subtitles and time shift are not available on these channels. If it fails, the app goes back to conversion.</string>
+    <string name="set_ac4_direct_none">This device\'s audio output does not accept AC-4 (Android 10 or later required).</string>
+    <string name="ac4_direct">AC-4 sound: sent directly to the audio output</string>
+    <string name="ac4_direct_failed">Direct AC-4 failed on this channel: back to conversion</string>
     <string name="set_ac4_hw">AC-4 sound: use this device\'s own decoder first</string>
     <string name="set_ac4_hw_found">Decoder found: %s. No conversion needed; ffmpeg takes over if it fails and is enabled.</string>
     <string name="set_ac4_hw_none">This device offers no AC-4 decoder to apps: conversion by ffmpeg is still needed.</string>

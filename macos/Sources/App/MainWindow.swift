@@ -466,6 +466,17 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         main.onVLCEvent = { s in
             if Ac4Manager.shared.active { Ac4Manager.shared.log.write("VLCKit : " + s) }
         }
+        // Relais AC-4 : langue changée dans le menu, l'image est relue avec cette piste
+        Tracks.relayOf = { [weak self] p in
+            let a = Ac4Manager.shared
+            guard let self = self else { return nil }
+            return p === self.main ? (a.active ? a.relay : nil) : p === self.pip && a.pipActive ? a.pipRelay : nil
+        }
+        Tracks.relayRestart = { [weak self] p in
+            guard let self = self else { return }
+            if p === self.main { if let ch = self.current { self.playMain(ch.url) } }
+            else if let ch = self.pipChannel { self.playPip(ch) }
+        }
         main.onDead = { [weak self] in self?.showOSD(L("dead_iptv"), seconds: 30) }
         main.onTracksChanged = { [weak self] in
             guard let self = self, !self.soundOnPip else { return }

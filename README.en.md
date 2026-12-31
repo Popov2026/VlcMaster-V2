@@ -93,7 +93,7 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
     which contains an AC-4 decoder, by the `ffmpeg-ac4.yml` workflow; AGPL v3 licence, source in `SOURCE.txt`) into `ffmpeg-ac4\`
     next to `HomeRunPlayer.ini`, after checking its SHA-256 fingerprint;
   - a channel where VLC plays no audio track (picture present) is detected after 4 s, remembered, then played through ffmpeg:
-    picture copied as it is, sound converted to AC-3 (every language), served to libVLC by a small local server;
+    picture copied as it is, sound converted to AC-3, served to libVLC by a small local server;
   - without the option, a message explains how to get the sound; unticking the box goes back to VLC alone;
   - second picture (inset or side by side): its sound is converted only while you listen to it; it then restarts once;
   - no time-shift pause on these channels; log of the last relay:
@@ -105,6 +105,7 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
     if the relay fails, the picture shows the exact ffmpeg error;
     **sound drop-outs**: those the app detects are recorded with their time and likely cause (hole in the stream, network wait, tuner
     reception, ffmpeg errors, processor, sound that arrived too late), with a summary every 30 s.
+  - only one language is converted, the one chosen with ♫ Language (otherwise the first): half the processor work on a channel with two. Choosing another one reopens the channel; recordings keep every language;
   - **recordings**: an AC-4 channel is recorded by ffmpeg with the sound **converted to AC-3** (picture copied as it
     is), so VLC can play it back; the original AC-4 track is not kept. Watching the channel while it records reads that
     file (a single tuner, a single ffmpeg); when the recording ends, the relay takes over again.

@@ -65,12 +65,49 @@ public enum Ac4 {
         }.joined(separator: " ; ")
     }
 
-    /** Arguments de ffmpeg : image copiée, son converti en AC-3, sortie MPEG-TS sur stdout. */
-    public static func ffmpegArgs(src: String) -> [String] {
+    // Langues : seule celle qu'on écoute est convertie (chacune coûte autant de processeur)
+
+    private static let langLock = NSLock()
+    private static var langStore: [String: [String]] = [:]
+    /** Langues des pistes son de cette chaîne (codes, « eng »), vues par ffmpeg à son dernier passage ; vide si inconnues. */
+    public static func langs(_ url: String) -> [String] { langLock.lock(); defer { langLock.unlock() }; return langStore[url] ?? [] }
+    static func setLangs(_ url: String, _ l: [String]) { langLock.lock(); langStore[url] = l; langLock.unlock() }
+
+    /** Les mêmes, dans le journal de ffmpeg : dernier flux ouvert à cette adresse ; vide s'il n'a pas fini de l'analyser. */
+    public static func parseLangs(_ log: String, url: String) -> [String] {
+        guard let a = log.range(of: "from '\(url)'", options: .backwards),
+              let b = log.range(of: "Stream mapping", range: a.upperBound..<log.endIndex) else { return [] }
+        return log[a.upperBound..<b.lowerBound].split(whereSeparator: { $0.isNewline }).compactMap { l in
+            guard let s = l.range(of: "Stream #0:"), let e = l.range(of: ": Audio:"), s.upperBound <= e.lowerBound else { return nil }
+            let id = l[s.upperBound..<e.lowerBound]                      // 1[0x32](eng)
+            guard id.last == ")", let p = id.lastIndex(of: "(") else { return "und" }
+            return String(id[id.index(after: p)...].dropLast())
+        }
+    }
+
+    /** Noms de ces pistes, écrits comme ceux de VLC : « AC-4 - [English] », « AC-4 - [English 2] ». */
+    public static func langNames(_ l: [String]) -> [String] {
+        let en = Locale(identifier: "en")
+        return l.enumerated().map { i, c in
+            let n = TrackNames.code(c).flatMap { en.localizedString(forLanguageCode: $0) } ?? c
+            let k = l[..<i].filter { $0 == c }.count + 1
+            return "AC-4 - [\(n)\(k > 1 ? " \(k)" : "")]"
+        }
+    }
+
+    /** Piste à convertir : la langue mémorisée, sinon la première ; -1 = toutes (langue voulue, mais pistes encore inconnues). */
+    public static func pickTrack(_ l: [String], pref: String) -> Int {
+        if pref.isEmpty { return 0 }
+        if l.isEmpty { return -1 }
+        return langNames(l).firstIndex { TrackNames.key($0) == pref } ?? 0
+    }
+
+    /** Arguments de ffmpeg : image copiée, son converti en AC-3 (piste track, -1 = toutes), sortie MPEG-TS sur stdout. */
+    public static func ffmpegArgs(src: String, track: Int = -1) -> [String] {
         ["-hide_banner", "-nostdin", "-loglevel", "level+verbose", "-stats", "-stats_period", "10",
          "-fflags", "+genpts+discardcorrupt",
          "-probesize", "5000000", "-analyzeduration", "3000000", "-i", src,
-         "-map", "0:v:0?", "-map", "0:a?", "-c:v", "copy", "-c:a", "ac3", "-b:a", "384k", "-f", "mpegts", "pipe:1"]
+         "-map", "0:v:0?", "-map", track < 0 ? "0:a?" : "0:a:\(track)?", "-c:v", "copy", "-c:a", "ac3", "-b:a", "384k", "-f", "mpegts", "pipe:1"]
     }
 
     /**
@@ -330,6 +367,7 @@ public final class Ac4Relay: @unchecked Sendable {
     private var listenFD: Int32 = -1
     private var gen = 0
     private var src = ""
+    private var trk = -1
     private var proc: Process?
     private var lastErr: String?
     private var lastCode: Int32?
@@ -346,6 +384,10 @@ public final class Ac4Relay: @unchecked Sendable {
     /** ffmpeg en cours (tests). */
     public var running: Bool { lock.lock(); defer { lock.unlock() }; return proc?.isRunning ?? false }
 
+    /** Adresse lue et piste son convertie (-1 = toutes). */
+    public var source: String { lock.lock(); defer { lock.unlock() }; return src }
+    public var track: Int { lock.lock(); defer { lock.unlock() }; return trk }
+
     /** Cause du dernier échec du relais en cours (nil si aucun). */
     public var lastError: String? { lock.lock(); defer { lock.unlock() }; return lastErr }
 
@@ -353,13 +395,15 @@ public final class Ac4Relay: @unchecked Sendable {
     public var lastExitCode: Int32? { lock.lock(); defer { lock.unlock() }; return lastCode }
 
     /** Adresse locale à donner à VLC pour lire src par ffmpeg ; nil si le serveur ne démarre pas. */
-    public func url(for source: String, name: String = "") -> String? {
+    public func url(for source: String, name: String = "", audioPref: String = "") -> String? {
         guard serverUp() else {
             log?.write("ÉCHEC : serveur local du relais non démarré (errno \(errno))")
             return nil
         }
+        let t = Ac4.pickTrack(Ac4.langs(source), pref: audioPref)
         lock.lock()
         src = source
+        trk = t
         gen += 1
         let g = gen
         lastErr = nil
@@ -517,11 +561,12 @@ public final class Ac4Relay: @unchecked Sendable {
             return
         }
         let source = src
+        let track = trk
         lock.unlock()
         log?.write("  source : \(source)")
 
         // ffmpeg : sortie d'erreur ajoutée au journal de ffmpeg, après un en-tête
-        let args = Ac4.ffmpegArgs(src: source)
+        let args = Ac4.ffmpegArgs(src: source, track: track)
         let cmd = Ac4Relay.commandLine(ffmpegPath, args)
         let ffLog = Ac4Log(path: logPath)
         ffLog.append("\n=== \(Ac4Log.stamp())  HomeRun Player \(Ac4Relay.appVersion) — \(cmd)\n")
@@ -588,7 +633,16 @@ public final class Ac4Relay: @unchecked Sendable {
                     w.feed(UnsafeBufferPointer(rebasing: $0[0..<n]), now: r1, waited: total == 0 ? 0 : r1 - r0)
                 }
                 if bad { explain(source) }
-                if total == 0 { log?.write("  premiers octets de ffmpeg après \(Int(Date().timeIntervalSince(t0) * 1000)) ms") }
+                if total == 0 {
+                    log?.write("  premiers octets de ffmpeg après \(Int(Date().timeIntervalSince(t0) * 1000)) ms")
+                    let l = Ac4.parseLangs(ffLog.tail(), url: source)
+                    if !l.isEmpty {
+                        Ac4.setLangs(source, l)
+                        log?.write("  langues : \(l.joined(separator: ", ")) ; convertie : "
+                            + (track < 0 ? "toutes" : track < l.count ? l[track] : "piste absente, relance"))
+                        if track >= l.count { why = "piste son absente"; break }      // la chaîne a changé de pistes
+                    }
+                }
                 total += n
                 if !Ac4Relay.sendAll(c, &data, n) { why = "VLC a fermé la connexion"; break }
                 if Date().timeIntervalSince(lastLog) >= 30 {

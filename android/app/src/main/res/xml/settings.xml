@@ -109,6 +109,12 @@
             app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
+            app:key="ac4_direct"
+            app:title="@string/set_ac4_direct"
+            app:defaultValue="false"
+            app:singleLineTitle="false"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
             app:key="ac4_hw"
             app:title="@string/set_ac4_hw"
             app:defaultValue="true"

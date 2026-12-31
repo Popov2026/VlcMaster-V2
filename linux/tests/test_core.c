@@ -13,6 +13,7 @@
 #include "core.h"
 #include "json.h"
 #include "tswatch.h"
+#include "aclang.h"
 
 static int fails, checks;
 #define CHECK(c) do { checks++; if (!(c)) { fails++; fprintf(stderr, "%s:%d: échec : %s\n", __FILE__, __LINE__, #c); } } while (0)
@@ -490,6 +491,32 @@ static void test_channel_prefs(void)
     playlist_free(&l);
 }
 
+/* Langues d'une chaîne AC-4 (aclang.h), dans le journal de ffmpeg d'un testeur. */
+static void test_aclang(void)
+{
+    static const char head[] = "=== 2026-12-31  ffmpeg -i http://t/auto/v106.1 -map\n"
+        "[info] Input #0, mpegts, from 'http://t/auto/v106.1':\r\n"
+        "[info]   Stream #0:0[0x31]: Video: hevc (Main), none, 1920x1080\r\n"
+        "[info]   Stream #0:1[0x32](eng): Audio: ac4 (AC-4 / 0x342D4341), 5.1(side)\r\n"
+        "[info]   Stream #0:2[0x39](eng): Data: bin_data\r\n"
+        "[info]   Stream #0:3[0x33](spa): Audio: ac4, stereo\r\n"
+        "[info]   Stream #0:4[0x34](eng): Audio: ac4, stereo\r\n[info]   Stream #0:5[0x35]: Audio: ac4\r\n";
+    char all[1200];
+    snprintf(all, sizeof all, "%s[info] Stream mapping:\n[info]   Stream #0:1(eng): Audio: ac3\n", head);
+    AcLangs l;
+    const char *two = NULL;
+    CHECK(AlParse(all, "http://t/auto/v106.1", &l) == 4);
+    CHECK(!strcmp(l.code[0], "eng") && !strcmp(l.code[1], "spa") && !strcmp(l.code[3], "und"));
+    CHECK(AlRank(&l, 0) == 1 && AlRank(&l, 2) == 2);
+    CHECK(!AlParse(head, "http://t/auto/v106.1", &l));                /* analyse pas finie */
+    CHECK(!AlParse(all, "http://t/auto/v106.10", &l));                /* autre chaîne */
+    CHECK(!strcmp(AlName("spa", &two), "Spanish") && !strcmp(two, "es") && !AlName("xyz", NULL));
+    CHECK(!AlGet("u"));
+    AlParse(all, "http://t/auto/v106.1", &l);
+    AlPut("u", &l);
+    CHECK(AlGet("u") && AlGet("u")->n == 4);
+}
+
 /* Surveillance du son relayé (tswatch.h). */
 static int tw_lines;
 static char tw_last[200];
@@ -631,6 +658,7 @@ int main(int argc, char **argv)
     test_xmltv();
     test_ffmpeg_log();
     test_tswatch();
+    test_aclang();
     test_xmltv_logo();
     test_sizes();
     test_channel_prefs();

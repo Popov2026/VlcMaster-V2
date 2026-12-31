@@ -67,6 +67,13 @@ pour tuners HDHomeRun. Téléphones, tablettes et Android TV (télécommande / D
     le flux, attente du réseau, réception du tuner, erreurs de ffmpeg, processeur, son arrivé trop tard) ; bilan toutes les 30 s.
   - **Erreur à l'écran** : si ffmpeg s'arrête, l'image affiche « Son AC-4 : ffmpeg s'est arrêté — <première
     erreur de ffmpeg> (code N) » (ou « ffmpeg n'a pas pu démarrer (…) »), gardé pendant les nouvelles tentatives.
+  - **AC-4 direct** (⚙ › « Son AC-4 direct », désactivé par défaut) : certains boîtiers n'ouvrent aucun décodeur AC-4 aux applis
+    mais acceptent ce son tel quel sur leur sortie audio, où la puce Dolby du boîtier ou la télé le décode (Android 10 au
+    minimum ; l'option est grisée sinon).  La chaîne est alors lue par Media3 (`DashPlayer.kt`) sans ffmpeg, donc presque
+    sans charge pour le processeur.  Image principale seulement ; la seconde image passe toujours par le décodeur de l'appareil
+    ou ffmpeg.  Le volume se règle sur la télé (0 dans l'appli coupe bien le son) ; ni sous-titres, ni pause en différé.
+    En cas d'échec sur une chaîne, retour à la conversion jusqu'à la fermeture de l'appli.
+  - **Langues** : une seule langue est convertie, celle choisie avec ♫ Langue (sinon la première) : deux fois moins de travail pour le processeur quand la chaîne en a deux. En choisir une autre relit la chaîne ; les enregistrements gardent toutes les langues.
   - **Décodeur de l'appareil** : si le boîtier ouvre un décodeur AC-4 aux applis (`audio/ac4` de MediaCodec), il est
     essayé d'abord, sans ffmpeg (⚙ pour le désactiver) : `Ac4Remux.kt` remplace les pistes AC-4 du flux par du PCM
     (SMPTE 302M) lu par libVLC. S'il échoue, ffmpeg prend la suite, s'il est activé. Les enregistrements passent

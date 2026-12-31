@@ -96,6 +96,7 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
   illisible par VLC ».
   Seconde image (encart ou côte à côte) : son converti seulement quand on l'écoute ; elle redémarre alors une fois.
   ffmpeg s'arrête au zapping et avec l'appli.
+  Langues : une seule langue est convertie, celle choisie avec ♫ Langue (sinon la première) : deux fois moins de travail pour le processeur quand la chaîne en a deux. En choisir une autre relit la chaîne ; les enregistrements gardent toutes les langues.
   **Enregistrements** : une chaîne AC-4 est enregistrée par ffmpeg avec le son converti en AC-3 (image copiée, piste
   AC-4 d'origine non gardée) ; la regarder pendant l'enregistrement lit ce fichier (un seul tuner, un seul ffmpeg),
   le relais reprend à la fin de l'enregistrement.

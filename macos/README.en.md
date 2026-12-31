@@ -93,6 +93,7 @@ macOS 11 Big Sur or newer, Apple Silicon and Intel Macs (universal app arm64 + x
   sound to AC-3, and a small local HTTP server (`127.0.0.1`, `/ac4/<generation>`) passes the result to VLC.
   ffmpeg is stopped when zapping, on stop and on closing.
   Second picture (inset or side by side): its sound is converted only while you listen to it; it then restarts once.
+  Languages: only one language is converted, the one chosen with ♫ Language (otherwise the first): half the processor work on a channel with two. Choosing another one reopens the channel; recordings keep every language.
   Recordings: an AC-4 channel is recorded by ffmpeg with the sound converted to AC-3 (picture copied, original
   AC-4 track not kept); watching it while it records reads that file (a single tuner, a single ffmpeg), and the
   relay takes over when the recording ends. Without the option: message "AC-4 sound (ATSC 3.0) cannot be played…".

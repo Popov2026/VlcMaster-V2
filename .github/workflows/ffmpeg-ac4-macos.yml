@@ -58,6 +58,8 @@ jobs:
           git -C lrm remote add origin "$LRM_REPO"
           git -C lrm fetch -q --depth 1 origin "$LRM_SHA"
           git -C lrm checkout -q FETCH_HEAD
+          sed -i '' 's/\.conversion_filter = "ardftsrc"/.conversion_filter = "aasrc"/' lrm/libavfilter/formats.c   # fréquence du son : deux fois plus léger
+          grep -q 'conversion_filter = "aasrc"' lrm/libavfilter/formats.c
           test -f lrm/libavcodec/ac4dec.c
 
       - name: Compilation (arm64 et x86_64)
@@ -70,7 +72,7 @@ jobs:
             --enable-demuxer=mpegts --enable-muxer=mpegts \
             --enable-parser=ac4,ac3,aac,aac_latm,hevc,h264,mpegvideo,mpegaudio \
             --enable-decoder=ac4,ac3,eac3,aac,aac_latm,mp2,mp3 --enable-encoder=ac3 \
-            --enable-filter=abuffer,abuffersink,buffer,buffersink,aformat,anull,null,format,acl2cl,ardftsrc,asf2sf"
+            --enable-filter=abuffer,abuffersink,buffer,buffersink,aformat,anull,null,format,acl2cl,aasrc,ardftsrc,asf2sf"
           echo "$COMMON --target-os=darwin --arch=arm64|x86_64 --enable-cross-compile --cc='clang -arch <arch>' -mmacosx-version-min=11.0" \
             | tr -s ' ' > configure-options.txt
           for A in arm64 x86_64; do
@@ -136,6 +138,7 @@ jobs:
             echo "ffmpeg (macOS universel arm64 + x86_64) pour HomeRun Player (son AC-4 des chaînes ATSC 3.0)"
             echo "Source : $LRM_REPO"
             echo "Commit : $LRM_SHA"
+            echo "Modification : libavfilter/formats.c, conversion_filter ardftsrc remplacé par aasrc"
             echo "Licence : AGPL v3 ou ultérieure (LICENSE.txt)"
             echo "Compilation : https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
             echo "Options : $(cat configure-options.txt)"

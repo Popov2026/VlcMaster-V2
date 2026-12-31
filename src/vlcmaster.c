@@ -1199,6 +1199,7 @@ static BOOL CALLBACK DisableProc(HWND h, LPARAM l);
 #include "timeshift.h"
 static void RequestPlayCur(void);
 #include "tswatch.h"
+#include "aclang.h"
 #include "ac4.h"
 
 /* Demande la lecture de la chaîne courante (ou de l'enregistrement en lecture) au moteur actif. */

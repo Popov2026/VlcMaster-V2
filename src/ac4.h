@@ -38,6 +38,7 @@ typedef struct {                             /* relais d'une image */
     wchar_t err[400];                        /* dernière erreur utile de ffmpeg (fin de relais) */
     long long ffPos;                         /* journal de ffmpeg déjà examiné */
     ULONGLONG whyAt;                         /* dernière recherche de cause */
+    int     track;                           /* piste son convertie, -1 = toutes */
 } Ac4Relay;
 static Ac4Relay g_acR[2] = { { .path = "ac4", .label = "" }, { .path = "ac4pip", .label = " du PIP" } };
 #define g_acOn g_acR[0].on                   /* image principale lue par le relais */
@@ -132,6 +133,42 @@ static void Ac4Remember(unsigned long long key)
     WritePrivateProfileStringW(L"AC4", k, L"1", g_ini);
 }
 
+/* Libellé de la piste i, comme celui des pistes de VLC (« Anglais », « Anglais 2 »). */
+static void Ac4LangLabel(const AcLangs *l, int i, wchar_t *o, int cap)
+{
+    const char *two = NULL, *en = AlName(l->code[i], &two);
+    wchar_t w[8] = L"", n[80] = L"";
+    if (two) { Utf8ToW(two, w, 8); GetLocaleInfoEx(w, LOCALE_SLOCALIZEDLANGUAGENAME, n, 80); }
+    if (!n[0]) Utf8ToW(en ? en : l->code[i], n, 80);
+    n[0] = towupper(n[0]);
+    int r = AlRank(l, i);
+    if (r > 1) swprintf(o, (size_t)cap, L"%ls %d", n, r); else swprintf(o, (size_t)cap, L"%ls", n);
+}
+
+/* Langues de la chaîne lue par ce relais ; 0 si ffmpeg les convertit toutes, ou s'il n'y en a qu'une. */
+static int Ac4Langs(const Ac4Relay *r, AcLangs *l)
+{
+    l->n = 0;
+    if (!r->on || r->track < 0) return 0;
+    EnterCriticalSection(&g_acCs);
+    const AcLangs *p = AlGet(r->src); if (p) *l = *p;
+    LeaveCriticalSection(&g_acCs);
+    return l->n > 1 ? l->n : 0;
+}
+
+/* Piste à convertir : la langue mémorisée, sinon la première ; -1 = toutes (langue voulue, mais pistes encore inconnues). */
+static int Ac4PickTrack(const char *url)
+{
+    if (!C.prefAudio[0]) return 0;
+    AcLangs l; l.n = 0;
+    EnterCriticalSection(&g_acCs);
+    const AcLangs *p = AlGet(url); if (p) l = *p;
+    LeaveCriticalSection(&g_acCs);
+    if (!l.n) return -1;
+    for (int i = 0; i < l.n; i++) { wchar_t t[96]; Ac4LangLabel(&l, i, t, 96); if (!_wcsicmp(t, C.prefAudio)) return i; }
+    return 0;
+}
+
 /* Arrête le ffmpeg en cours (zapping, arrêt, fermeture). */
 static void Ac4Kill(Ac4Relay *r)
 {
@@ -163,10 +200,11 @@ static HANDLE Ac4SpawnEx(const char *src, Ac4Relay *r, long gen, HANDLE *proc)
     HANDLE lg = CreateFileW(g_acFfLog, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_ALWAYS, 0, NULL);
     HANDLE nul = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, NULL);
     wchar_t wsrc[1024]; Utf8ToW(src, wsrc, 1024);
-    wchar_t cmd[2048];
+    wchar_t cmd[2048], map[16] = L"0:a?";                  /* enregistrement (r NULL) : toutes les langues */
+    if (r && r->track >= 0) swprintf(map, 16, L"0:a:%d?", r->track);
     swprintf(cmd, 2048, L"\"%ls\\ffmpeg.exe\" -hide_banner -nostdin -loglevel level+verbose -stats -stats_period 10 -fflags +genpts+discardcorrupt "
-             L"-probesize 5000000 -analyzeduration 3000000 -i \"%ls\" -map 0:v:0? -map 0:a? "
-             L"-c:v copy -c:a ac3 -b:a 384k -f mpegts pipe:1", g_acDir, wsrc);
+             L"-probesize 5000000 -analyzeduration 3000000 -i \"%ls\" -map 0:v:0? -map %ls "
+             L"-c:v copy -c:a ac3 -b:a 384k -f mpegts pipe:1", g_acDir, wsrc, map);
     if (lg != INVALID_HANDLE_VALUE) {                  /* en-tête de ce lancement dans le journal de ffmpeg */
         char h[2600], c8[2400]; SYSTEMTIME st; GetLocalTime(&st);
         int n = snprintf(h, sizeof h, "\r\n=== %04u-%02u-%02u %02u:%02u:%02u  HomeRun Player " "%ls" " — %s\r\n",
@@ -232,6 +270,26 @@ static const char *Ac4FfNews(Ac4Relay *r, char *o, size_t cap)
     }
     free(b); CloseHandle(f);
     return o;
+}
+
+/* Premiers octets reçus : langues de la chaîne, lues dans le journal de ffmpeg.  0 : la piste demandée n'existe plus. */
+static int Ac4Learn(Ac4Relay *r, const char *src)
+{
+    HANDLE f = CreateFileW(g_acFfLog, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (f == INVALID_HANDLE_VALUE) return 1;
+    LARGE_INTEGER sz, at; GetFileSizeEx(f, &sz);
+    at.QuadPart = sz.QuadPart > 65536 ? sz.QuadPart - 65536 : 0;
+    SetFilePointerEx(f, at, NULL, FILE_BEGIN);
+    char *b = (char *)malloc(65537); DWORD rd = 0; AcLangs l; l.n = 0;
+    if (b && ReadFile(f, b, 65536, &rd, NULL)) { b[rd] = 0; AlParse(b, src, &l); }
+    free(b); CloseHandle(f);
+    if (!l.n) return 1;
+    EnterCriticalSection(&g_acCs); AlPut(src, &l); LeaveCriticalSection(&g_acCs);
+    char s[64] = ""; size_t k = 0;
+    for (int i = 0; i < l.n; i++) k += (size_t)snprintf(s + k, sizeof s - k, "%s%s", i ? ", " : "", l.code[i]);
+    int tr = r->track;
+    Ac4Log("  langues : %s ; convertie : %s", s, tr < 0 ? "toutes" : tr < l.n ? l.code[tr] : "piste absente, relance");
+    return tr < l.n;
 }
 
 /* Réception du tuner HDHomeRun qui lit cette chaîne (http://<tuner>:5004/auto/v<n°> → status.json), sinon "". */
@@ -346,7 +404,10 @@ static DWORD WINAPI Ac4Client(LPVOID pv)
                 r->whyAt = r1;                           /* cause : 10 s au moins entre deux recherches */
                 HANDLE t = CreateThread(NULL, 0, Ac4Why, r, 0, NULL); if (t) CloseHandle(t);
             }
-            if (!total) Ac4Log("  premiers octets de ffmpeg après %llu ms", GetTickCount64() - t0);
+            if (!total) {
+                Ac4Log("  premiers octets de ffmpeg après %llu ms", GetTickCount64() - t0);
+                if (!Ac4Learn(r, src)) { why = "piste son absente"; break; }      /* la chaîne a changé de pistes */
+            }
             total += rd;
             DWORD k = 0;
             while (k < rd) { int sn = send(s, buf + k, (int)(rd - k), 0); if (sn <= 0) break; k += (DWORD)sn; }
@@ -416,6 +477,7 @@ static int Ac4PlayUrl(Ac4Relay *r, const Channel *c, char *out, size_t cap)
 {
     if (!C.ac4 || g_engine || !Ac4Installed() || !Ac4Known(c->key) || !Ac4ServerUp()) { Ac4StopR(r); return 0; }
     EnterCriticalSection(&g_acCs); snprintf(r->src, sizeof r->src, "%s", c->url); LeaveCriticalSection(&g_acCs);
+    r->track = Ac4PickTrack(c->url);
     long gen = InterlockedIncrement(&r->gen);
     Ac4Kill(r);
     r->on = 1;

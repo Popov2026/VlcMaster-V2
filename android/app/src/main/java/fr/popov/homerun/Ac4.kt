@@ -65,6 +65,39 @@ object Ac4 {
     /** Appli quittée : un échec passager du décodeur ne dure pas. */
     fun left() = hw.left()
 
+    /**
+     * Option « AC-4 direct » : le son part tel quel à la sortie audio, qui le décode (Media3, DashPlayer.kt) ; image principale
+     * seulement.  Une chaîne où cela échoue revient à la conversion jusqu'à la fermeture de l'appli.
+     */
+    fun directOn(ctx: Context) = Prefs.get(ctx).sp.let { it.getBoolean("ac4_direct", false) &&
+        (Codecs.directAc4() || BuildConfig.DEBUG && it.getBoolean("ac4_direct_force", false)) }      // émulateur : aucune sortie AC-4
+    private val directBad = java.util.Collections.synchronizedSet(HashSet<String>())
+    fun direct(ctx: Context, url: String) = known(ctx, url) && url !in directBad && directOn(ctx)
+    fun directFailed(url: String, why: String) { log("AC-4 direct abandonné pour cette chaîne ($why) : conversion par ffmpeg si elle est activée"); directBad += url }
+    fun directRetry() = directBad.clear()
+
+    // ---- langues : seule celle qu'on écoute est convertie (chacune coûte autant de processeur)
+
+    private val langs = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+    /** Langues des pistes son de cette chaîne (codes, « eng »), vues par ffmpeg à son dernier passage ; vide si inconnues. */
+    fun langs(url: String): List<String> = langs[url].orEmpty()
+
+    /** Les mêmes, dans le journal de ffmpeg : dernier flux ouvert à cette adresse ; vide s'il n'a pas fini de l'analyser. */
+    fun parseLangs(log: String, url: String): List<String> {
+        val a = log.lastIndexOf("from '$url'")
+        val b = if (a < 0) -1 else log.indexOf("Stream mapping", a)
+        if (b < 0) return emptyList()
+        return log.substring(a, b).lineSequence().filter { "Stream #0:" in it && ": Audio:" in it }
+            .map { Regex("""Stream #0:\d+[^:]*\((\w+)\): Audio:""").find(it)?.groupValues?.get(1) ?: "und" }.toList()
+    }
+
+    /** Piste à convertir : la langue mémorisée, sinon la première ; -1 = toutes (langue voulue, mais pistes encore inconnues). */
+    fun pickTrack(l: List<String>, pref: String): Int = when {
+        pref.isEmpty() -> 0
+        l.isEmpty() -> -1
+        else -> Tracks.langKeys(l).indexOf(pref).coerceAtLeast(0)
+    }
+
     private fun ffReady(ctx: Context) = enabled(ctx) && binary(ctx) != null
 
     /** Le son AC-4 peut-il être lu (par le décodeur de l'appareil ou par ffmpeg) ? */
@@ -202,6 +235,7 @@ object Ac4 {
         internal val pic get() = if (path == "ac4pip") 1 else 0
         internal val gen = AtomicInteger(0)
         @Volatile internal var src: String = ""
+        @Volatile internal var track = -1                         // piste son convertie, -1 = toutes
         @Volatile internal var bin: File? = null
         @Volatile internal var hw = false
         @Volatile internal var proc: Process? = null
@@ -293,7 +327,15 @@ object Ac4 {
                     if (n < 0) break
                     val r1 = SystemClock.elapsedRealtime()
                     if (w.feed(buf, n, r1, if (total == 0L) 0 else r1 - r0)) explain(r)
-                    if (total == 0L) log("  premiers octets de ffmpeg après ${SystemClock.elapsedRealtime() - t0} ms")
+                    if (total == 0L) {
+                        log("  premiers octets de ffmpeg après ${SystemClock.elapsedRealtime() - t0} ms")
+                        val l = parseLangs(ffTail(), r.src)
+                        if (l.isNotEmpty()) {
+                            langs[r.src] = l
+                            log("  langues : ${l.joinToString(", ")} ; convertie : ${if (r.track < 0) "toutes" else l.getOrNull(r.track) ?: "piste ${r.track} absente"}")
+                            if (r.track >= l.size) { why = "piste son absente : relance"; break }      // la chaîne a changé de pistes
+                        }
+                    }
                     total += n
                     try { out.write(buf, 0, n) } catch (e: Exception) { why = "libVLC a fermé la connexion"; break }
                     val now = SystemClock.elapsedRealtime()
@@ -503,9 +545,12 @@ object Ac4 {
     private fun spawn(r: Relay, g: Int): Pair<Process, Thread>? = r.bin?.let { spawn(it, r.src, r, g) }
 
     private fun spawn(b: File, src: String, relay: Relay?, g: Int = 0): Pair<Process, Thread>? {
+        // enregistrement (relay null) : toutes les langues sont gardées
+        val track = if (relay == null) -1 else pickTrack(langs(src), Prefs.get(App.instance).audioPref)
+        relay?.track = track
         val cmd = listOf(b.absolutePath, "-hide_banner", "-nostdin", "-loglevel", "level+verbose", "-stats", "-stats_period", "10",
             "-fflags", "+genpts+discardcorrupt", "-probesize", "5000000", "-analyzeduration", "3000000",
-            "-i", src, "-map", "0:v:0?", "-map", "0:a?", "-c:v", "copy", "-c:a", "ac3", "-b:a", "384k",
+            "-i", src, "-map", "0:v:0?", "-map", if (track < 0) "0:a?" else "0:a:$track?", "-c:v", "copy", "-c:a", "ac3", "-b:a", "384k",
             "-f", "mpegts", "pipe:1")
         val line = cmd.joinToString(" ")
         val ffl = ffLog

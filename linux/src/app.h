@@ -301,6 +301,7 @@ gboolean ac4_active(gboolean pip);
 #define LOGO_H 34
 cairo_surface_t *logo_get(const char *url, void (*ready)(void));   /* logo d'une chaîne, NULL s'il n'est pas encore là */
 
+int ac4_langs(gboolean pip, char names[][40], int cap, int *cur);   /* langues que le relais ne convertit pas toutes (0 = sans objet) */
 void ac4_on_playing(void);                       /* début de lecture : détection quelques secondes plus tard */
 void ac4_pip_check(void);                       /* encart écouté dont le son est en AC-4 : relu par le relais */
 void ac4_on_pip_playing(void);

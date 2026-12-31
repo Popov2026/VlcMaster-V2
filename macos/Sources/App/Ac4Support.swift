@@ -15,7 +15,7 @@ final class Ac4Manager {
     let dir: URL
     let relay: Ac4Relay
     /** Relais de l'encart. */
-    private let pipRelay: Ac4Relay
+    let pipRelay: Ac4Relay
     /** L'image principale passe par le relais. */
     private(set) var active = false
     /** L'encart passe par le relais. */
@@ -171,7 +171,7 @@ final class Ac4Manager {
 
     /** Adresse à donner au lecteur principal pour la chaîne url (relais ou flux direct). */
     func playURL(for url: String, name: String = "") -> String {
-        if wants(url), let r = relay.url(for: url, name: name) {
+        if wants(url), let r = relay.url(for: url, name: name, audioPref: Prefs.audioPref) {
             active = true
             return r
         }
@@ -187,7 +187,7 @@ final class Ac4Manager {
 
     /** Même chose pour l'encart, quand c'est lui qu'on écoute. */
     func pipURL(for url: String, name: String = "") -> String {
-        if wants(url), let r = pipRelay.url(for: url, name: name + " (encart)") {
+        if wants(url), let r = pipRelay.url(for: url, name: name + " (encart)", audioPref: Prefs.audioPref) {
             pipActive = true
             return r
         }

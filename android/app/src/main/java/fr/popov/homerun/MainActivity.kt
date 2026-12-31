@@ -127,6 +127,9 @@ class MainActivity : AppCompatActivity() {
 
         video = findViewById(R.id.video)
         dashVideo = findViewById(R.id.dashVideo)
+        // Relais AC-4 : langue changée dans le menu, l'image est relue avec cette piste
+        Tracks.relayOf = { p -> when { p === mp && ac4Relay -> Ac4.main; p === pip && pipRelay -> Ac4.pip; else -> null } }
+        Tracks.relayRestart = { r -> if (r === Ac4.pip) pipCh?.let { startPip(it) } else curCh?.let { playCh(it, true) } }
         pipVideo = findViewById(R.id.pipVideo)
         pipBox = findViewById(R.id.pipBox)
         pipLabel = findViewById(R.id.pipLabel)
@@ -256,6 +259,7 @@ class MainActivity : AppCompatActivity() {
         releasePlayers()
         Ac4.stop()
         Timeshift.stop()
+        if (isFinishing) { Tracks.relayOf = { null }; Tracks.relayRestart = {} }
         super.onDestroy()
     }
 
@@ -345,6 +349,8 @@ class MainActivity : AppCompatActivity() {
         h.removeCallbacks(ac4Run)
         prefs.lastChannel = ch.url
         if (ch.drm) { playDash(ch, fromRetry); return }
+        // Son AC-4 envoyé tel quel à la sortie audio (option) ; pas pendant un enregistrement converti : l'image lit ce fichier
+        if (!RecordService.convTap(ch.url) && Ac4.direct(this, ch.url)) { playDash(ch, fromRetry); return }
         stopDash()
         // Son AC-4 (ATSC 3.0) : chaîne déjà repérée → relue par ffmpeg (Ac4.kt)
         // (sauf si la chaîne est en cours d'enregistrement au son converti : l'image lit ce fichier, déjà en AC-3)
@@ -373,12 +379,22 @@ class MainActivity : AppCompatActivity() {
         showHud()
     }
 
-    // ---- chaîne ATSC 3.0 chiffrée : Media3 à la place de libVLC (DashPlayer.kt)
+    // ---- chaîne ATSC 3.0 chiffrée, ou au son AC-4 direct : Media3 à la place de libVLC (DashPlayer.kt)
+
+    /** AC-4 direct : aucune image au bout de 25 s. */
+    private val directRun = Runnable { curCh?.takeIf { playing && dash != null && !it.drm && !everPlayed }?.let { directBack(it, "aucune image") } }
+
+    /** AC-4 direct impossible sur cette chaîne : relue par libVLC, avec la conversion si elle est activée. */
+    private fun directBack(ch: Channel, why: String) {
+        Ac4.directFailed(ch.url, why)
+        flash(getString(R.string.ac4_direct_failed), 6000)
+        playCh(ch)
+    }
 
     private fun playDash(ch: Channel, fromRetry: Boolean) {
         val p = mp ?: return
         stopDash()
-        stopPip()                                   // un seul décodeur protégé, et pas de seconde image
+        if (ch.drm) stopPip()                       // un seul décodeur protégé, et pas de seconde image
         p.stop()
         if (viewsAttached) { p.detachViews(); viewsAttached = false }
         Ac4.stop(); ac4Relay = false
@@ -389,7 +405,9 @@ class MainActivity : AppCompatActivity() {
         if (!fromRetry) showStatus(getString(R.string.opening, ch.name))
         adapter.setCurrent(cur)
         showHud()
-        val d = DashPlayer(this, dashVideo, ch.url, object : DashPlayer.Callback {
+        if (pip != null) refreshBadges()
+        if (!ch.drm) h.postDelayed(directRun, 25_000)
+        val d = DashPlayer(this, dashVideo, ch.url, !ch.drm, object : DashPlayer.Callback {
             override fun onDashPicture() {
                 everPlayed = true
                 hideStatus()
@@ -397,14 +415,19 @@ class MainActivity : AppCompatActivity() {
                 h.postDelayed(resetRetries, 15_000)
             }
             override fun onDashSize(ratio: Float) { dashRatio = ratio; dashFit() }
-            override fun onDashNoSound() = flash(getString(R.string.drm_nosound), 8000)
+            override fun onDashNoSound() {
+                if (ch.drm) flash(getString(R.string.drm_nosound), 8000)
+                else h.post { if (playing && dash != null && curCh?.url == ch.url) directBack(ch, "son refusé") }
+            }
             override fun onDashError(f: DashPlayer.Fail, detail: String) {
                 if (!playing || curCh?.url != ch.url) return
+                if (!ch.drm && f == DashPlayer.Fail.PLAYER && (!everPlayed || retries > 0)) { directBack(ch, detail); return }
                 stopDash(false)
                 // sans licence, ou jamais lue : inutile d'insister ; sinon, flux coupé
                 if (f == DashPlayer.Fail.NO_LICENSE) showStatus(getString(R.string.drm_nolic, ch.name, detail))
-                else if (f == DashPlayer.Fail.BUSY) showStatus(getString(R.string.cannot_play, ch.name))
-                else if (retries >= (if (everPlayed) 12 else 2)) showStatus(getString(R.string.drm_error, ch.name, detail))
+                else if (ch.drm && f == DashPlayer.Fail.BUSY) showStatus(getString(R.string.cannot_play, ch.name))
+                else if (retries >= (if (everPlayed) 12 else if (ch.drm) 2 else 4))
+                    showStatus(if (ch.drm) getString(R.string.drm_error, ch.name, detail) else getString(R.string.cannot_play, ch.name))
                 else {
                     retries++
                     showStatus(getString(R.string.retrying, retries))
@@ -422,6 +445,7 @@ class MainActivity : AppCompatActivity() {
     private fun stopDash(back: Boolean = true) {
         val d = dash
         dash = null
+        h.removeCallbacks(directRun)
         d?.close()
         if (!back || video.visibility == View.VISIBLE) return
         dashVideo.visibility = View.GONE
@@ -534,7 +558,8 @@ class MainActivity : AppCompatActivity() {
         } finally { m.release() }
         if (!ac4) return
         Ac4.remember(this, ch.url)
-        if (Ac4.ready(this)) {
+        if (Ac4.direct(this, ch.url)) { flash(getString(R.string.ac4_direct)); playCh(ch, true) }
+        else if (Ac4.ready(this)) {
             flash(getString(if (Ac4.hwReady(this)) R.string.ac4_device else R.string.ac4_converting))
             playCh(ch, true)
         } else flash(getString(if (Ac4.binary(this) == null) R.string.ac4_unreadable_nobin else R.string.ac4_unreadable), 8000)
@@ -580,7 +605,7 @@ class MainActivity : AppCompatActivity() {
         val v = if (muted) 0 else prefs.volume
         mp?.setVolume(if (soundOnPip) 0 else v)
         pip?.setVolume(if (soundOnPip) v else 0)
-        dash?.volume = v / 100f
+        dash?.volume = if (soundOnPip) 0f else v / 100f
         btnMute.text = getString(if (muted) R.string.btn_muted else R.string.btn_sound)
     }
 
@@ -1540,8 +1565,19 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton(android.R.string.cancel, null).show()
     }
 
+    /** Piste audio suivante de l'image écoutée. */
+    private fun nextAudio() {
+        val d = dash?.takeIf { !soundOnPip }
+        if (d == null) { flash(Tracks.cycleAudio(this, if (soundOnPip) pip else mp) ?: getString(R.string.trk_none)); return }
+        val l = d.audio()
+        if (l.isEmpty()) { flash(getString(R.string.trk_none)); return }
+        val t = l[(l.indexOfFirst { it.second } + 1) % l.size]
+        t.third()
+        flash(t.first)
+    }
+
     private fun langMenu() {
-        dash?.let { d ->
+        dash?.takeIf { !soundOnPip }?.let { d ->
             val l = d.audio()
             if (l.isEmpty()) { flash(getString(R.string.trk_none)); return }
             AlertDialog.Builder(this).setTitle(R.string.lang_title)
@@ -1655,7 +1691,7 @@ class MainActivity : AppCompatActivity() {
             KeyAction.PIP -> pipMenu()
             KeyAction.SWAP -> if (pip != null) swapPip()
             KeyAction.SIDE -> toggleSide()
-            KeyAction.AUDIO -> flash(Tracks.cycleAudio(this, if (soundOnPip) pip else mp) ?: getString(R.string.trk_none))
+            KeyAction.AUDIO -> nextAudio()
             KeyAction.SUBS -> flash(Tracks.cycleSpu(this, if (soundOnPip) pip else mp) ?: getString(R.string.trk_none))
             KeyAction.LIST -> toggleUi()
             KeyAction.SETTINGS -> startActivity(Intent(this, SettingsActivity::class.java))
@@ -1714,7 +1750,7 @@ class MainActivity : AppCompatActivity() {
             KeyEvent.KEYCODE_BUTTON_Y -> openGuide()
             KeyEvent.KEYCODE_BUTTON_X -> recMenu()
             KeyEvent.KEYCODE_BUTTON_L2 -> pipMenu()
-            KeyEvent.KEYCODE_BUTTON_R2 -> flash(Tracks.cycleAudio(this, if (soundOnPip) pip else mp) ?: getString(R.string.trk_none))
+            KeyEvent.KEYCODE_BUTTON_R2 -> nextAudio()
             KeyEvent.KEYCODE_BUTTON_START -> if (uiVisible) hideUi() else showUi(true)
             KeyEvent.KEYCODE_BUTTON_SELECT -> showHud(true)
             KeyEvent.KEYCODE_BUTTON_THUMBL -> btnMute.performClick()
@@ -1724,7 +1760,7 @@ class MainActivity : AppCompatActivity() {
             KeyEvent.KEYCODE_F1, KeyEvent.KEYCODE_HELP -> showKeysHelp(this)
             KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_G, KeyEvent.KEYCODE_PROG_BLUE -> openGuide()
             KeyEvent.KEYCODE_CAPTIONS, KeyEvent.KEYCODE_U -> flash(Tracks.cycleSpu(this, if (soundOnPip) pip else mp) ?: getString(R.string.trk_none))
-            KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK, KeyEvent.KEYCODE_V -> flash(Tracks.cycleAudio(this, if (soundOnPip) pip else mp) ?: getString(R.string.trk_none))
+            KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK, KeyEvent.KEYCODE_V -> nextAudio()
             KeyEvent.KEYCODE_L, KeyEvent.KEYCODE_PROG_YELLOW -> langMenu()
             KeyEvent.KEYCODE_MEDIA_RECORD, KeyEvent.KEYCODE_R, KeyEvent.KEYCODE_PROG_RED -> recMenu()
             KeyEvent.KEYCODE_P, KeyEvent.KEYCODE_PROG_GREEN -> pipMenu()

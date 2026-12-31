@@ -35,8 +35,13 @@ OPTS="--target-os=android --enable-cross-compile $ARCH --cc=$CC --cxx=${CC}++ \
   --enable-demuxer=mpegts --enable-muxer=mpegts \
   --enable-parser=ac4,ac3,aac,aac_latm,hevc,h264,mpegvideo,mpegaudio \
   --enable-decoder=ac4,ac3,eac3,aac,aac_latm,mp2,mp3 --enable-encoder=ac3 \
-  --enable-filter=abuffer,abuffersink,buffer,buffersink,aformat,anull,null,format,acl2cl,ardftsrc,asf2sf \
+  --enable-filter=abuffer,abuffersink,buffer,buffersink,aformat,anull,null,format,acl2cl,aasrc,ardftsrc,asf2sf \
   --extra-ldflags=-Wl,-z,max-page-size=16384"
+
+# Fréquence du son (46 034 Hz sur certaines chaînes) : convertie par aasrc au lieu d'ardftsrc, deux fois plus léger
+# pour la même qualité ; ardftsrc travaillait en plus par blocs d'une seconde à cette fréquence.
+sed -i 's/\.conversion_filter = "ardftsrc"/.conversion_filter = "aasrc"/' "$SRC/libavfilter/formats.c"
+grep -q 'conversion_filter = "aasrc"' "$SRC/libavfilter/formats.c" || { echo "filtre de fréquence non remplacé"; exit 1; }
 
 B=$(mktemp -d)
 cd "$B"

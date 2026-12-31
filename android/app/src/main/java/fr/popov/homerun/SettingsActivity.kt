@@ -70,6 +70,12 @@ class SettingsActivity : AppCompatActivity() {
                 isEnabled = hasFfmpeg
                 if (!hasFfmpeg) summary = getString(R.string.set_ac4_nobin)
             }
+            // AC-4 direct : grisé si la sortie audio ne l'accepte pas
+            findPreference<Preference>("ac4_direct")?.apply {
+                isEnabled = Codecs.directAc4()
+                summary = getString(if (isEnabled) R.string.set_ac4_direct_help else R.string.set_ac4_direct_none)
+                setOnPreferenceChangeListener { _, _ -> Ac4.directRetry(); true }
+            }
             // Décodeur AC-4 de l'appareil : nom affiché, ou grisé s'il n'y en a pas
             findPreference<Preference>("ac4_hw")?.apply {
                 val name = Codecs.ac4

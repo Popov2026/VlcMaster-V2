@@ -95,6 +95,7 @@ Features and texts follow the Windows version (`src/`) and the Android version (
   by VLC" message.
   Second picture (inset or side by side): its sound is converted only while you listen to it; it then restarts once.
   ffmpeg stops when zapping and with the app.
+  Languages: only one language is converted, the one chosen with ♫ Language (otherwise the first): half the processor work on a channel with two. Choosing another one reopens the channel; recordings keep every language.
   **Recordings**: an AC-4 channel is recorded by ffmpeg with the sound converted to AC-3 (picture copied, original
   AC-4 track not kept); watching it while it records reads that file (a single tuner, a single ffmpeg), and the
   relay takes over when the recording ends.
