@@ -97,7 +97,7 @@ jobs:
           ffprobe -hide_banner -loglevel error -show_entries stream=codec_name -of csv=p=0 out.ts | tee probe.txt
           grep -q h264 probe.txt && grep -q ac3 probe.txt
           # 44,1 kHz -> 48 kHz par le filtre allégé, sans rien perdre de la durée
-          $F -hide_banner -nostdin -loglevel verbose -i in.ts -map 0:a -c:a ac3 -f mpegts -y a.ts 2> v.txt
+          $F -hide_banner -nostdin -loglevel verbose -i in.ts -map 0:a -c:a ac3 -ar 48000 -f mpegts -y a.ts 2> v.txt
           grep auto_aasrc v.txt
           ffprobe -hide_banner -loglevel error -show_entries stream=duration,sample_rate -of csv=p=0 a.ts | tee d.txt
           python3 -c "r,d=open('d.txt').read().split()[0].split(',')[:2]; assert r=='48000' and abs(float(d)-4)<.15,(r,d)"
