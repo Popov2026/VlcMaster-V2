@@ -489,6 +489,36 @@
   <a class="btn dl" data-os="macos" href="https://github.com/Popov2026/VlcMaster-V2/releases/latest">macOS</a>
 </div>
 
+<h2 id="licence">Licence</h2>
+<p>HomeRun Player is free software, under the <a href="https://github.com/Popov2026/VlcMaster-V2/blob/main/LICENSE">GPL v3</a>. The ffmpeg used for AC-4 sound is a separate
+  program, under the AGPL v3.</p>
+
+<h2 id="code-signing-policy">Code signing policy</h2>
+<p>Today, the Windows files <strong>are not signed</strong>. The project is preparing to apply to
+  <a href="https://signpath.org/">SignPath Foundation</a> for free code signing. If it is granted, the policy will be:</p>
+<ul>
+  <li>Free code signing provided by <a href="https://signpath.io/">SignPath.io</a>, certificate by <a href="https://signpath.org/">SignPath Foundation</a>.</li>
+  <li>Only <code>HomeRunPlayer.exe</code> is signed, built on GitHub from the code in this repository.</li>
+  <li>Committer and reviewer: <a href="https://github.com/Popov2026">Popov2026</a>. Approver of every signature: <a href="https://github.com/Popov2026">Popov2026</a>.</li>
+  <li>Privacy: see below.</li>
+</ul>
+
+<h2 id="privacy">Privacy</h2>
+<p>HomeRun Player has no account, no advertising and no usage tracking, and sends no data to its author. It only connects to:</p>
+<ul>
+  <li><strong>your HDHomeRun tuner</strong>, on your own network;</li>
+  <li><strong>api.hdhomerun.com</strong> (SiliconDust), for the TV guide, with the <code>DeviceAuth</code> identifier given by your tuner.
+    The guide can be turned off in the settings;</li>
+  <li><strong>api.github.com</strong>, to find out whether a new version exists. This check can be turned off in the settings;</li>
+  <li><strong>the addresses you provide</strong> (M3U playlists, XMLTV guides) and those of the logos they or the guide contain;</li>
+  <li><strong>github.com</strong> on Windows, Linux and macOS, to download ffmpeg if you turn on AC-4 sound.</li>
+</ul>
+<p>As with any connection, these services see your IP address. The AC-4 logs stay on your device; the <em>Send to the developer</em>
+  button prepares an e-mail that you read and send yourself.</p>
+<p><strong>Uninstalling on Windows</strong>: nothing is installed. Delete the application folder and, if they exist,
+  <code>%APPDATA%\HomeRunPlayer</code> and the <code>HomeRunPlayer-*</code> files in <code>%TEMP%</code>. Save your recordings
+  first: depending on your settings, they can be in the application folder or in <code>%LOCALAPPDATA%\HomeRunPlayer</code>.</p>
+
 <footer>HomeRun Player (formerly VLC Master) · © Popov 2026 ·
   <a href="https://github.com/Popov2026/VlcMaster-V2">GitHub</a> ·
   HDHomeRun is a trademark of SiliconDust; this project is not affiliated with SiliconDust, VideoLAN or the MPC projects.</footer>
