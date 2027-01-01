@@ -502,6 +502,38 @@
   <a class="btn dl" data-os="macos" href="https://github.com/Popov2026/VlcMaster-V2/releases/latest">macOS</a>
 </div>
 
+<h2 id="licence">Licence</h2>
+<p>HomeRun Player est un logiciel libre, sous licence <a href="https://github.com/Popov2026/VlcMaster-V2/blob/main/LICENSE">GPL v3</a>. Le ffmpeg fourni à côté est un
+  programme séparé, sous licence AGPL v3.</p>
+
+<h2 id="code-signing-policy">Signature du code (Code signing policy)</h2>
+<p>Aujourd'hui, les fichiers Windows <strong>ne sont pas signés</strong>. Le projet se prépare à demander une signature gratuite à
+  <a href="https://signpath.org/">SignPath Foundation</a>. Si elle est accordée, la règle sera la suivante :</p>
+<ul>
+  <li>Signature gratuite fournie par <a href="https://signpath.io/">SignPath.io</a>, certificat de <a href="https://signpath.org/">SignPath Foundation</a>
+    (<em>Free code signing provided by SignPath.io, certificate by SignPath Foundation</em>).</li>
+  <li>Seul <code>HomeRunPlayer.exe</code> est signé, compilé sur GitHub à partir du code de ce dépôt.</li>
+  <li>Auteur et relecteur : <a href="https://github.com/Popov2026">Popov2026</a>. Approbation de chaque signature : <a href="https://github.com/Popov2026">Popov2026</a>.</li>
+  <li>Confidentialité : voir ci-dessous.</li>
+</ul>
+
+<h2 id="confidentialite">Confidentialité</h2>
+<p>HomeRun Player n'a ni compte, ni publicité, ni mesure d'audience, et n'envoie aucune donnée à son auteur. Il se connecte seulement à :</p>
+<ul>
+  <li><strong>votre tuner HDHomeRun</strong>, sur votre réseau ;</li>
+  <li><strong>api.hdhomerun.com</strong> (SiliconDust), pour le guide TV, avec l'identifiant <code>DeviceAuth</code> fourni par votre tuner.
+    Le guide se désactive dans les paramètres ;</li>
+  <li><strong>api.github.com</strong>, pour savoir si une nouvelle version existe. La vérification se désactive dans les paramètres ;</li>
+  <li><strong>les adresses que vous donnez</strong> (listes M3U, guides XMLTV) et celles des logos qu'elles ou le guide contiennent ;</li>
+  <li><strong>github.com</strong> sous Linux et macOS, si vous demandez le téléchargement de ffmpeg pour le son AC-4 ;</li>
+  <li>sous Android, <strong>le service d'activation Widevine de Google</strong>, seulement si l'appareil le demande pour lire une chaîne chiffrée.</li>
+</ul>
+<p>Comme pour toute connexion, ces services voient votre adresse IP. Les journaux AC-4 restent sur votre appareil ; le bouton
+  <em>Envoyer au développeur</em> prépare un e-mail que vous relisez et envoyez vous-même.</p>
+<p><strong>Désinstaller sous Windows</strong> : rien n'est installé. Supprimez le dossier de l'appli et, s'ils existent,
+  <code>%APPDATA%\HomeRunPlayer</code> et les fichiers <code>HomeRunPlayer-*</code> de <code>%TEMP%</code>. Gardez d'abord vos
+  enregistrements : selon vos réglages, ils peuvent être dans le dossier de l'appli ou dans <code>%LOCALAPPDATA%\HomeRunPlayer</code>.</p>
+
 <footer>HomeRun Player (anciennement VLC Master) · © Popov 2026 ·
   <a href="https://github.com/Popov2026/VlcMaster-V2">GitHub</a> ·
   HDHomeRun est une marque de SiliconDust ; ce projet n'a aucun lien avec SiliconDust, VideoLAN ou les projets MPC.</footer>

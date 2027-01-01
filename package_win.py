@@ -1,4 +1,4 @@
-"""Fabrique le zip Windows : HomeRunPlayer.exe, les README et ffmpeg AC-4 (dossier ffmpeg-ac4-3).
+"""Fabrique le zip Windows : HomeRunPlayer.exe, les README, la licence et ffmpeg AC-4 (dossier ffmpeg-ac4-3).
 
     python package_win.py 3.24.1
 
@@ -26,7 +26,7 @@ top = "HomeRunPlayer-%s-win64" % ver
 out = os.path.join(R, "build", top + ".zip")
 with zipfile.ZipFile(io.BytesIO(data)) as src, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     z.write(os.path.join(R, "build", "HomeRunPlayer.exe"), top + "/HomeRunPlayer.exe")
-    for f in ("README.md", "README.en.md"):
+    for f in ("README.md", "README.en.md", "LICENSE"):
         z.write(os.path.join(R, f), top + "/" + f)
     for f in FILES:
         z.writestr(zipfile.ZipInfo(top + "/ffmpeg-ac4-3/" + f, src.getinfo(f).date_time), src.read(f), zipfile.ZIP_DEFLATED)
