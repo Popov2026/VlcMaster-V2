@@ -161,6 +161,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     private(set) var pipChannel: Channel?
     private var previousURL = ""               // chaîne regardée avant celle-ci (Retour arrière)
     private(set) var uiHidden = false          // liste et barre masquées (touche H)
+    private var barOver = false                // barre sortie de la mise en page, par-dessus l'image
+    private var barCons: [NSLayoutConstraint] = []
     private var barPeek = false                // barre masquée, montrée au passage de la souris
     // Barre trop large pour la fenêtre : boutons réduits à leur icône
     private var barTitles: [(btn: NSButton, full: String, icon: String)] = []
@@ -405,8 +407,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         for v in [banner, middle, bar] as [NSView] {
             root.addArrangedSubview(v)
             v.translatesAutoresizingMaskIntoConstraints = false
-            v.leadingAnchor.constraint(equalTo: root.leadingAnchor).isActive = true
-            v.trailingAnchor.constraint(equalTo: root.trailingAnchor).isActive = true
+            let c = [v.leadingAnchor.constraint(equalTo: root.leadingAnchor), v.trailingAnchor.constraint(equalTo: root.trailingAnchor)]
+            NSLayoutConstraint.activate(c)
+            if v === bar { barCons = c }
         }
         middle.setContentHuggingPriority(.defaultLow, for: .vertical)
         bar.setContentHuggingPriority(.required, for: .vertical)
@@ -488,6 +491,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     private func layoutVideo() {
         defer { placePipBar() }
         let b = video.bounds
+        let low: CGFloat = barOver && !bar.isHidden ? bar.fittingSize.height : 0
         if sideOn, let p = pip {                                               // côte à côte : deux 16:9 au milieu de la zone
             let e: CGFloat = 3                                                 // liseré de l'image qui a le son
             let half = floor(b.width / 2)
@@ -501,7 +505,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         if main.view.superview === video { main.view.frame = b }
         guard let p = pip, !pipDragging else { return }                         // tenu par la souris : placé quand on le lâche
         let w = max(120, b.width * CGFloat(Prefs.pipSize) / 100), h = w * 9 / 16, m: CGFloat = 16
-        var r = NSRect(x: b.maxX - w - m, y: m, width: w, height: h)          // bas droite
+        var r = NSRect(x: b.maxX - w - m, y: m + low, width: w, height: h)    // bas droite
         switch pipCorner {
         case 1: r.origin.x = m                                                 // bas gauche
         case 2: r.origin = NSPoint(x: m, y: b.maxY - h - m)                    // haut gauche
@@ -1081,6 +1085,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         szi.submenu = sizeMenu()
         m.addItem(szi)
         m.addItem(ClosureMenuItem(L("thin_border") + "  (B)", checked: Prefs.thinBorder) { [weak self] in self?.toggleThin() })
+        m.addItem(ClosureMenuItem(L("menu_list") + "  (C)") { [weak self] in self?.toggleList() })
+        m.addItem(ClosureMenuItem(L("btn_settings") + "  (S)") { [weak self] in self?.openSettings() })
         m.addItem(ClosureMenuItem(L("top_on") + "  (A)", checked: Prefs.topmost) { [weak self] in self?.toggleTopmost() })
         m.addItem(ClosureMenuItem(L("menu_hide_ui") + "  (H)", checked: uiHidden) { [weak self] in self?.toggleInterface() })
         m.addItem(.separator())
@@ -1642,9 +1648,29 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     // MARK: interface masquée, barre de commandes
 
     /** La barre se masque seule en plein écran, interface masquée (H) et, si l'option est active, en bordure fine. */
-    private var barAuto: Bool { fullScreen || uiHidden || (Prefs.thinBorder && Prefs.thinBar) }
+    private var barAuto: Bool {
+        uiHidden || (Prefs.barMode != 1 && (Prefs.barMode == 2 || fullScreen || (Prefs.thinBorder && Prefs.thinBar)))
+    }
 
-    private func updateBar() { bar.isHidden = barAuto && !barPeek }
+    /** Barre fixe : sous l'image.  Barre qui se masque : par-dessus l'image, qui garde sa taille et sa place. */
+    private func updateBar() {
+        if barAuto != barOver, let cv = window?.contentView {
+            barOver = barAuto
+            NSLayoutConstraint.deactivate(barCons)
+            bar.removeFromSuperview()
+            let to: NSView = barOver ? cv : root
+            if barOver { cv.addSubview(bar, positioned: .above, relativeTo: root) } else { root.addArrangedSubview(bar) }
+            barCons = [bar.leadingAnchor.constraint(equalTo: to.leadingAnchor), bar.trailingAnchor.constraint(equalTo: to.trailingAnchor)]
+            if barOver { barCons.append(bar.bottomAnchor.constraint(equalTo: cv.bottomAnchor)) }
+            NSLayoutConstraint.activate(barCons)
+            bar.wantsLayer = true
+        }
+        bar.effectiveAppearance.performAsCurrentDrawingAppearance {
+            bar.layer?.backgroundColor = barOver ? NSColor.windowBackgroundColor.cgColor : nil
+        }
+        bar.isHidden = barAuto && !barPeek
+        layoutVideo()                              // encart au-dessus de la barre passagère
+    }
 
     /** H : liste et barre masquées, ou de retour. */
     @objc func toggleInterface() {
@@ -1949,10 +1975,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         cornerCursor()
         if let p = pip, let w = window, p.view.frame.contains(video.convert(w.mouseLocationOutsideOfEventStream, from: nil)) { pipBarWake() }
         guard barAuto, let w = window else { return }
-        // Bordure fine : seulement près du bas de l'image
-        if !fullScreen && !uiHidden && !barPeek && video.convert(w.mouseLocationOutsideOfEventStream, from: nil).y > 70 { return }
-        barPeek = true
-        updateBar()
+        // Seulement près du bas de la fenêtre : la fenêtre active reçoit aussi les mouvements faits sur un autre écran
+        let m = w.mouseLocationOutsideOfEventStream
+        guard Prefs.barMode != 2, let cv = w.contentView, cv.bounds.contains(cv.convert(m, from: nil)), m.y <= 70 else { return }
+        if !barPeek { barPeek = true; updateBar() }
         NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(autoHideBar), object: nil)
         perform(#selector(autoHideBar), with: nil, afterDelay: 3)
     }

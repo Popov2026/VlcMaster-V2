@@ -38,6 +38,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
     private let autoplayChk = NSButton(checkboxWithTitle: L("set_autoplay"), target: nil, action: nil)
     private let thinChk = NSButton(checkboxWithTitle: L("thin_border") + " (B)", target: nil, action: nil)
     private let thinBarChk = NSButton(checkboxWithTitle: L("set_thin_bar"), target: nil, action: nil)
+    private let barMode = NSPopUpButton()
     private let pipPos = NSPopUpButton()
     private let pipSize = NSPopUpButton()
     private let pipSizeValues = Array(stride(from: 15, through: 50, by: 5))
@@ -120,6 +121,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
             f.widthAnchor.constraint(equalToConstant: 80).isActive = true
         }
         lang.addItems(withTitles: [L("lang_system_0"), "Français", "English", "Español", "Deutsch", "Italiano", "Português"])
+        barMode.addItems(withTitles: [L("bar_auto"), L("bar_always"), L("bar_never")])
         timeFmt.addItems(withTitles: [L("timefmt_system"), L("timefmt_24"), L("timefmt_12")])
         hud.addItems(withTitles: hudValues.map { "\($0) s" })
         let num = NumberFormatter()
@@ -177,6 +179,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
             NSStackView(views: [autoplayChk, topChk]),
             row(L("set_pip_pos"), NSStackView(views: [pipPos, UI.label(L("set_pip_size")), pipSize])),
             row(L("set_sizes"), NSStackView(views: [sizes, thinChk])),
+            row(L("set_bar"), barMode),
             thinBarChk,
             section(L("set_cat_ac4")),
             ac4Chk,
@@ -278,6 +281,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         topChk.state = Prefs.topmost ? .on : .off
         autoplayChk.state = Prefs.autoplay ? .on : .off
         thinChk.state = Prefs.thinBorder ? .on : .off
+        barMode.selectItem(at: Prefs.barMode)
         thinBarChk.state = Prefs.thinBar ? .on : .off
         pipPos.selectItem(at: Prefs.pipCorner)
         pipSize.selectItem(at: pipSizeValues.firstIndex(of: Prefs.pipSize) ?? 3)
@@ -453,7 +457,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
             Prefs.sizes = sz.isEmpty ? SizePresets.defaultText : sz
             Prefs.sizeIndex = -1
         }
-        let thinWanted = thinChk.state == .on
+        let bar = max(0, barMode.indexOfSelectedItem)
+        let thinWanted = thinChk.state == .on || (bar == 2 && Prefs.barMode != 2)   // barre remplacée par le clic droit : sans bordure
+        Prefs.barMode = bar
         Prefs.thinBar = thinBarChk.state == .on
         if Ac4Manager.shared.installed { Prefs.ac4 = ac4Chk.state == .on }
         let mw = AppDelegate.shared.mainWC!

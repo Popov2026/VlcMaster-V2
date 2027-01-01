@@ -314,6 +314,7 @@ EOF
   grep -q "repère « ♪ TV » : " "$OUT/par.log" || { echo "ÉCHEC liste : repère TV"; exit 1; }
   grep -q "repère « PIP » : France 3" "$OUT/par.log" || { echo "ÉCHEC liste : repère PIP"; exit 1; }
   grep -q "barre de commandes affichée au survol" "$OUT/par.log" || { echo "ÉCHEC bordure fine : barre au survol"; exit 1; }
+  test "$(grep -oE "barre de commandes (affichée au survol|masquée), image [0-9]+" "$OUT/par.log" | head -2 | grep -oE "[0-9]+$" | uniq | wc -l)" = 1 || { echo "ÉCHEC bordure fine : l'image bouge quand la barre apparaît"; exit 1; }
   grep -q "barre de commandes : icônes" "$OUT/par.log" || { echo "ÉCHEC barre : pas en icônes"; exit 1; }
   test "$(grep -c "logo : 112x56" "$OUT/par.log")" = 6 || { echo "ÉCHEC guide : logos des chaînes"; exit 1; }
   python3 - "$OUT/par.log" <<'EOF' || { echo "ÉCHEC encart : taille demandée non respectée"; exit 1; }

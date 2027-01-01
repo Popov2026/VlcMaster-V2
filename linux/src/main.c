@@ -837,13 +837,18 @@ static gboolean on_side_position(GtkOverlay *o, GtkWidget *w, GdkRectangle *r, g
     return TRUE;
 }
 
+static GtkWidget *bar_sw;
+static gboolean auto_bar(void);
+
 static void place_pip(void)
 {
     int c = cfg.pip_corner, m = side_shown() ? 0 : 16;
     gtk_widget_set_margin_start(ui.pip_box, m);
     gtk_widget_set_margin_end(ui.pip_box, m);
     gtk_widget_set_margin_top(ui.pip_box, m);
-    gtk_widget_set_margin_bottom(ui.pip_box, m);
+    int bh = 0;                                            /* barre passagère : l'encart se place au-dessus */
+    if (bar_sw && m && ui.peek && auto_bar()) gtk_widget_measure(bar_sw, GTK_ORIENTATION_VERTICAL, -1, NULL, &bh, NULL, NULL);
+    gtk_widget_set_margin_bottom(ui.pip_box, m + bh);
     if (side_shown()) gtk_widget_set_size_request(ui.pip_box, -1, -1);
     gboolean fill = side_shown();                       /* sinon l'image se réduit à un coin de sa moitié */
     gtk_widget_set_halign(ui.pip_box, fill ? GTK_ALIGN_FILL : c % 2 == 0 ? GTK_ALIGN_START : GTK_ALIGN_END);
@@ -1677,14 +1682,38 @@ static GtkWidget *bar_sw;          /* zone défilante de la barre de commandes *
 /* La barre se masque toute seule : plein écran, interface masquée (H), bordure fine si l'option est active. */
 static gboolean auto_bar(void)
 {
-    return gtk_window_is_fullscreen(app.win) || ui.ui_hidden || (cfg.thin && cfg.thin_bar);
+    return ui.ui_hidden || (cfg.bar_mode != 1 && (cfg.bar_mode == 2 || gtk_window_is_fullscreen(app.win) || (cfg.thin && cfg.thin_bar)));
+}
+
+/* Barre qui se masque : par-dessus l'image, qui garde sa taille ; barre fixe : sous l'image. */
+static void bar_place(void)
+{
+    static gboolean over;
+    gboolean on = auto_bar();
+    if (on == over) return;
+    over = on;
+    g_object_ref(bar_sw);
+    if (on) {
+        gtk_box_remove(GTK_BOX(gtk_widget_get_parent(bar_sw)), bar_sw);
+        gtk_widget_set_valign(bar_sw, GTK_ALIGN_END);
+        gtk_widget_add_css_class(bar_sw, "over");
+        gtk_overlay_add_overlay(GTK_OVERLAY(ui.overlay), bar_sw);
+    } else {
+        gtk_overlay_remove_overlay(GTK_OVERLAY(ui.overlay), bar_sw);
+        gtk_widget_set_valign(bar_sw, GTK_ALIGN_FILL);
+        gtk_widget_remove_css_class(bar_sw, "over");
+        gtk_box_append(GTK_BOX(gtk_widget_get_parent(ui.paned)), bar_sw);
+    }
+    g_object_unref(bar_sw);
 }
 
 static void apply_visibility(void)
 {
     gboolean fs = gtk_window_is_fullscreen(app.win);
     gtk_widget_set_visible(ui.side, (cfg.panel && !fs && !ui.ui_hidden) || ui.nav);
+    bar_place();
     gtk_widget_set_visible(bar_sw, !auto_bar() || ui.peek);
+    if (!pdrag.on) place_pip();                         /* encart au-dessus de la barre passagère */
 }
 
 /* ---- fenêtre aux proportions de l'image --------------------------------- */
@@ -1719,7 +1748,6 @@ static void fit_window(int v)
     double r = fit_ratio();
     int ww = gtk_widget_get_width(GTK_WIDGET(app.win)), wh = gtk_widget_get_height(GTK_WIDGET(app.win));
     int ex = MAX(0, ww - gtk_widget_get_width(ui.overlay)), ey = MAX(0, wh - gtk_widget_get_height(ui.overlay));
-    if (ui.peek && auto_bar()) ey = MAX(0, ey - gtk_widget_get_height(bar_sw));   /* barre passagère */
     GdkSurface *sf = gtk_native_get_surface(GTK_NATIVE(app.win));
     GdkMonitor *mon = sf ? gdk_display_get_monitor_at_surface(gtk_widget_get_display(GTK_WIDGET(app.win)), sf) : NULL;
     if (r <= 0 || ww <= 0) return;
@@ -1799,6 +1827,7 @@ static const char *const EDGE_CURSOR[8] = { "nwse-resize", "ns-resize", "nesw-re
 static int fit_corner(double x, double y)
 {
     if (!fit_free_window()) return -1;
+    if (ui.peek && auto_bar() && y > gtk_widget_get_height(ui.overlay) - gtk_widget_get_height(bar_sw)) return -1;   /* sur la barre */
     double W = gtk_widget_get_width(ui.overlay), H = gtk_widget_get_height(ui.overlay);
     double r = fit_ratio(), bx = 0, by = 0, g = 18, e = 7;
     if (W > H * r) bx = (W - H * r) / 2; else by = (H - W / r) / 2;
@@ -1951,6 +1980,7 @@ static gboolean peek_off(gpointer p)
     (void)p;
     if (ui.bar_mo && gtk_event_controller_motion_contains_pointer(GTK_EVENT_CONTROLLER_MOTION(ui.bar_mo)))
         return G_SOURCE_CONTINUE;                          /* souris sur la barre : elle reste */
+    if (hr_debug && ui.peek) g_message("barre de commandes masquée, image %d px de haut", gtk_widget_get_height(ui.overlay));
     ui.peek = FALSE;
     ui.peek_id = 0;
     apply_visibility();
@@ -1968,10 +1998,13 @@ static void on_motion(GtkEventControllerMotion *c, double x, double y, gpointer 
     if (corner >= 0) gtk_widget_set_cursor_from_name(ui.overlay, EDGE_CURSOR[corner]);
     else gtk_widget_set_cursor(ui.overlay, NULL);
     if (!auto_bar()) return;
-    if (!gtk_window_is_fullscreen(app.win) && !ui.ui_hidden && y < gtk_widget_get_height(ui.overlay) - 70) return;   /* bordure fine : près du bas */
-    if (hr_debug && !ui.peek) g_message("barre de commandes affichée au survol");
-    ui.peek = TRUE;
-    apply_visibility();
+    gboolean low = cfg.bar_mode != 2 && y >= gtk_widget_get_height(ui.overlay) - 70;   /* barre : près du bas seulement */
+    if (!low && !ui.peek && !gtk_window_is_fullscreen(app.win)) return;
+    if (low && !ui.peek) {
+        if (hr_debug) g_message("barre de commandes affichée au survol, image %d px de haut", gtk_widget_get_height(ui.overlay));
+        ui.peek = TRUE;
+        apply_visibility();
+    } else if (!low && ui.peek) return;                    /* le délai déjà lancé la masque */
     if (ui.peek_id) g_source_remove(ui.peek_id);
     ui.peek_id = g_timeout_add(2500, peek_off, NULL);
 }
@@ -2046,7 +2079,9 @@ static void act_thin(gpointer p) { (void)p; set_thin(!cfg.thin); }
 void app_ui_options_changed(void)
 {
     gtk_window_set_decorated(app.win, !cfg.thin);
+    ui.peek = FALSE;
     apply_visibility();
+    fit_refresh();
     apply_volume();
 }
 
@@ -2071,7 +2106,6 @@ static void apply_size(int idx)
     int ww = gtk_widget_get_width(GTK_WIDGET(app.win)), wh = gtk_widget_get_height(GTK_WIDGET(app.win));
     int vw = gtk_widget_get_width(ui.overlay), vh = gtk_widget_get_height(ui.overlay);
     int w = ps[idx].w + MAX(0, ww - vw), h = ps[idx].h + MAX(0, wh - vh);
-    if (ui.peek && auto_bar()) h = MAX(ps[idx].h, h - gtk_widget_get_height(bar_sw));   /* barre passagère */
     gboolean clipped = FALSE;
     GdkSurface *sf = gtk_native_get_surface(GTK_NATIVE(app.win));
     GdkMonitor *mon = sf ? gdk_display_get_monitor_at_surface(gtk_widget_get_display(GTK_WIDGET(app.win)), sf) : NULL;
@@ -2509,6 +2543,9 @@ static void act_deint(gpointer p)
     if (app.pip_idx >= 0) app_apply_deinterlace(app.pip);
 }
 
+static void act_settings(gpointer p) { (void)p; settings_window_show(); }
+static void act_list(gpointer p) { (void)p; toggle_panel(); }
+
 static void act_choice(gpointer p)
 {
     int a = GPOINTER_TO_INT(p);
@@ -2560,6 +2597,8 @@ static void video_menu(double x, double y)
     char *hl = g_strdup_printf("%s%s", ui.ui_hidden ? "✓ " : "", T(S_menu_hide_ui));
     menu_add(m, hl, act_hide_ui, NULL, NULL);
     g_free(hl);
+    menu_add(m, T(S_btn_list), act_list, NULL, NULL);
+    menu_add(m, T(S_btn_settings), act_settings, NULL, NULL);
     menu_add(m, T(cfg.thin ? S_thin_off : S_menu_thin), act_thin, NULL, NULL);
     SizePreset ps[16];
     int n = parse_sizes(cfg.sizes, ps, 16);
@@ -2683,6 +2722,7 @@ static const char *CSS =
     ".chbadge.pipb { background: #eb8214; }\n"
     ".chrow { padding: 3px 6px; }\n"
     ".controls { padding: 2px 4px; }\n"
+    ".over { background: @theme_bg_color; }\n"
     ".chanlbl { font-weight: bold; margin: 0 8px; }\n"
     "button.recording { color: #e53935; }\n"
     ".banner { background: #1565c0; color: white; padding: 4px 10px; }\n"

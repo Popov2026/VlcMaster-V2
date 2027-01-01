@@ -125,6 +125,8 @@ enum Prefs {
     static var thinBorder: Bool { get { b("thin_border", false) } set { d.set(newValue, forKey: "thin_border") } }
     /** En bordure fine, barre de commandes masquée (elle revient en approchant la souris du bas). */
     static var thinBar: Bool { get { b("thin_hide_bar", true) } set { d.set(newValue, forKey: "thin_hide_bar") } }
+    /** Barre de commandes : 0 automatique, 1 toujours visible, 2 jamais (clic droit sur l'image). */
+    static var barMode: Int { get { min(2, max(0, i("control_bar", 0))) } set { d.set(newValue, forKey: "control_bar") } }
     /** Encart resté ouvert à la fermeture, et sa chaîne : rouvert au démarrage. */
     static var pipOn: Bool { get { b("pip_open", false) } set { d.set(newValue, forKey: "pip_open") } }
     static var pipSide: Bool { get { b("pip_side", false) } set { d.set(newValue, forKey: "pip_side") } }   // côte à côte
