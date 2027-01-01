@@ -15,9 +15,9 @@
 #define LOGO_KEEP  (30 * 86400)
 #define MINI_KEEP  (3 * 86400)            /* miniatures des émissions, dans ~/.cache/homerun-player/miniatures/ */
 
-typedef struct { char *url; gboolean mini; cairo_surface_t *img; void (*ready)(void); } Load;
-static GHashTable *imgs;                  /* adresse → image (NULL : illisible, plus redemandée) */
-static GHashTable *busy;                  /* adresses en cours */
+typedef struct { char *url, *key; gboolean mini; cairo_surface_t *img; void (*ready)(void); } Load;
+static GHashTable *imgs;                  /* clé (« m: » ou « l: » + adresse : tailles différentes) → image (NULL : illisible, plus redemandée) */
+static GHashTable *busy;                  /* clés en cours */
 
 /* Image réduite (box au plus, deux fois la taille affichée pour les écrans denses), en surface cairo. */
 static cairo_surface_t *decode(const char *d, gsize n, gboolean mini)
@@ -121,8 +121,9 @@ static void load_work(gpointer ud)
 static void load_done(gpointer ud)
 {
     Load *j = ud;
-    g_hash_table_remove(busy, j->url);
-    g_hash_table_insert(imgs, j->url, j->img);
+    g_hash_table_remove(busy, j->key);
+    g_hash_table_insert(imgs, j->key, j->img);
+    g_free(j->url);
     if (hr_debug)
         g_message("%s : %dx%d", j->mini ? "miniature" : "logo", j->img ? cairo_image_surface_get_width(j->img) : 0, j->img ? cairo_image_surface_get_height(j->img) : 0);
     j->ready();
@@ -137,10 +138,12 @@ static cairo_surface_t *img_get(const char *url, gboolean mini, void (*ready)(vo
         busy = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
     }
     gpointer v = NULL;
-    if (g_hash_table_lookup_extended(imgs, url, NULL, &v)) return v;
-    if (g_hash_table_size(busy) >= 4 || g_hash_table_contains(busy, url)) return NULL;
-    g_hash_table_add(busy, g_strdup(url));
+    char *key = g_strconcat(mini ? "m:" : "l:", url, NULL);
+    gboolean have = g_hash_table_lookup_extended(imgs, key, NULL, &v);
+    if (have || g_hash_table_size(busy) >= 4 || g_hash_table_contains(busy, key)) { g_free(key); return v; }
+    g_hash_table_add(busy, g_strdup(key));
     Load *j = g_new0(Load, 1);
+    j->key = key;
     j->url = g_strdup(url);
     j->ready = ready;
     j->mini = mini;

@@ -136,6 +136,7 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
   of matched channels is shown next to the *TV guide* box. Programmes from 6 h before to 4 days after now, guide downloaded
   again every 6 h.
 - **TV guide** (automatic with an HDHomeRun, about 24 h of programmes):
+  - **thumbnails**: in the channel list, a picture illustrates the programme now on air (otherwise the channel logo); a box in the settings hides them;
   - **TV guide** window as a time grid, with the "now" line, the progress of each programme, channel logos (HDHomeRun guide, or `<icon>` in an XMLTV guide) and the details (episode, duration, summary); double-click or Enter to watch; clicking a channel's number or name (left column) starts it;
   - current programme (with progress bar) under each channel in the list and in the status bar;
   - current and next programme in the HUD;

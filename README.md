@@ -135,6 +135,7 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
   reliées par `tvg-id`, sinon par leur nom (sans accents, « HD » ignoré, noms tronqués par le tuner compris) ; le nombre de chaînes
   reliées s'affiche à côté de la case *Guide TV*. Programmes de 6 h avant à 4 jours après maintenant, guide retéléchargé toutes les 6 h.
 - **Guide TV** (automatique avec un HDHomeRun, environ 24 h de programmes) :
+  - **miniatures** : dans la liste des chaînes, une image illustre l'émission en cours (à défaut, le logo de la chaîne) ; une case des paramètres les masque ;
   - fenêtre **Guide TV** en grille horaire, avec la ligne « maintenant », l'avancement de chaque émission, les logos des chaînes (guide HDHomeRun ou `<icon>` d'un guide XMLTV) et les détails (épisode, durée, résumé) ; double-clic ou Entrée pour regarder ; un clic sur le numéro ou le nom d'une chaîne (colonne de gauche) la lance ;
   - programme en cours (avec barre d'avancement) sous chaque chaîne de la liste et dans la barre d'état ;
   - émission en cours et suivante dans le HUD ;
