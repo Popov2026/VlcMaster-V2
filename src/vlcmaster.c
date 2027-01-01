@@ -82,7 +82,7 @@
 #define DEFAULT_PLAYLIST L"http://192.168.1.90/lineup.m3u"
 #endif
 #ifndef APP_VER                 /* version du player (comparée aux releases GitHub) */
-#define APP_VER  L"3.24.1"
+#define APP_VER  L"3.24.2"
 #endif
 #define INI_NAME L"HomeRunPlayer"
 #define REC_PADMAX 1800        /* marges d'enregistrement avant / après l'émission : 30 min au plus */
@@ -117,7 +117,9 @@ enum {
     IDM_RECEND = 650, IDM_RECINF, IDM_RECCH, IDM_RECDUR0 = 660, IDM_RECSTOP0 = 670,
     IDM_PIPCH = 900, IDM_PIPSWAP, IDM_PIPOFF, IDM_PIPSOUND, IDM_PIPTOGGLE, IDM_PIPSNDMAIN, IDM_PIPSNDPIP, IDM_PIPSIDE, IDM_PIPPOS0 = 910, IDM_PIPSIZE0 = 920,
     IDM_AUD0 = 930, IDM_SPU0 = 970,
-    IDM_PIPCH0 = 30000, PIPCH_MAX = 2000         /* chaînes du menu de l'encart */
+    IDM_TOPMOST = 700, IDM_VOL0 = 710,           /* clic droit sur l'image : premier plan, volume (0 à 150 % par 25) */
+    IDM_PIPCH0 = 30000, PIPCH_MAX = 2000,        /* chaînes du menu de l'encart */
+    IDM_MAINCH0 = 33000                          /* chaînes du clic droit sur l'image principale */
 };
 
 /* ------------------------------------------------------------------ */
@@ -2488,15 +2490,37 @@ static LRESULT CALLBACK HudProc(HWND h, UINT msg, WPARAM w, LPARAM l)
     return DefWindowProcW(h, msg, w, l);
 }
 
-/* Menu du clic droit sur l'image. */
+/* Menu du clic droit sur l'image : tout ce que fait la barre de commandes, qui peut être masquée. */
 static void ShowVideoMenu(int x, int y)
 {
     HMENU m = CreatePopupMenu(), a = CreatePopupMenu(), dm = CreatePopupMenu();
     PipSoundItems(m);                       /* PIP ouvert : choix de la source du son en premier */
+    {
+        wchar_t t[300]; const Channel *c = g_cur >= 0 && g_cur < g_nch ? &g_ch[g_cur] : NULL;
+        int n = swprintf(t, 64, L"%ls\t", TR(L"Changer de chaîne"));
+        if (c) {                                /* à droite : la chaîne en cours, comme dans la barre */
+            wchar_t nm[120]; swprintf(nm, 120, L"%.15ls  %.60ls", c->num, c->name);
+            for (const wchar_t *q = nm; *q && n < 296; q++) { if (*q == L'&') t[n++] = L'&'; t[n++] = *q; }
+            t[n] = 0;
+        }
+        AppendMenuW(m, MF_POPUP | (g_nvis ? 0 : MF_GRAYED), (UINT_PTR)ChMenu(IDM_MAINCH0, g_cur), t);
+    }
+    AppendMenuW(m, MF_STRING, IDC_PREV, TR(L"Chaîne précédente"));
+    AppendMenuW(m, MF_STRING, IDC_NEXT, TR(L"Chaîne suivante"));
+    AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING | (g_paused ? MF_CHECKED : 0), IDC_PAUSE, TR(L"Pause\tEspace"));
     if (g_tsOn && (g_tsPauseAt || TsDelayMs() >= 1000)) AppendMenuW(m, MF_STRING, IDM_TSLIVE, TR(L"Retour au direct\tD"));
     AppendMenuW(m, MF_STRING, IDC_STOP, TR(L"Stop\tS"));
     AppendMenuW(m, MF_STRING | (C.muted ? MF_CHECKED : 0), IDC_MUTE, TR(L"Muet\tM"));
+    {
+        HMENU vm = CreatePopupMenu(); wchar_t t[48];
+        for (int i = 6; i >= 0; i--) {
+            swprintf(t, 48, L"%d %%", i * 25);
+            AppendMenuW(vm, MF_STRING | (C.volume == i * 25 ? MF_CHECKED : 0), IDM_VOL0 + i, t);
+        }
+        swprintf(t, 48, TR(L"Volume %d %%"), C.volume);
+        AppendMenuW(m, MF_POPUP, (UINT_PTR)vm, t);
+    }
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING | (g_full ? MF_CHECKED : 0), IDC_FULL, TR(L"Plein écran\tF"));
     AppendMenuW(m, MF_STRING | (ListOn() ? MF_CHECKED : 0), IDC_CHANS, TR(L"Liste des chaînes\tL"));
@@ -2509,13 +2533,15 @@ static void ShowVideoMenu(int x, int y)
     AppendMenuW(m, MF_POPUP | (g_engine ? MF_GRAYED : 0), (UINT_PTR)dm, TR(L"Désentrelacement"));
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING, IDM_GUIDE, TR(L"Guide TV…\tG"));
-    AppendMenuW(m, MF_STRING | (g_cur < 0 ? MF_GRAYED : 0), IDC_RECBTN, RecForCh(g_cur) >= 0 ? TR(L"Arrêter l'enregistrement\tR") : TR(L"Enregistrer cette chaîne\tR"));
+    AppendMenuW(m, MF_STRING | (HudCh() < 0 ? MF_GRAYED : 0), IDC_RECBTN, RecForCh(HudCh()) >= 0 ? TR(L"Arrêter l'enregistrement\tR") : TR(L"Enregistrer cette chaîne\tR"));
+    { HMENU rm = CreatePopupMenu(); RecMenuFill(rm); AppendMenuW(m, MF_POPUP | (GetMenuItemCount(rm) ? 0 : MF_GRAYED), (UINT_PTR)rm, TR(L"Durée et arrêt des enregistrements")); }
     AppendMenuW(m, MF_STRING, IDC_RECLIST, TR(L"Enregistrements…\tE"));
     { HMENU tm = CreatePopupMenu(); TracksMenuFill(tm); AppendMenuW(m, MF_POPUP, (UINT_PTR)tm, TR(L"Langue et sous-titres")); }
-    AppendMenuW(m, MF_STRING | (g_pipOn ? MF_CHECKED : 0), IDM_PIPTOGGLE, TR(L"Image dans l'image (PIP)\tX"));
+    if (g_pipOn) { HMENU pm = CreatePopupMenu(); PipMenuFill(pm); AppendMenuW(m, MF_POPUP, (UINT_PTR)pm, TR(L"Image dans l'image (PIP)")); }
+    else AppendMenuW(m, MF_STRING, IDM_PIPTOGGLE, TR(L"Image dans l'image (PIP)\tX"));
     AppendMenuW(m, MF_STRING | (SideOn() ? MF_CHECKED : 0), IDM_PIPSIDE, TR(L"Deux images côte à côte\tJ"));
-    if (g_pipOn) AppendMenuW(m, MF_STRING | (g_fileMode ? MF_GRAYED : 0), IDM_PIPSWAP, TR(L"Inverser avec l'image principale\tW"));
     AppendMenuW(m, MF_STRING | (C.thin ? MF_CHECKED : 0), IDM_THIN, TR(L"Bordure fine\tB"));
+    AppendMenuW(m, MF_STRING | (C.topmost ? MF_CHECKED : 0), IDM_TOPMOST, TR(L"Toujours au premier plan"));
     {
         HMENU sz = CreatePopupMenu();
         SizePreset ps[16]; int n = ParseSizes(ps, 16);
@@ -2864,6 +2890,8 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
             C.aspect = id - IDM_ASPECT0; ApplyVideoOpts(); FitImageChanged(); SettingsSync(); Flash(TR(ASPECT_OPTS[C.aspect].label)); return 0;
         }
         if (id >= IDM_SIZE0 && id < IDM_SIZE0 + 16) { ApplySizePreset(id - IDM_SIZE0); return 0; }
+        if (id >= IDM_MAINCH0 && id < IDM_MAINCH0 + PIPCH_MAX) { if (id - IDM_MAINCH0 < g_nvis) PlayChannel(g_vis[id - IDM_MAINCH0]); return 0; }
+        if (id >= IDM_VOL0 && id <= IDM_VOL0 + 6) { SetVolume((id - IDM_VOL0) * 25); return 0; }
         if (RecCommand(id)) return 0;
         if (PipCommand(id)) return 0;
         if (TracksCommand(id)) return 0;
@@ -2895,6 +2923,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         case IDC_LANGBTN: { RECT r; GetWindowRect(GetDlgItem(h, IDC_LANGBTN), &r);
                             ShowTracksMenu(r.right, r.top, TPM_RIGHTALIGN | TPM_BOTTOMALIGN); break; }
         case IDC_TOPBTN: SetTopmost(Button_GetCheck(GetDlgItem(h, IDC_TOPBTN)) == BST_CHECKED); break;
+        case IDM_TOPMOST: SetTopmost(!C.topmost); break;
         case IDM_MINIMIZE: ShowWindow(h, SW_MINIMIZE); break;
         case IDM_QUIT: PostMessageW(h, WM_CLOSE, 0, 0); break;
         case IDM_PLAY: PlayChannel(g_menuCh); break;

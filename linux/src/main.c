@@ -962,6 +962,9 @@ static void set_sound(gboolean on_pip)
     if (on_pip) ac4_pip_check();
 }
 
+/* Menu d'un bouton de la barre : sur le bouton, ou à l'endroit de la souris quand la barre est masquée. */
+static GtkWidget *menu_anchor(GtkWidget *btn) { return gtk_widget_get_mapped(btn) ? btn : ui.overlay; }
+
 static void on_pip_pick(gpointer p) { app_start_pip(GPOINTER_TO_INT(p) - 1); }
 
 static void channel_chooser(GtkWidget *anchor, MenuFn fn)
@@ -1068,7 +1071,7 @@ static void on_pip_drag_end(GtkGestureDrag *g, double ox, double oy, gpointer ud
     cfg_save();
 }
 
-static void pip_change(gpointer p) { (void)p; channel_chooser(ui.btn_pip, on_pip_pick); }
+static void pip_change(gpointer p) { (void)p; channel_chooser(menu_anchor(ui.btn_pip), on_pip_pick); }
 
 static void pip_swap(gpointer p)
 {
@@ -1994,6 +1997,7 @@ static void on_motion(GtkEventControllerMotion *c, double x, double y, gpointer 
     static double lx = -1, ly = -1;
     if (ABS(x - lx) < 2 && ABS(y - ly) < 2) return;
     lx = x; ly = y;
+    menu_point(ui.overlay, x, y);
     int corner = fit_corner(x, y);
     if (corner >= 0) gtk_widget_set_cursor_from_name(ui.overlay, EDGE_CURSOR[corner]);
     else gtk_widget_set_cursor(ui.overlay, NULL);
@@ -2136,9 +2140,9 @@ static void act_size(gpointer p) { apply_size(GPOINTER_TO_INT(p) - 1); }
 #define GDK_KEY_ChannelDown_ 0x10081193
 
 static void act_guide(gpointer p) { (void)p; guide_window_show(); }
-static void act_lang(gpointer p) { (void)p; tracks_menu(ui.btn_lang, app_sound_player()); }
-static void act_rec(gpointer p) { (void)p; if (app.cur >= 0) rec_menu(ui.btn_rec, app.cur); }
-static void act_pip(gpointer p) { (void)p; pip_menu(ui.btn_pip); }
+static void act_lang(gpointer p) { (void)p; tracks_menu(menu_anchor(ui.btn_lang), app_sound_player()); }
+static void act_rec(gpointer p) { (void)p; if (app.cur >= 0) rec_menu(menu_anchor(ui.btn_rec), app.cur); }
+static void act_pip(gpointer p) { (void)p; pip_menu(menu_anchor(ui.btn_pip)); }
 static void act_full(gpointer p) { (void)p; toggle_fullscreen(); }
 
 /* ---- télécommande : choix d'une chaîne dans la liste, aux flèches ------- */
@@ -2573,19 +2577,63 @@ void app_show_about(GtkWindow *parent)
 
 static void act_about(gpointer p) { (void)p; app_show_about(app.win); }
 
+static void act_pause(gpointer p) { (void)p; toggle_pause(); }
+static void act_zap(gpointer p) { zap(GPOINTER_TO_INT(p)); }
+static void act_mute(gpointer p) { (void)p; toggle_mute(); }
+static void act_recs(gpointer p) { (void)p; recordings_window_show(); }
+static void act_keys(gpointer p) { (void)p; app_show_keys(); }
+static void act_quit(gpointer p) { (void)p; gtk_window_close(app.win); }
+static void act_play_ch(gpointer p) { app_play(GPOINTER_TO_INT(p) - 1); }
+static void act_channel(gpointer p) { (void)p; channel_chooser(ui.overlay, act_play_ch); }
+static void act_volume(gpointer p) { change_volume(GPOINTER_TO_INT(p) - 1 - cfg.volume); }
+
+static void act_volumes(gpointer p)
+{
+    (void)p;
+    GtkWidget *m = menu_new(ui.overlay);
+    for (int v = 150; v >= 0; v -= 25) {
+        char *l = g_strdup_printf("%s%d %%", v == cfg.volume ? "✓ " : "", v);
+        menu_add(m, l, act_volume, GINT_TO_POINTER(v + 1), NULL);
+        g_free(l);
+    }
+    menu_popup_at(m, menu_x, menu_y);
+}
+
+/* Libellé avec « … » (ouvre un autre menu) ou « ✓ » (en service). */
+static void menu_add_fmt(GtkWidget *m, const char *fmt, const char *label, MenuFn fn)
+{
+    char *l = g_strdup_printf(fmt, label);
+    menu_add(m, l, fn, NULL, NULL);
+    g_free(l);
+}
+
+/* Clic droit sur l'image : tout ce que fait la barre de commandes, qui peut être masquée. */
 static void video_menu(double x, double y)
 {
     menu_x = x;
     menu_y = y;
+    menu_point(ui.overlay, x, y);
+    if (hr_debug) g_message("clic droit sur l'image, barre %s", gtk_widget_get_mapped(bar_sw) ? "affichée" : "masquée");
     GtkWidget *m = menu_new(ui.overlay);
+    if (ui.nvis) menu_add_fmt(m, "%s…", T(S_pip_change), act_channel);
+    menu_add(m, T(S_km_act_chdown), act_zap, GINT_TO_POINTER(-1), NULL);
+    menu_add(m, T(S_km_act_chup), act_zap, GINT_TO_POINTER(1), NULL);
+    menu_add_separator(m);
+    if (app.cur >= 0) menu_add(m, T(S_km_act_pause), act_pause, NULL, NULL);
     if (ts_active() && (ts_paused() || ts_delay_ms() >= 1000)) menu_add(m, T(S_ts_back_live), act_live, NULL, NULL);
+    if (app.cur >= 0 && ui.playing && !app.live_paused) menu_add(m, T(S_menu_stop), act_stop, NULL, NULL);
+    menu_add_fmt(m, ui.muted ? "✓ %s" : "%s", T(S_km_act_mute), act_mute);
+    char *vl = TF(S_volume_pct, cfg.volume);
+    menu_add_fmt(m, "%s…", vl, act_volumes);
+    g_free(vl);
+    menu_add_separator(m);
     menu_add(m, T(S_btn_guide), act_guide, NULL, NULL);
-    menu_add(m, T(S_btn_lang), act_lang, NULL, NULL);
+    menu_add_fmt(m, "%s…", T(S_btn_lang), act_lang);
     if (app.cur >= 0) menu_add(m, T(S_ctx_rec), act_rec, NULL, NULL);
-    menu_add(m, T(S_btn_pip), act_pip, NULL, NULL);
+    menu_add(m, T(S_btn_recs), act_recs, NULL, NULL);
+    menu_add_fmt(m, "%s…", T(S_km_act_pip), act_pip);
     menu_add(m, T(side_shown() ? S_side_off : S_side_on), side_toggle, NULL, NULL);
     menu_add(m, T(S_btn_full), act_full, NULL, NULL);
-    if (app.cur >= 0 && ui.playing && !app.live_paused) menu_add(m, T(S_menu_stop), act_stop, NULL, NULL);
     menu_add_separator(m);
     static const int ch[2][2] = { { S_set_aspect, A_aspect }, { S_set_deint, A_deint } };
     for (int i = 0; i < 2; i++) {
@@ -2608,7 +2656,9 @@ static void video_menu(double x, double y)
         g_free(l);
     }
     menu_add_separator(m);
+    menu_add(m, T(S_keys_title), act_keys, NULL, NULL);
     menu_add(m, T(S_about_title), act_about, NULL, NULL);
+    if (cfg.thin || cfg.bar_mode == 2) menu_add(m, T(S_quit), act_quit, NULL, NULL);      /* fenêtre sans barre de titre */
     menu_popup_at(m, x, y);
 }
 

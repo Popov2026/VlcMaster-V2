@@ -225,6 +225,7 @@ void menu_add(GtkWidget *menu, const char *label, MenuFn fn, gpointer data, GDes
 void menu_add_separator(GtkWidget *menu);
 void menu_popup(GtkWidget *menu);
 void menu_popup_at(GtkWidget *menu, double x, double y);
+void menu_point(GtkWidget *anchor, double x, double y);  /* menus suivants ouverts sur anchor : à cet endroit */
 gboolean menu_any_open(void);
 void ui_links(GtkWindow *parent, const char *title, const char *head, const char *msg);
 void ui_message(GtkWindow *parent, const char *title, const char *msg);

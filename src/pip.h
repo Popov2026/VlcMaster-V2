@@ -318,8 +318,8 @@ static void PipSoundItems(HMENU m)
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
 }
 
-/* Liste des chaînes affichées (celle de l'encart est cochée). */
-static HMENU PipChMenu(void)
+/* Liste des chaînes affichées, cur cochée ; commandes à partir de id0 (IDM_PIPCH0 : encart, IDM_MAINCH0 : image principale). */
+static HMENU ChMenu(int id0, int cur)
 {
     HMENU m = CreatePopupMenu();
     for (int v = 0; v < g_nvis && v < PIPCH_MAX; v++) {
@@ -328,16 +328,16 @@ static HMENU PipChMenu(void)
         swprintf(t, 200, L"%ls  %ls", c->num, c->name);
         for (const wchar_t *q = t; *q; q++) { if (*q == L'&') e[n++] = L'&'; e[n++] = *q; }
         e[n] = 0;
-        AppendMenuW(m, MF_STRING | (g_vis[v] == g_pipCh ? MF_CHECKED : 0), IDM_PIPCH0 + v, e);
+        AppendMenuW(m, MF_STRING | (g_vis[v] == cur ? MF_CHECKED : 0), id0 + v, e);
     }
     return m;
 }
 
-static void PipMenu(int x, int y)
+/* Encart : chaîne, échange, position, taille, fermeture (clic droit sur l'encart, ou sur l'image › PIP). */
+static void PipMenuFill(HMENU m)
 {
-    HMENU m = CreatePopupMenu(), pos = CreatePopupMenu(), sz = CreatePopupMenu();
-    PipSoundItems(m);
-    AppendMenuW(m, MF_POPUP, (UINT_PTR)PipChMenu(), TR(L"Changer de chaîne"));
+    HMENU pos = CreatePopupMenu(), sz = CreatePopupMenu();
+    AppendMenuW(m, MF_POPUP, (UINT_PTR)ChMenu(IDM_PIPCH0, g_pipCh), TR(L"Changer de chaîne"));
     AppendMenuW(m, MF_STRING | (g_fileMode ? MF_GRAYED : 0), IDM_PIPSWAP, TR(L"Inverser avec l'image principale\tW"));
     AppendMenuW(m, MF_STRING | (C.pipSide ? MF_CHECKED : 0), IDM_PIPSIDE, TR(L"Deux images côte à côte\tJ"));
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
@@ -351,6 +351,13 @@ static void PipMenu(int x, int y)
     AppendMenuW(m, MF_POPUP | (C.pipSide ? MF_GRAYED : 0), (UINT_PTR)sz, TR(L"Taille"));
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING, IDM_PIPOFF, TR(L"Fermer le PIP\tX"));
+}
+
+static void PipMenu(int x, int y)
+{
+    HMENU m = CreatePopupMenu();
+    PipSoundItems(m);
+    PipMenuFill(m);
     TrackPopupMenu(m, TPM_RIGHTBUTTON, x, y, 0, g_main, NULL);
     DestroyMenu(m);
 }
@@ -452,7 +459,7 @@ static LRESULT CALLBACK PipBarProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         SetTimer(g_main, TMR_PIPBAR, 2500, NULL);
         if (z != 1) { PipZap(z ? 1 : -1); InvalidateRect(h, NULL, FALSE); return 0; }
         RECT r; GetWindowRect(h, &r);
-        HMENU m = PipChMenu();
+        HMENU m = ChMenu(IDM_PIPCH0, g_pipCh);
         TrackPopupMenu(m, TPM_LEFTBUTTON | TPM_BOTTOMALIGN, r.left + S(38), r.top, 0, g_main, NULL);
         DestroyMenu(m);
         return 0; }

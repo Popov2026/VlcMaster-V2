@@ -5,6 +5,11 @@
 The main changes in each HomeRun Player version; the number links to the full notes and the files.
 Unless stated otherwise, a change applies to Windows, Linux, macOS and Android (Windows only up to 3.7).
 
+## [3.24.2](https://github.com/Popov2026/VlcMaster-V2/releases/tag/v3.24.2) — 2027-01-02
+
+- **Right-click on the picture (Windows, Linux, macOS)**: the menu now holds every function of the control bar, so you can do without it when it is hidden: channel choice, previous and next channel, pause, mute, volume, guide, recording and its length, recordings, PiP…
+- **Linux and macOS**: with the bar hidden, menus opened from the keyboard (record, language, PiP) show up at the mouse position.
+
 ## [3.24.1](https://github.com/Popov2026/VlcMaster-V2/releases/tag/v3.24.1) — 2027-01-02
 
 - **Control bar (Windows, Linux, macOS)**: choose in ⚙ Settings › Interface between automatic, always visible, or replaced by a right-click on the picture. The picture keeps its size and place when the bar appears.

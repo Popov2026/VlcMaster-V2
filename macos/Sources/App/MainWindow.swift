@@ -1039,17 +1039,41 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         play(ch)
     }
 
-    /** Clic droit sur l'image : retour au direct, langues, plein écran, PIP. */
+    /** Clic droit sur l'image : tout ce que fait la barre de commandes, qui peut être masquée. */
     private func videoMenu() -> NSMenu {
         let m = NSMenu()
         let live = ClosureMenuItem(L("ts_live") + "  (D)", enabled: tsOn && tsClock.active()) { [weak self] in
             self?.backToLive()
         }
         m.autoenablesItems = false
+        let chg = NSMenuItem(title: L("pip_change"), action: nil, keyEquivalent: "")
+        chg.submenu = channelsMenu(checked: current) { [weak self] ch in self?.play(ch) }
+        chg.isEnabled = !channels.isEmpty
+        m.addItem(chg)
+        m.addItem(ClosureMenuItem(L("menu_prev") + "  (↑)") { [weak self] in self?.prevChannel() })
+        m.addItem(ClosureMenuItem(L("menu_next") + "  (↓)") { [weak self] in self?.nextChannel() })
+        m.addItem(.separator())
+        m.addItem(ClosureMenuItem(L("km_act_pause"), enabled: current != nil) { [weak self] in self?.togglePause() })
         m.addItem(live)
         m.addItem(ClosureMenuItem(L("km_act_stop") + "  (X)", enabled: !stopped) { [weak self] in self?.stopPlayback() })
         m.addItem(ClosureMenuItem(L("km_act_last") + "  (⌫)", enabled: !previousURL.isEmpty) { [weak self] in self?.playLast() })
+        m.addItem(ClosureMenuItem(L("menu_mute") + "  (M)", checked: muted) { [weak self] in self?.toggleMute() })
+        let vol = NSMenuItem(title: L("volume_pct", volume), action: nil, keyEquivalent: "")
+        let vm = NSMenu()
+        for v in stride(from: 200, through: 0, by: -25) {
+            vm.addItem(ClosureMenuItem("\(v) %", checked: volume == v) { [weak self] in
+                guard let self = self else { return }
+                self.changeVolume(v - self.volume)
+            })
+        }
+        vol.submenu = vm
+        m.addItem(vol)
         m.addItem(.separator())
+        m.addItem(ClosureMenuItem(L("btn_guide") + "  (G)") { [weak self] in self?.openGuide() })
+        let rec = NSMenuItem(title: L("km_act_record"), action: nil, keyEquivalent: "")
+        if let c = current { rec.submenu = recordMenu(for: c) } else { rec.isEnabled = false }
+        m.addItem(rec)
+        m.addItem(ClosureMenuItem(L("btn_recs") + "  (E)") { [weak self] in self?.openRecordings() })
         let lang = NSMenuItem(title: L("lang_title"), action: nil, keyEquivalent: "")
         lang.submenu = Tracks.menu(soundPlayer) { [weak self] name in self?.showOSD(name) }
         m.addItem(lang)
@@ -1078,7 +1102,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         dei.submenu = dm
         m.addItem(dei)
         m.addItem(.separator())
-        m.addItem(ClosureMenuItem(L("btn_pip")) { [weak self] in self?.pipClicked() })
+        let pm = NSMenuItem(title: L("pip_title"), action: nil, keyEquivalent: "")
+        pm.submenu = pipMenu()
+        m.addItem(pm)
         m.addItem(ClosureMenuItem(L("side_on") + "  (J)", checked: sideOn) { [weak self] in self?.toggleSide() })
         m.addItem(ClosureMenuItem(L("btn_full")) { [weak self] in self?.toggleFullScreen() })
         let szi = NSMenuItem(title: L("size_menu"), action: nil, keyEquivalent: "")
@@ -1273,6 +1299,15 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         selectCurrentRow()
     }
 
+    /** Menu d'un bouton de la barre : sur le bouton, ou à l'endroit de la souris quand la barre est masquée. */
+    private func popMenu(_ m: NSMenu, at b: NSButton) {
+        if b.window != nil && !b.isHiddenOrHasHiddenAncestor {
+            m.popUp(positioning: nil, at: NSPoint(x: 0, y: b.bounds.height + 4), in: b)
+        } else {
+            m.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        }
+    }
+
     @objc func recordClicked() {
         guard let ch = current else { return }
         if let r = Recorder.shared.active.first(where: { $0.url == ch.url }) {
@@ -1281,7 +1316,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
             }
             return
         }
-        recordMenu(for: ch).popUp(positioning: nil, at: NSPoint(x: 0, y: recBtn.bounds.height + 4), in: recBtn)
+        popMenu(recordMenu(for: ch), at: recBtn)
     }
 
     // MARK: langues
@@ -1290,7 +1325,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
     @objc func showLangMenu() {
         let m = Tracks.menu(soundPlayer) { [weak self] name in self?.showOSD(name) }
-        m.popUp(positioning: nil, at: NSPoint(x: 0, y: langBtn.bounds.height + 4), in: langBtn)
+        popMenu(m, at: langBtn)
     }
 
     @objc func cycleAudio() {
@@ -1510,10 +1545,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         layoutVideo()
     }
 
-    private func channelsMenu(_ pick: @escaping (Channel) -> Void) -> NSMenu {
+    private func channelsMenu(checked: Channel? = nil, _ pick: @escaping (Channel) -> Void) -> NSMenu {
         let m = NSMenu()
         for ch in channels {
-            m.addItem(ClosureMenuItem(ch.label, checked: ch.url == pipChannel?.url) { pick(ch) })
+            m.addItem(ClosureMenuItem(ch.label, checked: ch.url == (checked ?? pipChannel)?.url) { pick(ch) })
         }
         return m
     }
@@ -1565,7 +1600,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     }
 
     @objc func pipClicked() {
-        pipMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: pipBtn.bounds.height + 4), in: pipBtn)
+        popMenu(pipMenu(), at: pipBtn)
     }
 
     /**
@@ -1769,7 +1804,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     /** Taille suivante (clic, touche Z) ; ⌥-clic : la liste. */
     @objc func sizeClicked() {
         if let e = NSApp.currentEvent, e.modifierFlags.contains(.option) || e.type == .rightMouseUp {
-            sizeMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: sizeBtn.bounds.height + 4), in: sizeBtn)
+            popMenu(sizeMenu(), at: sizeBtn)
         } else {
             nextSize()
         }

@@ -330,4 +330,43 @@ g = [tuple(map(int, m)) for m in re.findall(r": (-?\d+),(-?\d+) (\d+)x(\d+)", op
 sys.exit(not (len(g) == 3 and g[1][2] > g[0][2] + 100 and g[2][0] > g[1][0] + 20 and g[2][1] > g[1][1] + 20))
 EOF
   echo "Essai de la liste, de l'encart rouvert et de la bordure fine réussi."
+
+  # ---- barre masquée : tout au clic droit sur l'image (chaîne suivante), menu Enregistrer au clavier à l'endroit de la souris
+  cat > "$XDG_CONFIG_HOME/homerun-player/settings.ini" <<EOF
+[main]
+playlist_url=http://127.0.0.1:$PORT/lineup.m3u
+last_channel=http://127.0.0.1:$PORT/stream/2.ts
+check_updates=false
+show_guide=false
+panel=false
+lang=fr
+control_bar=2
+thin_border=true
+win_w=1100
+win_h=700
+EOF
+  before=$(wc -l < "$OUT/fake_tuner.log")
+  xvfb-run -a -s "-screen 0 1280x800x24" sh -c '
+    openbox > /dev/null 2>&1 &
+    wm=$!
+    sleep 1
+    "$0" > "$1" 2>&1 &
+    pid=$!
+    sleep 10
+    eval "$(xdotool getactivewindow getwindowgeometry --shell)"
+    shot() { ffmpeg -loglevel error -y -f x11grab -video_size 1280x800 -i "$DISPLAY" -frames:v 1 "$1" || true; }
+    xdotool mousemove $((X + 500)) $((Y + 60)); sleep 0.5; xdotool click 3; sleep 1.5
+    shot "$2"
+    xdotool mousemove $((X + 500)) $((Y + 155)); sleep 0.5; xdotool click 1; sleep 4      # 3e ligne : chaîne suivante
+    xdotool mousemove $((X + 400)) $((Y + 200)); sleep 0.3; xdotool mousemove $((X + 410)) $((Y + 210)); sleep 0.5
+    xdotool key r; sleep 1.5
+    shot "$3"
+    kill $pid; wait $pid || true
+    kill $wm
+  ' "$BIN" "$OUT/clic.log" "$OUT/clic1.png" "$OUT/clic2.png"
+  cat "$OUT/clic.log"
+  tail -n +$((before + 1)) "$OUT/fake_tuner.log"
+  grep -q "clic droit sur l'image, barre masquée" "$OUT/clic.log" || { echo "ÉCHEC clic droit : pas de menu, ou barre visible"; exit 1; }
+  tail -n +$((before + 1)) "$OUT/fake_tuner.log" | grep -q "/stream/1.ts" || { echo "ÉCHEC clic droit : chaîne suivante"; exit 1; }
+  echo "Essai du clic droit réussi."
 fi

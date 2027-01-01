@@ -5,6 +5,11 @@
 L'essentiel de chaque version de HomeRun Player ; le numéro mène aux notes complètes et aux fichiers.
 Sans autre précision, une nouveauté concerne Windows, Linux, macOS et Android (Windows seul jusqu'à la 3.7).
 
+## [3.24.2](https://github.com/Popov2026/VlcMaster-V2/releases/tag/v3.24.2) — 02/01/2027
+
+- **Clic droit sur l'image (Windows, Linux, macOS)** : le menu contient maintenant toutes les fonctions de la barre de commandes, pour s'en passer complètement quand elle est masquée : choix de la chaîne, chaîne précédente et suivante, pause, muet, volume, guide, enregistrement et sa durée, enregistrements, PIP…
+- **Linux et macOS** : barre masquée, les menus ouverts au clavier (enregistrer, langue, PIP) s'affichent à l'endroit de la souris.
+
 ## [3.24.1](https://github.com/Popov2026/VlcMaster-V2/releases/tag/v3.24.1) — 02/01/2027
 
 - **Barre de commandes (Windows, Linux, macOS)** : au choix dans ⚙ Paramètres › Interface, automatique, toujours visible, ou remplacée par le clic droit sur l'image. L'image garde sa taille et sa place quand la barre apparaît.

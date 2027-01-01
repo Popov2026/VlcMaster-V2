@@ -42,7 +42,7 @@ Features and texts follow the Windows version (`src/`) and the Android version (
   when the picture format, the list or the border change.  HUD (I) shown for 3 s on each channel, adjustable duration (0 = never).
   With the thin border, the window edges still work with the mouse, dragging the picture moves the window, and the control
   bar hides (it comes back when the mouse nears the bottom; option in ⚙ › Interface).  Narrow window: the bar's buttons
-  turn into icons.  Right-click the picture: aspect ratio and deinterlacing.
+  turn into icons.  Right-click the picture: every function of the bar, aspect ratio and deinterlacing.
   **Control bar** to choose (⚙ › Interface): automatic (hidden in full screen, back near the bottom of the picture),
   always visible, or hidden (right-click the picture, thin-border window).  It appears over the picture, which does
   not move.
@@ -150,7 +150,7 @@ The same as on Windows (`?` or F1 shows them):
 | R · E | Record · Recordings window |
 | B | Thin border / normal window |
 | T | Next preset size |
-| Right-click the picture | Menu (back to live, stop, aspect ratio, deinterlacing, thin border, sizes…) |
+| Right-click the picture | Menu with every function of the bar (channels, volume, pause, guide, recording, language, PiP, sizes, aspect ratio, settings…) |
 | Right-click a channel | Watch / record / inset / rename / hide |
 | F2 · Alt+↑ / Alt+↓ | In ⚙ Settings › Channels: rename · move the selected channel up / down |
 
