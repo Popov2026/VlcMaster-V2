@@ -34,6 +34,7 @@ static const char *const STRINGS[S_COUNT][6] = {
     { "Arrêter la lecture  (S)", "Stop playback  (S)", "Detener la reproducción  (S)", "Wiedergabe stoppen  (S)", "Ferma la riproduzione  (S)", "Parar a reprodução  (S)" },   /* menu_stop */
     { "Bordure fine  (B pour revenir)", "Thin border  (B to go back)", "Borde fino  (B para volver)", "Schmaler Rahmen  (B zum Zurückkehren)", "Bordo sottile  (B per tornare)", "Borda fina  (B para voltar)" },   /* thin_on */
     { "Fenêtre normale", "Normal window", "Ventana normal", "Normales Fenster", "Finestra normale", "Janela normal" },   /* thin_off */
+    { "Barre de commandes", "Control bar", "Barra de controles", "Bedienleiste", "Barra comandi", "Barra de comandos" },   /* set_bar */
     { "En bordure fine, barre de commandes masquée (survol du bas)", "With thin border, hide the control bar (hover at the bottom)", "Con borde fino, ocultar la barra de controles (pasar por abajo)", "Bei schmalem Rahmen Bedienleiste ausblenden (unten zeigen)", "Con bordo sottile, nascondi la barra comandi (passaggio in basso)", "Com borda fina, ocultar a barra de comandos (passar em baixo)" },   /* set_thin_bar */
     { "Masquer l'interface  (H)", "Hide the interface  (H)", "Ocultar la interfaz  (H)", "Oberfläche ausblenden  (H)", "Nascondi l'interfaccia  (H)", "Ocultar a interface  (H)" },   /* menu_hide_ui */
     { "Bordure fine : fenêtre sans barre de titre  (B)", "Thin border: window without title bar  (B)", "Borde fino: ventana sin barra de título  (B)", "Schmaler Rahmen: Fenster ohne Titelleiste  (B)", "Bordo sottile: finestra senza barra del titolo  (B)", "Borda fina: janela sem barra de título  (B)" },   /* menu_thin */
@@ -354,6 +355,14 @@ static const char *const ARRAYS_T[A_COUNT][6][8] = {
         { "Quello del sistema (automatico)", "24 ore (20:30)", "12 ore (8:30 PM)", NULL },
         { "O do sistema (automático)", "24 horas (20:30)", "12 horas (8:30 PM)", NULL },
     },
+    {   /* barmode_labels */
+        { "Automatique (masquée en plein écran)", "Toujours visible", "Masquée : clic droit sur l'image", NULL },
+        { "Automatic (hidden in full screen)", "Always visible", "Hidden: right-click the picture", NULL },
+        { "Automática (oculta en pantalla completa)", "Siempre visible", "Oculta: clic derecho en la imagen", NULL },
+        { "Automatisch (im Vollbild ausgeblendet)", "Immer sichtbar", "Ausgeblendet: Rechtsklick auf das Bild", NULL },
+        { "Automatica (nascosta a schermo intero)", "Sempre visibile", "Nascosta: clic destro sull'immagine", NULL },
+        { "Automática (oculta em ecrã inteiro)", "Sempre visível", "Oculta: clique direito na imagem", NULL },
+    },
     {   /* days_labels */
         { "Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", NULL },
         { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", NULL },
@@ -385,6 +394,7 @@ static const char *const VALUES_T[A_COUNT][8] = {
     { "off", "yadif", "yadif2x", "bob", "linear", "blend", NULL },   /* deint_labels */
     { "", "16:9", "4:3", "16:10", "21:9", "235:100", NULL },   /* aspect_labels */
     { "0", "1", "2", NULL },   /* timefmt_labels */
+    { "0", "1", "2", NULL },   /* barmode_labels */
     { "0", "1", "2", "3", "4", "5", "6", NULL },   /* days_labels */
     { "0", "1", "2", "3", "4", "5", "6", NULL },   /* days_short_labels */
     { "", "fr", "en", "es", "de", "it", "pt", NULL },   /* lang_labels */

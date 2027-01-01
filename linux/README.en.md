@@ -43,6 +43,9 @@ Features and texts follow the Windows version (`src/`) and the Android version (
   With the thin border, the window edges still work with the mouse, dragging the picture moves the window, and the control
   bar hides (it comes back when the mouse nears the bottom; option in ⚙ › Interface).  Narrow window: the bar's buttons
   turn into icons.  Right-click the picture: aspect ratio and deinterlacing.
+  **Control bar** to choose (⚙ › Interface): automatic (hidden in full screen, back near the bottom of the picture),
+  always visible, or hidden (right-click the picture, thin-border window).  It appears over the picture, which does
+  not move.
 - **PiP inset**: if left open, it is reopened at startup on its channel; in the list, the **TV** and **PIP** marks show both
   channels, with ♪ on the one you hear.  Each channel also shows how far its current programme has got.
 - **HDHomeRun discovery**: ⚙ Settings › "Find HDHomeRun" broadcasts SiliconDust's discovery request (UDP,

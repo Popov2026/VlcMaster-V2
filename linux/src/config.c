@@ -75,6 +75,7 @@ void cfg_load(void)
     cfg.autoplay = get_b(k, "autoplay", TRUE);
     cfg.thin = get_b(k, "thin_border", FALSE);
     cfg.thin_bar = get_b(k, "thin_hide_bar", TRUE);
+    cfg.bar_mode = CLAMP(get_i(k, "control_bar", 0), 0, 2);
     cfg.pip_on = get_b(k, "pip_open", FALSE);
     cfg.pip_side = get_b(k, "pip_side", FALSE);
     cfg.pip_last = get_s(k, "pip_channel", "");
@@ -140,6 +141,7 @@ void cfg_save(void)
     g_key_file_set_boolean(k, GROUP, "autoplay", cfg.autoplay);
     g_key_file_set_boolean(k, GROUP, "thin_border", cfg.thin);
     g_key_file_set_boolean(k, GROUP, "thin_hide_bar", cfg.thin_bar);
+    g_key_file_set_integer(k, GROUP, "control_bar", cfg.bar_mode);
     g_key_file_set_boolean(k, GROUP, "pip_open", cfg.pip_on);
     g_key_file_set_boolean(k, GROUP, "pip_side", cfg.pip_side);
     g_key_file_set_string(k, GROUP, "pip_channel", cfg.pip_last);

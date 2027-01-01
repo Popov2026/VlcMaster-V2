@@ -1,0 +1,79 @@
+# Compile HomeRun Player pour Windows (src/, res/), vérifie qu'il démarre et fabrique le zip.
+# L'exe signé doit venir d'ici, pas d'un PC : SignPath vérifie qu'il sort bien de ce dépôt.
+# La signature sera ajoutée après « Zip » quand SignPath Foundation aura accepté le projet ; d'ici là, rien
+# n'est joint aux releases par ce workflow.
+name: Windows
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "src/**"
+      - "res/**"
+      - "build.bat"
+      - "package_win.py"
+      - ".github/workflows/windows.yml"
+  pull_request:
+    paths:
+      - "src/**"
+      - "res/**"
+      - "build.bat"
+      - "package_win.py"
+      - ".github/workflows/windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: MinGW-w64 (UCRT)
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc
+
+      - name: Compilation
+        shell: msys2 {0}
+        run: |
+          gcc --version | head -1
+          cmd //c build.bat
+          test -f build/HomeRunPlayer.exe
+          # seulement des DLL de Windows : rien du compilateur ne doit manquer chez l'utilisateur
+          objdump -p build/HomeRunPlayer.exe | grep "DLL Name" | sort
+          ! objdump -p build/HomeRunPlayer.exe | grep -iE "DLL Name: (lib|msys)"
+
+      - name: Version et démarrage
+        shell: pwsh
+        run: |
+          $v = (Get-Item build\HomeRunPlayer.exe).VersionInfo
+          "$($v.ProductName) $($v.ProductVersion)"
+          if ($v.ProductName -ne "HomeRun Player" -or -not $v.ProductVersion) { throw "informations de version absentes" }
+          "VERSION=$($v.ProductVersion)" >> $env:GITHUB_ENV
+          New-Item -ItemType Directory essai | Out-Null
+          Copy-Item build\HomeRunPlayer.exe essai
+          $p = Start-Process essai\HomeRunPlayer.exe -PassThru
+          Start-Sleep 8; $p.Refresh()
+          if ($p.HasExited) { throw "l'appli s'est arrêtée (code $($p.ExitCode))" }
+          "fenêtre : $($p.MainWindowTitle) ; répond : $($p.Responding)"
+          if (-not $p.Responding) { throw "l'appli ne répond pas" }
+          $p.Kill()
+
+      - name: Zip
+        shell: pwsh
+        run: |
+          python -X utf8 package_win.py $env:VERSION
+          if ($LASTEXITCODE) { exit 1 }
+          Get-FileHash build\HomeRunPlayer.exe, "build\HomeRunPlayer-$env:VERSION-win64.zip" | Format-List
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HomeRunPlayer-win64
+          path: |
+            build/HomeRunPlayer.exe
+            build/HomeRunPlayer-*-win64.zip
+          if-no-files-found: error

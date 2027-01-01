@@ -49,6 +49,7 @@ S = {
 "menu_stop": ["Arrêter la lecture  (S)", "Stop playback  (S)", "Detener la reproducción  (S)", "Wiedergabe stoppen  (S)", "Ferma la riproduzione  (S)", "Parar a reprodução  (S)"],
 "thin_on": ["Bordure fine  (B pour revenir)", "Thin border  (B to go back)", "Borde fino  (B para volver)", "Schmaler Rahmen  (B zum Zurückkehren)", "Bordo sottile  (B per tornare)", "Borda fina  (B para voltar)"],
 "thin_off": ["Fenêtre normale", "Normal window", "Ventana normal", "Normales Fenster", "Finestra normale", "Janela normal"],
+"set_bar": ["Barre de commandes", "Control bar", "Barra de controles", "Bedienleiste", "Barra comandi", "Barra de comandos"],
 "set_thin_bar": ["En bordure fine, barre de commandes masquée (survol du bas)", "With thin border, hide the control bar (hover at the bottom)", "Con borde fino, ocultar la barra de controles (pasar por abajo)", "Bei schmalem Rahmen Bedienleiste ausblenden (unten zeigen)", "Con bordo sottile, nascondi la barra comandi (passaggio in basso)", "Com borda fina, ocultar a barra de comandos (passar em baixo)"],
 "menu_hide_ui": ["Masquer l'interface  (H)", "Hide the interface  (H)", "Ocultar la interfaz  (H)", "Oberfläche ausblenden  (H)", "Nascondi l'interfaccia  (H)", "Ocultar a interface  (H)"],
 "menu_thin": ["Bordure fine : fenêtre sans barre de titre  (B)", "Thin border: window without title bar  (B)", "Borde fino: ventana sin barra de título  (B)", "Schmaler Rahmen: Fenster ohne Titelleiste  (B)", "Bordo sottile: finestra senza barra del titolo  (B)", "Borda fina: janela sem barra de título  (B)"],
@@ -239,6 +240,13 @@ ARRAYS = {
     ["Wie im System (automatisch)", "24 Stunden (20:30)", "12 Stunden (8:30 PM)"],
     ["Quello del sistema (automatico)", "24 ore (20:30)", "12 ore (8:30 PM)"],
     ["O do sistema (automático)", "24 horas (20:30)", "12 horas (8:30 PM)"]],
+"barmode_labels": [
+    ["Automatique (masquée en plein écran)", "Toujours visible", "Masquée : clic droit sur l'image"],
+    ["Automatic (hidden in full screen)", "Always visible", "Hidden: right-click the picture"],
+    ["Automática (oculta en pantalla completa)", "Siempre visible", "Oculta: clic derecho en la imagen"],
+    ["Automatisch (im Vollbild ausgeblendet)", "Immer sichtbar", "Ausgeblendet: Rechtsklick auf das Bild"],
+    ["Automatica (nascosta a schermo intero)", "Sempre visibile", "Nascosta: clic destro sull'immagine"],
+    ["Automática (oculta em ecrã inteiro)", "Sempre visível", "Oculta: clique direito na imagem"]],
 "days_labels": [
     ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"],
     ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
@@ -263,6 +271,7 @@ ARRAY_VALUES = {
 "aspect_values": ["", "16:9", "4:3", "16:10", "21:9", "235:100"],
 "lang_values": ["", "fr", "en", "es", "de", "it", "pt"],
 "timefmt_values": ["0", "1", "2"],
+"barmode_values": ["0", "1", "2"],
 "days_values": ["0", "1", "2", "3", "4", "5", "6"],
 "days_short_values": ["0", "1", "2", "3", "4", "5", "6"],
 }

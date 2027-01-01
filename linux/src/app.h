@@ -58,6 +58,7 @@ typedef struct {
     gboolean autoplay;                           /* lancer la lecture au démarrage (dernière chaîne ou première de la liste) */
     gboolean thin;                               /* bordure fine : fenêtre sans barre de titre (B) */
     gboolean thin_bar;                           /* en bordure fine, barre de commandes masquée (survol du bas) */
+    int bar_mode;                                /* barre : 0 automatique, 1 toujours visible, 2 jamais (clic droit) */
     gboolean pip_side;                           /* deux images côte à côte au lieu de l'encart (J) */
     gboolean pip_on;                             /* encart ouvert : rouvert au démarrage sur pip_last */
     char *pip_last;

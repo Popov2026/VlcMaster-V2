@@ -29,6 +29,9 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
   glissant l'image, la barre de commandes se masque et revient en approchant la souris du bas (option ⚙ › Interface) ; **▣ Taille** (bouton ou Z = taille suivante, ⌥-clic ou clic droit sur l'image = liste) :
   l'image prend exactement une taille prédéfinie, en pixels de l'écran (`1080p, 720p, 480p, 240p` par défaut, ou
   `1280x720`…, ⚙ › Interface), dans la limite de l'écran (message « limitée par l'écran »).
+  **Barre de commandes** au choix (⚙ › Interface) : automatique (masquée en plein écran, de retour près du bas de
+  l'image), toujours visible, ou masquée (clic droit sur l'image, fenêtre en bordure fine). Elle apparaît par-dessus
+  l'image, qui ne bouge pas, et seulement si la souris est sur la fenêtre.
   Tirer un **coin ou un bord de l'image** (le curseur se change en flèches), ou un bord de la fenêtre, règle sa taille en gardant les proportions de l'image affichée ;
   la fenêtre ainsi ajustée le reste quand le format de l'image, la liste ou le cadre changent. Fenêtre étroite : les boutons de la barre passent en icônes. **H** masque la
   liste et la barre (H ou C les fait revenir).

@@ -88,10 +88,11 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
   Dolby **AC-4**, which VLC cannot decode (picture without sound):
   - **why a separate ffmpeg**: decoding Dolby AC-4 requires a paid Dolby licence; if HomeRun Player built in this
     decoder, it could not stay free. The app therefore contains none: AC-4 is decoded by **ffmpeg**, a separate
-    program that is only installed when you ask for it;
-  - the **Download ffmpeg AC-4 and enable** button installs `ffmpeg.exe` (built from [librempeg](https://github.com/librempeg/librempeg),
-    which contains an AC-4 decoder, by the `ffmpeg-ac4.yml` workflow; AGPL v3 licence, source in `SOURCE.txt`) into `ffmpeg-ac4\`
-    next to `HomeRunPlayer.ini`, after checking its SHA-256 fingerprint;
+    program that is only used if you turn the option on;
+  - on Windows, `ffmpeg.exe` (built from [librempeg](https://github.com/librempeg/librempeg), which contains an AC-4 decoder, by the
+    `ffmpeg-ac4.yml` workflow; AGPL v3 licence, source in `SOURCE.txt`) **comes in the zip**, in the `ffmpeg-ac4-3\` folder, which must
+    stay next to `HomeRunPlayer.exe`: just tick the box. The app downloads no program; if you took the exe alone, the
+    **ffmpeg AC-4 download page…** button opens the page in your browser and tells you where to extract the file;
   - a channel where VLC plays no audio track (picture present) is detected after 4 s, remembered, then played through ffmpeg:
     picture copied as it is, sound converted to AC-3, served to libVLC by a small local server;
   - without the option, a message explains how to get the sound; unticking the box goes back to VLC alone;
@@ -99,7 +100,7 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
   - no time-shift pause on these channels; log of the last relay:
     `%TEMP%\HomeRunPlayer-ffmpeg.log`. The librempeg AC-4 decoder is not an official Dolby decoder.
   - **logs** (*AC-4 logs…* button): `%TEMP%\HomeRunPlayer-ac4.log` (tracks seen, relay, ffmpeg start, bytes relayed,
-    exit code, libVLC events, download) and `%TEMP%\HomeRunPlayer-ffmpeg.log` (ffmpeg in verbose mode);
+    exit code, libVLC events) and `%TEMP%\HomeRunPlayer-ffmpeg.log` (ffmpeg in verbose mode);
     *Send to the developer…* button: puts the end of both logs into `HomeRunPlayer-log.txt` and opens an e-mail to
     contact.popovradio@gmail.com; the file to attach is shown in its folder, and nothing is sent without you;
     if the relay fails, the picture shows the exact ffmpeg error;
@@ -160,6 +161,7 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
 - **HUD** over the picture: channel number and name, status and resolution, time, volume bar (mute, >100 %). It shows when zapping, changing volume, on every action, or with the I key; its duration is set in Settings (0 = off).
 - **Window matching the picture's shape**: grab a corner or an edge of the picture with the mouse (the pointer turns into resize arrows as soon as you hover them, even over the inset) to set the window size; it always keeps the proportions of the picture shown, with no black bars. Dragging the window edges does the same. When a channel with another format comes up (4:3 after 16:9…), or when the list is shown or hidden, the window adjusts itself. On Windows, Linux and macOS; a preset size (▣ Size button) goes back to a fixed size.
 - **Thin border**: window without a title bar, 2 px edge; move it by dragging the picture and resize it from the edges. The control bar can hide and come back on hover.
+- **Control bar**, your choice (Settings › Interface): *automatic* (hidden in full screen, it comes back when the mouse nears the bottom of the picture), *always visible*, or *hidden*: it never appears, everything goes through a right-click on the picture, and the window switches to the thin border. The picture keeps its size and place when the bar appears.
 - **Adaptive control bar**: when the window is narrow (small size, thin border), buttons turn into icons instead of disappearing; Size, Record, Settings and zapping always stay reachable.
 - **Hidden interface** (H): nothing but the picture; H, L or a right-click brings everything back.
 - **▣ Size button**: sets the picture to a preset size (by default 1080p, 720p, 480p, 240p, or `1280x720`…, defined in Settings). A click moves to the next one, the arrow opens the list.
@@ -270,11 +272,13 @@ build.bat
 
 Result: `build\HomeRunPlayer.exe` (standalone, statically linked executable).
 
+The [`windows.yml`](.github/workflows/windows.yml) workflow runs the same build on GitHub.
+
 ## ⚖️ Licence, signing and privacy
 
 HomeRun Player is free software under the **[GPL v3](LICENSE)**: you may use, study, modify and redistribute it; a modified
 version that you distribute must stay under the same licence, with its source code.
-The `ffmpeg` used for AC-4 sound is a separate program, under the AGPL v3.
+The `ffmpeg` supplied next to it is a separate program, under the AGPL v3.
 
 - [Code signing policy](https://popov2026.github.io/VlcMaster-V2/#code-signing-policy)
 - [Privacy](https://popov2026.github.io/VlcMaster-V2/#privacy)

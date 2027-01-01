@@ -3,9 +3,10 @@
  *
  * Les chaînes ATSC 3.0 (États-Unis) diffusent le son en Dolby AC-4, que VLC 3 ne sait pas décoder :
  * l'image passe, le son reste muet.  Option « Son ATSC 3.0 » (⚙ Paramètres › Moteur) :
- *  - le bouton télécharge ffmpeg-ac4-win64.zip (ffmpeg compilé depuis librempeg, qui contient un
- *    décodeur AC-4 ; workflow .github/workflows/ffmpeg-ac4.yml), vérifie son SHA-256 et installe
- *    ffmpeg.exe dans « ffmpeg-ac4\ » à côté de HomeRunPlayer.ini ;
+ *  - ffmpeg.exe (compilé depuis librempeg, qui contient un décodeur AC-4 ; workflow
+ *    .github/workflows/ffmpeg-ac4.yml) est fourni dans le zip de la version, dossier « ffmpeg-ac4-3\ » à côté
+ *    de HomeRunPlayer.exe (package_win.py).  L'appli ne télécharge ni n'installe aucun programme : sans ce
+ *    dossier, le bouton ouvre la page de ffmpeg dans le navigateur et indique où le mettre ;
  *  - une chaîne dont VLC ne trouve aucune piste son lisible (image présente) est notée dans l'INI
  *    ([AC4]) puis relue par un relais : ffmpeg lit le flux du tuner, garde l'image telle quelle et
  *    convertit le son en AC-3 ; un petit serveur HTTP local (127.0.0.1) passe le résultat à libVLC ;
@@ -15,17 +16,16 @@
  * Journaux (⚙ Paramètres › Moteur › Journaux AC-4) :
  *  - %TEMP%\HomeRunPlayer-ac4.log : ce que fait l'appli (détection et pistes vues, adresse du relais,
  *    connexions de libVLC, lancement de ffmpeg et sa ligne de commande, octets relayés, fin et code de sortie,
- *    événements de libVLC pendant le relais, téléchargement) ;
+ *    événements de libVLC pendant le relais) ;
  *  - %TEMP%\HomeRunPlayer-ffmpeg.log : la sortie de ffmpeg en mode détaillé (-loglevel level+verbose,
  *    statistiques toutes les 10 s), chaque lancement précédé d'un en-tête.
  * Si la lecture par le relais échoue, l'image affiche la dernière erreur utile de ffmpeg.
  */
 
-#define AC4_ZIP_URL  L"https://github.com/Popov2026/VlcMaster-V2/releases/download/ffmpeg-ac4-3/ffmpeg-ac4-win64.zip"
-#define AC4_ZIP_SHA  "ed47789fe4a4638e3e15af2fea9a0257a986a0714b357675f376065b9e292a5b"   /* zip du workflow ffmpeg-ac4.yml (exécution 53036356509, fréquence du son par aasrc) */
+#define AC4_DIR   L"ffmpeg-ac4-3"              /* -3 : conversion du son allégée */
+#define AC4_PAGE  L"https://github.com/Popov2026/VlcMaster-V2/releases/tag/ffmpeg-ac4-3"
 
 static wchar_t  g_acDir[MAX_PATH];           /* dossier de ffmpeg.exe */
-static int      g_acBusy;                    /* téléchargement en cours */
 static SOCKET   g_acLsn = INVALID_SOCKET;
 static int      g_acPort;
 static HANDLE   g_acJob;
@@ -115,10 +115,22 @@ static int Ac4FailText(const Ac4Relay *r, wchar_t *o, int cap)
     return 1;
 }
 
+/* ffmpeg.exe est-il là ?  Cherché à côté de l'exe (zip de la version), puis à côté de HomeRunPlayer.ini
+   (dossier de l'utilisateur, ou ffmpeg installé par une version précédente).  Thread principal. */
 static int Ac4Installed(void)
 {
-    wchar_t p[MAX_PATH]; swprintf(p, MAX_PATH, L"%ls\\ffmpeg.exe", g_acDir);
-    return GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES;
+    wchar_t ini[MAX_PATH]; wcscpy(ini, g_ini);
+    wchar_t *s = wcsrchr(ini, L'\\'); if (s) *s = 0;
+    const wchar_t *base[2] = { g_exedir, ini };
+    for (int i = 0; i < 2; i++) {
+        wchar_t d[MAX_PATH], p[MAX_PATH];
+        swprintf(d, MAX_PATH, L"%ls\\" AC4_DIR, base[i]);
+        swprintf(p, MAX_PATH, L"%ls\\ffmpeg.exe", d);
+        int has = GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES;
+        if ((has || i) && wcscmp(d, g_acDir)) wcscpy(g_acDir, d);     /* absent partout : dossier à remplir */
+        if (has) return 1;
+    }
+    return 0;
 }
 
 /* Chaînes repérées comme AC-4 (clé de l'URL), gardées dans l'INI. */
@@ -215,7 +227,7 @@ static HANDLE Ac4SpawnEx(const char *src, Ac4Relay *r, long gen, HANDLE *proc)
     si.dwFlags = STARTF_USESTDHANDLES;
     si.hStdInput = nul; si.hStdOutput = wr; si.hStdError = lg != INVALID_HANDLE_VALUE ? lg : nul;
     PROCESS_INFORMATION pi;
-    BOOL ok = CreateProcessW(NULL, cmd, NULL, NULL, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED, NULL, g_acDir, &si, &pi);
+    BOOL ok = CreateProcessW(NULL, cmd, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, g_acDir, &si, &pi);
     CloseHandle(wr);
     if (lg != INVALID_HANDLE_VALUE) CloseHandle(lg);
     if (nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
@@ -229,7 +241,7 @@ static HANDLE Ac4SpawnEx(const char *src, Ac4Relay *r, long gen, HANDLE *proc)
     { char c8[2400]; Ac4Log("ffmpeg lancé, pid %lu : %s", pi.dwProcessId, Ac4U8(cmd, c8, sizeof c8)); }
     if (g_acJob) AssignProcessToJobObject(g_acJob, pi.hProcess);
     if (r) { WIN32_FILE_ATTRIBUTE_DATA fa; if (GetFileAttributesExW(g_acFfLog, GetFileExInfoStandard, &fa)) r->ffPos = ((long long)fa.nFileSizeHigh << 32) | fa.nFileSizeLow; }
-    ResumeThread(pi.hThread); CloseHandle(pi.hThread);
+    CloseHandle(pi.hThread);
     if (!r) { *proc = pi.hProcess; return rd; }
     EnterCriticalSection(&g_acCs);
     if (gen != r->gen) {                               /* ne pas toucher à celui de la nouvelle chaîne */
@@ -559,130 +571,17 @@ static void PipAc4(void)
     else Ac4Unplayable();
 }
 
-/* ------------------------------------------------------------------ */
-/* Téléchargement de ffmpeg-ac4-win64.zip                              */
-/* ------------------------------------------------------------------ */
-typedef struct { wchar_t err[256]; size_t size; } Ac4DlResult;
-
-static int Sha256Hex(const void *data, size_t len, char *hex)
-{
-    BCRYPT_ALG_HANDLE alg;
-    unsigned char h[32];
-    if (BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA256_ALGORITHM, NULL, 0)) return 0;
-    BCRYPT_HASH_HANDLE hh;
-    int ok = !BCryptCreateHash(alg, &hh, NULL, 0, NULL, 0, 0);
-    if (ok) {
-        ok = !BCryptHashData(hh, (PUCHAR)data, (ULONG)len, 0) && !BCryptFinishHash(hh, h, 32, 0);
-        BCryptDestroyHash(hh);
-    }
-    BCryptCloseAlgorithmProvider(alg, 0);
-    if (ok) for (int i = 0; i < 32; i++) sprintf(hex + 2 * i, "%02x", h[i]);
-    return ok;
-}
-
-/* Contenu du fichier « name » d'une archive zip (alloué), ou NULL. */
-static char *ZipGet(const unsigned char *b, size_t len, const char *name, size_t *outlen)
-{
-    if (len < 22) return NULL;
-    size_t e = len - 22, stop = len > 65557 ? len - 65557 : 0;
-    while (e > stop && Le32(b + e) != 0x06054b50) e--;
-    if (Le32(b + e) != 0x06054b50) return NULL;
-    unsigned nent = Le16(b + e + 10);
-    size_t cd = Le32(b + e + 16), nl0 = strlen(name);
-    for (unsigned i = 0; i < nent && cd + 46 <= len; i++) {
-        const unsigned char *c = b + cd;
-        if (Le32(c) != 0x02014b50) break;
-        unsigned nl = Le16(c + 28), xl = Le16(c + 30), cl = Le16(c + 32);
-        if (nl == nl0 && cd + 46 + nl <= len && !_strnicmp((const char *)c + 46, name, nl)) {
-            unsigned meth = Le16(c + 10);
-            size_t csz = Le32(c + 20), usz = Le32(c + 24), loc = Le32(c + 42);
-            if (loc + 30 > len || Le32(b + loc) != 0x04034b50) return NULL;
-            size_t data = loc + 30 + Le16(b + loc + 26) + Le16(b + loc + 28);
-            if (data + csz > len || usz > ((size_t)256 << 20)) return NULL;
-            char *o = (char *)malloc(usz + 1);
-            if (!o) return NULL;
-            if (meth == 0 && csz == usz) memcpy(o, b + data, usz);
-            else if (meth != 8 || Inflate(b + data, csz, (unsigned char *)o, usz) != (long long)usz) { free(o); return NULL; }
-            *outlen = usz;
-            return o;
-        }
-        cd += 46 + nl + xl + cl;
-    }
-    return NULL;
-}
-
-static int WriteAll(const wchar_t *path, const void *p, size_t n)
-{
-    HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
-    if (f == INVALID_HANDLE_VALUE) return 0;
-    DWORD w = 0; BOOL ok = WriteFile(f, p, (DWORD)n, &w, NULL) && w == n;
-    CloseHandle(f);
-    return ok;
-}
-
-static DWORD WINAPI Ac4DlThread(LPVOID pv)
-{
-    (void)pv;
-    Ac4DlResult *r = (Ac4DlResult *)calloc(1, sizeof *r);
-    if (!r) return 0;
-    size_t len = 0;
-    Ac4Log("téléchargement de ffmpeg AC-4 : %ls", AC4_ZIP_URL);
-    char *buf = ReadHttpEx(AC4_ZIP_URL, &len, r->err, (size_t)128 << 20);
-    { char e8[600]; Ac4Log("  reçu %zu octets%s%s", len, buf ? "" : ", erreur : ", buf ? "" : Ac4U8(r->err, e8, sizeof e8)); }
-    if (buf) {
-        char hex[65] = "";
-        if (!AC4_ZIP_SHA[0] || !Sha256Hex(buf, len, hex) || _stricmp(hex, AC4_ZIP_SHA))
-            swprintf(r->err, 256, TR(L"fichier téléchargé non conforme (empreinte SHA-256 différente)"));
-        else {
-            static const char *files[3] = { "ffmpeg.exe", "LICENSE.txt", "SOURCE.txt" };
-            CreateDirectoryW(g_acDir, NULL);
-            for (int i = 0; i < 3 && !r->err[0]; i++) {
-                size_t n = 0;
-                char *f = ZipGet((const unsigned char *)buf, len, files[i], &n);
-                wchar_t p[MAX_PATH], wn[32]; Utf8ToW(files[i], wn, 32);
-                swprintf(p, MAX_PATH, L"%ls\\%ls.part", g_acDir, wn);
-                if (!f || !WriteAll(p, f, n)) swprintf(r->err, 256, TR(L"impossible d'installer %ls dans %ls"), wn, g_acDir);
-                else {
-                    wchar_t q[MAX_PATH]; swprintf(q, MAX_PATH, L"%ls\\%ls", g_acDir, wn);
-                    if (!MoveFileExW(p, q, MOVEFILE_REPLACE_EXISTING)) swprintf(r->err, 256, TR(L"impossible d'installer %ls dans %ls"), wn, g_acDir);
-                    if (!i) r->size = n;
-                }
-                free(f);
-            }
-        }
-        free(buf);
-    }
-    { char e8[600]; Ac4Log("  installation : %s", r->err[0] ? Ac4U8(r->err, e8, sizeof e8) : "réussie"); }
-    PostMessageW(g_main, WM_APP_AC4DL, 0, (LPARAM)r);
-    return 0;
-}
-
 static void Ac4SettingsInfo(void);
 
-/* Bouton « Télécharger ffmpeg AC-4 et activer ». */
-static void Ac4Download(void)
+/* ffmpeg absent, ou bouton des paramètres : où le prendre et où le mettre.  La page s'ouvre dans le
+   navigateur ; l'appli n'installe rien elle-même. */
+static void Ac4GetFfmpeg(void)
 {
-    if (g_acBusy) return;
-    g_acBusy = 1;
-    Ac4SettingsInfo();
-    HANDLE t = CreateThread(NULL, 0, Ac4DlThread, NULL, 0, NULL);
-    if (t) CloseHandle(t); else { g_acBusy = 0; Ac4SettingsInfo(); }
-}
-
-static void OnAc4Dl(Ac4DlResult *r)
-{
-    g_acBusy = 0;
-    if (!r->err[0]) {
-        C.ac4 = 1; SaveConfig();
-        /* chaîne AC-4 en cours : elle reprend tout de suite avec le son */
-        if (!g_fileMode && g_cur >= 0 && g_cur < g_nch && Ac4Known(g_ch[g_cur].key) && (g_playing || g_paused)) RequestPlayCur();
-        PipAc4();
-    } else {
-        wchar_t m[400]; swprintf(m, 400, TR(L"Téléchargement de ffmpeg AC-4 impossible : %ls"), r->err);
-        MessageBoxW(g_set ? g_set : g_main, m, APP_NAME, MB_ICONWARNING);
-    }
-    Ac4SettingsInfo();
-    free(r);
+    wchar_t m[1200];
+    Ac4Installed();                          /* g_acDir à jour */
+    swprintf(m, 1200, TR(L"ffmpeg est fourni dans le zip de HomeRun Player, dans le dossier ffmpeg-ac4-3, à garder à côté de HomeRunPlayer.exe.\n\nPour le prendre à part :\n1. téléchargez ffmpeg-ac4-win64.zip sur la page qui va s'ouvrir ;\n2. extrayez son contenu dans ce dossier :\n%ls\n3. revenez ici et cochez la case.\n\nOuvrir la page ?"), g_acDir);
+    if (MessageBoxW(g_set ? g_set : g_main, m, APP_NAME, MB_OKCANCEL | MB_ICONINFORMATION) == IDOK)
+        ShellExecuteW(g_set ? g_set : g_main, L"open", AC4_PAGE, NULL, NULL, SW_SHOWNORMAL);
 }
 
 /* Prépare le dossier et le « job » (ffmpeg arrêté avec l'appli). */
@@ -701,9 +600,7 @@ static void Ac4Init(void)
               wchar_t o[MAX_PATH + 8]; swprintf(o, MAX_PATH + 8, L"%ls.old", p); MoveFileExW(p, o, MOVEFILE_REPLACE_EXISTING);
           }
       } }
-    wcscpy(g_acDir, g_ini);
-    wchar_t *s = wcsrchr(g_acDir, L'\\');
-    if (s) wcscpy(s + 1, L"ffmpeg-ac4-3"); else wcscpy(g_acDir, L"ffmpeg-ac4-3");   /* -3 : conversion du son allégée */
+    Ac4Installed();                          /* g_acDir */
     { char d8[600]; wchar_t fe[MAX_PATH]; swprintf(fe, MAX_PATH, L"%ls\\ffmpeg.exe", g_acDir);
       WIN32_FILE_ATTRIBUTE_DATA fa; int has = GetFileAttributesExW(fe, GetFileExInfoStandard, &fa);
       Ac4Log("=== HomeRun Player %ls — option son AC-4 %s ; ffmpeg %s (%s, %lu octets)", APP_VER, C.ac4 ? "ACTIVÉE" : "désactivée",
@@ -728,11 +625,7 @@ static void Ac4SettingsInfo(void)
     if (!g_set || !U.ac4Chk) return;
     int inst = Ac4Installed();
     Button_SetCheck(U.ac4Chk, C.ac4 && inst ? BST_CHECKED : BST_UNCHECKED);
-    EnableWindow(U.ac4Dl, !g_acBusy);
-    SetWindowTextW(U.ac4Dl, inst ? TR(L"Retélécharger ffmpeg AC-4") : TR(L"Télécharger ffmpeg AC-4 et activer"));
-    wchar_t t[600];
-    if (g_acBusy) swprintf(t, 600, TR(L"Téléchargement de ffmpeg AC-4…"));
-    else if (inst) swprintf(t, 600, TR(L"ffmpeg AC-4 installé. Une chaîne dont VLC ne lit pas le son passe par ffmpeg, qui convertit le son en AC-3."));
-    else swprintf(t, 600, TR(L"VLC ne décode pas le son AC-4 des chaînes ATSC 3.0 (muettes). Le bouton installe ffmpeg (librempeg, licence AGPL), qui convertit ce son en AC-3."));
-    SetWindowTextW(U.ac4Info, t);
+    SetWindowTextW(U.ac4Info, inst
+        ? TR(L"ffmpeg AC-4 installé. Une chaîne dont VLC ne lit pas le son passe par ffmpeg, qui convertit le son en AC-3.")
+        : TR(L"VLC ne décode pas le son AC-4 des chaînes ATSC 3.0 (muettes). ffmpeg (librempeg, licence AGPL) convertit ce son en AC-3. Il est fourni dans le zip de HomeRun Player, mais absent ici."));
 }

@@ -5,6 +5,13 @@
 L'essentiel de chaque version de HomeRun Player ; le numéro mène aux notes complètes et aux fichiers.
 Sans autre précision, une nouveauté concerne Windows, Linux, macOS et Android (Windows seul jusqu'à la 3.7).
 
+## [3.24.1](https://github.com/Popov2026/VlcMaster-V2/releases/tag/v3.24.1) — 02/01/2027
+
+- **Barre de commandes (Windows, Linux, macOS)** : au choix dans ⚙ Paramètres › Interface, automatique, toujours visible, ou remplacée par le clic droit sur l'image. L'image garde sa taille et sa place quand la barre apparaît.
+- **macOS et Linux** : en plein écran, la barre ne sort plus au moindre mouvement de la souris, seulement près du bas de l'image ; sous macOS, un mouvement sur un autre écran ne la fait plus apparaître.
+- **Son AC-4 (Windows)** : FFmpeg est fourni dans le zip, dossier `ffmpeg-ac4-3` à garder à côté de l'exe ; l'appli ne télécharge plus de programme, ce qui pouvait alerter les antivirus. Un FFmpeg déjà installé par la 3.24 continue de servir.
+- **Logiciel libre** : HomeRun Player est maintenant sous licence GPL v3.
+
 ## [3.24](https://github.com/Popov2026/VlcMaster-V2/releases/tag/v3.24) — 31/12/2026
 
 - **Son AC-4 direct (Android, option)** : sur les boîtiers dont la sortie audio accepte l'AC-4, le son de l'image principale part sans conversion et le boîtier ou la télé le décode. Presque plus de charge pour le processeur ; en cas d'échec, l'appli revient à la conversion. Pas encore essayé avec un vrai son AC-4.

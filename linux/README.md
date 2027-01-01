@@ -44,6 +44,9 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
   En bordure fine, les bords de la fenêtre restent utilisables à la souris, glisser l'image la déplace, et la barre de
   commandes se masque (elle revient en approchant la souris du bas ; option ⚙ › Interface).  Fenêtre étroite : les
   boutons de la barre passent en icônes.  Clic droit sur l'image : format d'image et désentrelacement.
+  **Barre de commandes** au choix (⚙ › Interface) : automatique (masquée en plein écran, de retour près du bas de
+  l'image), toujours visible, ou masquée (clic droit sur l'image, fenêtre en bordure fine).  Elle apparaît par-dessus
+  l'image, qui ne bouge pas.
 - **Encart PIP** : laissé ouvert, il est rouvert au démarrage sur sa chaîne ; dans la liste, les repères **TV** et **PIP**
   montrent les deux chaînes, ♪ celle dont on entend le son.
 - **Détection du HDHomeRun** : ⚙ Paramètres › « Détecter le HDHomeRun » diffuse la requête de découverte de

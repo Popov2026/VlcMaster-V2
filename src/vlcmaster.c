@@ -71,7 +71,6 @@
 #include <mmsystem.h>
 #include <mmdeviceapi.h>
 #include <audiopolicy.h>
-#include <bcrypt.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -83,7 +82,7 @@
 #define DEFAULT_PLAYLIST L"http://192.168.1.90/lineup.m3u"
 #endif
 #ifndef APP_VER                 /* version du player (comparée aux releases GitHub) */
-#define APP_VER  L"3.24"
+#define APP_VER  L"3.24.1"
 #endif
 #define INI_NAME L"HomeRunPlayer"
 #define REC_PADMAX 1800        /* marges d'enregistrement avant / après l'émission : 30 min au plus */
@@ -91,7 +90,7 @@
 /* ------------------------------------------------------------------ */
 /* Identifiants                                                        */
 /* ------------------------------------------------------------------ */
-enum { WM_APP_VLCREADY = WM_APP + 1, WM_APP_VLCEVENT, WM_APP_PLAYLIST, WM_APP_WORKERDONE, WM_APP_GUIDE, WM_APP_REC, WM_APP_PIPEVENT, WM_APP_TUNER, WM_APP_SCAN, WM_APP_UPD, WM_APP_DISC, WM_APP_AC4DL };
+enum { WM_APP_VLCREADY = WM_APP + 1, WM_APP_VLCEVENT, WM_APP_PLAYLIST, WM_APP_WORKERDONE, WM_APP_GUIDE, WM_APP_REC, WM_APP_PIPEVENT, WM_APP_TUNER, WM_APP_SCAN, WM_APP_UPD, WM_APP_DISC };
 enum { TMR_FS = 1, TMR_DIGITS, TMR_RETRY, TMR_REPLAY, TMR_FORCEQUIT, TMR_FLASH, TMR_SIZE, TMR_HUD, TMR_GUIDE, TMR_MINUTE, TMR_REC, TMR_MPC, TMR_PIPRETRY, TMR_PIPAC4, TMR_TRACKS, TMR_UPDCHECK, TMR_SCHED, TMR_TS, TMR_AC4, TMR_ACLOST, TMR_NAV, TMR_PAD, TMR_KM, TMR_PIPBAR };
 
 enum {
@@ -110,7 +109,7 @@ enum {
     IDS_ENGINE, IDS_MPCPATH, IDS_MPCBROWSE, IDS_TAB, IDS_LANG, IDS_PIPPOS, IDS_PIPSIZE, IDS_PIPSIZESPIN, IDS_SCAN, IDS_TUNERPAGE, IDS_UPDCHK, IDS_UPDNOW, IDS_TIMESHIFT, IDS_VLCDL, IDS_DETECT,
     IDS_PLSEL, IDS_PLNAME, IDS_EPG, IDS_EPGBROWSE,
     IDS_AC4, IDS_AC4DL, IDS_TIMEFMT, IDS_AC4LOG, IDS_AC4SEND,
-    IDS_KMLV, IDS_KMSET, IDS_KMCLR, IDS_KMRST, IDS_ABOUT,
+    IDS_KMLV, IDS_KMSET, IDS_KMCLR, IDS_KMRST, IDS_ABOUT, IDS_BARMODE,
 
     IDM_PLAY = 300, IDM_RENAME, IDM_HIDE, IDM_SHOWWEB,
     IDM_ASPECT0 = 400, IDM_DEINT0 = 450,
@@ -189,6 +188,7 @@ static struct {
     int ac4;                                 /* son AC-4 des chaînes ATSC 3.0 par ffmpeg (ac4.h) */
     wchar_t group[64]; int showWeb;          /* filtre de la liste : groupe choisi (vide = tous), liens web */
     int topmost, resume, autoplay, showlist;
+    int barMode;                                      /* barre : 0 automatique, 1 toujours visible, 2 jamais (clic droit) */
     int thin, thinHideBar, sizeIdx, hudSecs, fitWin;   /* fitWin : fenêtre ajustée à l'image (fitwin.h) */
     int guide; RECT guiderc;
     wchar_t recdir[MAX_PATH]; int recPre, recPost; RECT recrc;   /* marges avant / après l'émission (s) */
@@ -268,7 +268,7 @@ static struct {
     HWND lblRec, recdir, recBr, lblPre, pre, preSp, lblMargin, margin, marginSp;
     HWND lblVlc, vlcdir, vlcBr, vlcInfo, vlcDl;
     HWND lblEng, engine, lblMpc, mpcPath, mpcBr;
-    HWND tab, lblLang, lang, lblTime, timeFmt;
+    HWND tab, lblLang, lang, lblTime, timeFmt, lblBar, barMode;
     HWND lblPipPos, pipPos, lblPipSize, pipSize, pipSizeSp;
     HWND tunerInfo, scanBtn, tunerPage, scanInfo;
     HWND updChk, updNow, updInfo;
@@ -489,6 +489,7 @@ static void LoadConfig(void)
     C.showlist = IniInt(L"Interface", L"ListeChaines", 1) != 0;
     C.thin     = IniInt(L"Interface", L"BordureFine", 0) != 0;
     C.thinHideBar = IniInt(L"Interface", L"BarreAutoMasquee", 1) != 0;
+    C.barMode  = Clamp(IniInt(L"Interface", L"Barre", 0), 0, 2);
     C.fitWin   = IniInt(L"Interface", L"FenetreAjustee", 0) != 0;
     C.sizeIdx  = IniInt(L"Fenetres", L"TailleIdx", -1);
     C.hudSecs  = Clamp(IniInt(L"Interface", L"HudSecondes", 3), 0, 60);
@@ -575,6 +576,7 @@ static void SaveConfig(void)
     IniPutInt(L"Interface", L"ListeChaines", C.showlist);
     IniPutInt(L"Interface", L"BordureFine", C.thin);
     IniPutInt(L"Interface", L"BarreAutoMasquee", C.thinHideBar);
+    IniPutInt(L"Interface", L"Barre", C.barMode);
     IniPutInt(L"Interface", L"FenetreAjustee", C.fitWin);
     IniPutInt(L"Fenetres", L"TailleIdx", C.sizeIdx);
     IniPutInt(L"Interface", L"HudSecondes", C.hudSecs);
@@ -1726,13 +1728,15 @@ static DWORD MainStyle(void)
 
 static int ThinFrame(void) { return C.thin && !g_full; }
 static int ThinB(void)     { return ThinFrame() ? S(2) : 0; }       /* liseré visible */
-static int AutoBar(void)   { return g_full || g_uiHidden || (C.thin && C.thinHideBar); }
+/* Barre absente de la mise en page : masquée, ou montrée au survol par-dessus l'image, qui ne bouge pas. */
+static int AutoBar(void)   { return g_uiHidden || (C.barMode != 1 && (C.barMode == 2 || g_full || (C.thin && C.thinHideBar))); }
+static int BarOver(void)   { return AutoBar() && g_fsBar; }
 static int ListOn(void)    { return C.showlist && !g_uiHidden; }
 
 /* Active le minuteur qui fait apparaître la barre au survol (plein écran, bordure fine). */
 static void UpdateAutoBar(void)
 {
-    if (AutoBar()) SetTimer(g_main, TMR_FS, 200, NULL);
+    if (AutoBar() && C.barMode != 2) SetTimer(g_main, TMR_FS, 200, NULL);
     else { KillTimer(g_main, TMR_FS); g_fsBar = 0; }
 }
 
@@ -2009,6 +2013,14 @@ static RECT SideCell(int right)
     return r;
 }
 
+/* Bas de la fenêtre h (image principale, ou encart en côte à côte) laissé à la barre passagère : découpé, pas redimensionné. */
+static void BarClip(HWND h, int on)
+{
+    RECT r, m; GetWindowRect(h, &r); GetClientRect(g_main, &m);
+    POINT p = { 0, m.bottom - ThinB() - S(46) }; ClientToScreen(g_main, &p);
+    SetWindowRgn(h, on && p.y < r.bottom ? CreateRectRgn(0, 0, r.right - r.left, p.y > r.top ? p.y - r.top : 0) : NULL, TRUE);
+}
+
 /* Mise en page de la fenêtre principale : bandeau, image, liste, barre de commandes (libellés courts ou
    boutons masqués si la place manque). */
 static void LayoutMain(void)
@@ -2018,6 +2030,7 @@ static void LayoutMain(void)
     int W = rc.right - 2 * b, H = rc.bottom - 2 * b;
     int showBar = !AutoBar() || g_fsBar;
     int barH = showBar ? S(46) : 0;
+    int imgH = BarOver() ? H : H - barH;   /* barre passagère : l'image garde sa place, la barre la recouvre */
     int listW = ((ListOn() && !g_full) || g_nav) ? S(240) : 0;
     if (listW > W / 2) listW = W / 2;
 
@@ -2025,7 +2038,7 @@ static void LayoutMain(void)
 
     HDWP d = BeginDeferWindowPos(24);
     if (g_banner) d = DeferWindowPos(d, g_banner, NULL, b, b, W, banH, SWP_NOZORDER | SWP_NOACTIVATE | (banH ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
-    SetRect(&g_area, b, b + banH, b + W - listW, b + H - barH);
+    SetRect(&g_area, b, b + banH, b + W - listW, b + imgH);
     RECT hr = g_area; if (SideOn()) hr = SideCell(0);      /* côte à côte : moitié gauche */
     d = DeferWindowPos(d, g_host, NULL, hr.left, hr.top, hr.right - hr.left, hr.bottom - hr.top, SWP_NOZORDER | SWP_NOACTIVATE);
     int plH = (listW && PlCount() >= 2) ? S(32) : 0;   /* menu des playlists au-dessus de la liste */
@@ -2081,6 +2094,8 @@ static void LayoutMain(void)
     d = DeferWindowPos(d, g_status, NULL, xl + S(6), by, xr - xl - S(6), bh,
                        SWP_NOZORDER | SWP_NOACTIVATE | (sv ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
     EndDeferWindowPos(d);
+    static int over;
+    if (BarOver() || over) { over = BarOver(); BarClip(g_host, over); if (g_pipOn) PipPlace(); }
     InvalidateRect(g_main, NULL, TRUE);
 }
 
@@ -3013,7 +3028,6 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
     case WM_APP_TUNER: OnTuner((TunerInfo *)l); return 0;
     case WM_APP_UPD: OnUpd((UpdInfo *)l); return 0;
     case WM_APP_DISC: OnDisc((DiscResult *)l); return 0;
-    case WM_APP_AC4DL: OnAc4Dl((Ac4DlResult *)l); return 0;
     case WM_APP_SCAN: OnScan(w, l); return 0;
     case WM_COPYDATA:
         if (g_engine && l) { MpcOnCopyData((const COPYDATASTRUCT *)l); return TRUE; }
@@ -3149,7 +3163,8 @@ static int LayoutSettings(int W, int H, BOOL apply)
     P(U.resume, x, y, lw, rh);   y += rh;
     P(U.autoplay, x, y, lw, rh); y += rh;
     P(U.showlist, x, y, lw, rh); y += rh;
-    P(U.thin, x, y, lw, rh);     y += rh;
+    P(U.thin, x, y, lw, rh);     y += rh + SS(2);
+    ROW(U.lblBar, U.barMode, SS(300), 1);
     P(U.thinbar, x, y, lw, rh);  y += rh + SS(6);
     P(U.lblSizes, x, y + (rh - lh) / 2, labw + SS(110), lh);
     P(U.sizes, x + labw + SS(110) + g, y, lw - labw - SS(110) - g, rh); y += rh + sp;
@@ -3325,7 +3340,8 @@ static void SettingsSync(void)
     Button_SetCheck(U.showlist, C.showlist ? BST_CHECKED : BST_UNCHECKED);
     Button_SetCheck(U.thin, C.thin ? BST_CHECKED : BST_UNCHECKED);
     Button_SetCheck(U.thinbar, C.thinHideBar ? BST_CHECKED : BST_UNCHECKED);
-    EnableWindow(U.thinbar, C.thin);
+    SendMessageW(U.barMode, CB_SETCURSEL, (WPARAM)C.barMode, 0);
+    EnableWindow(U.thinbar, C.thin && !C.barMode);
     SendMessageW(U.hudSp, UDM_SETPOS32, 0, C.hudSecs);
     Button_SetCheck(U.guideChk, C.guide ? BST_CHECKED : BST_UNCHECKED);
     SetWindowTextW(U.guideInfo, g_gdInfo);
@@ -3447,6 +3463,10 @@ static void CreateSettingsControls(HWND h)
     U.autoplay = Mk(h, WC_BUTTONW, TR(L"Lancer la lecture automatiquement"), BS_AUTOCHECKBOX | WS_TABSTOP, 0, IDS_AUTOPLAY);
     U.showlist = Mk(h, WC_BUTTONW, TR(L"Afficher la liste des chaînes à côté de l'image"), BS_AUTOCHECKBOX | WS_TABSTOP, 0, IDS_SHOWLIST);
     U.thin     = Mk(h, WC_BUTTONW, TR(L"Bordure fine : fenêtre sans barre de titre  (B)"), BS_AUTOCHECKBOX | WS_TABSTOP, 0, IDS_THIN);
+    U.lblBar   = Mk(h, WC_STATICW, TR(L"Barre de commandes"), SS_LEFT, 0, -1);
+    U.barMode  = Mk(h, WC_COMBOBOXW, NULL, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 0, IDS_BARMODE);
+    { static const wchar_t *bm[3] = { L"Automatique (masquée en plein écran)", L"Toujours visible", L"Masquée : clic droit sur l'image" };
+      for (int i = 0; i < 3; i++) SendMessageW(U.barMode, CB_ADDSTRING, 0, (LPARAM)TR(bm[i])); }
     U.thinbar  = Mk(h, WC_BUTTONW, TR(L"En bordure fine, barre de commandes masquée (survol du bas)"), BS_AUTOCHECKBOX | WS_TABSTOP, 0, IDS_THINBAR);
     U.lblSizes = Mk(h, WC_STATICW, TR(L"Tailles du bouton « Taille » (image) :"), SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, 0, -1);
     U.sizes    = Mk(h, WC_EDITW, L"", ES_AUTOHSCROLL | WS_TABSTOP, WS_EX_CLIENTEDGE, IDS_SIZES);
@@ -3498,7 +3518,7 @@ static void CreateSettingsControls(HWND h)
     U.vlcDl   = Mk(h, WC_BUTTONW, TR(L"Télécharger VLC (gratuit)…"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_VLCDL);
     U.ac4Chk  = Mk(h, WC_BUTTONW, TR(L"Son des chaînes ATSC 3.0 (AC-4, États-Unis) : conversion par ffmpeg"), BS_AUTOCHECKBOX | WS_TABSTOP, 0, IDS_AC4);
     U.ac4Info = Mk(h, WC_STATICW, L"", SS_LEFT | SS_NOPREFIX, 0, -1);
-    U.ac4Dl   = Mk(h, WC_BUTTONW, TR(L"Télécharger ffmpeg AC-4 et activer"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_AC4DL);
+    U.ac4Dl   = Mk(h, WC_BUTTONW, TR(L"Page de téléchargement de ffmpeg AC-4…"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_AC4DL);
     U.ac4Logs = Mk(h, WC_BUTTONW, TR(L"Journaux AC-4…"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_AC4LOG);
     U.ac4Send = Mk(h, WC_BUTTONW, TR(L"Envoyer au développeur…"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_AC4SEND);
     U.vlcInfo = Mk(h, WC_STATICW, L"", SS_LEFT | SS_NOPREFIX, 0, -1);
@@ -3613,6 +3633,13 @@ static LRESULT SettingsNotify(NMHDR *nh)
     return 0;
 }
 
+/* Option AC-4 changée, ou ffmpeg mis en place : relit les chaînes AC-4 affichées. */
+static void Ac4Replay(void)
+{
+    if (!g_fileMode && g_cur >= 0 && g_cur < g_nch && Ac4Known(g_ch[g_cur].key) && (g_playing || g_paused)) RequestPlayCur();
+    if (g_pipOn && PipHasSound() && g_pipCh < g_nch && Ac4Known(g_ch[g_pipCh].key)) PipRequest(0);
+}
+
 /* Commandes de la fenêtre Paramètres (chaque réglage est appliqué immédiatement). */
 static void SettingsCommand(HWND h, int id, int code)
 {
@@ -3697,13 +3724,12 @@ static void SettingsCommand(HWND h, int id, int code)
     case IDS_AUTOPLAY: C.autoplay = Button_GetCheck(U.autoplay) == BST_CHECKED; break;
     case IDS_VLCDL: OpenVlcDownload(g_set); break;
     case IDS_AC4:
-        if (Button_GetCheck(U.ac4Chk) == BST_CHECKED && !Ac4Installed()) { Button_SetCheck(U.ac4Chk, BST_UNCHECKED); Ac4Download(); break; }
+        if (Button_GetCheck(U.ac4Chk) == BST_CHECKED && !Ac4Installed()) { Button_SetCheck(U.ac4Chk, BST_UNCHECKED); Ac4GetFfmpeg(); break; }
         C.ac4 = Button_GetCheck(U.ac4Chk) == BST_CHECKED; SaveConfig();
-        if (!g_fileMode && g_cur >= 0 && g_cur < g_nch && Ac4Known(g_ch[g_cur].key) && (g_playing || g_paused)) RequestPlayCur();
-        if (g_pipOn && PipHasSound() && g_pipCh < g_nch && Ac4Known(g_ch[g_pipCh].key)) PipRequest(0);
+        Ac4Replay();
         Ac4SettingsInfo();
         break;
-    case IDS_AC4DL: Ac4Download(); break;
+    case IDS_AC4DL: Ac4GetFfmpeg(); break;
     case IDS_AC4LOG: {                          /* ouvre les journaux du relais AC-4 (bloc-notes ou éditeur par défaut) */
         int any = 0;
         const wchar_t *f[2] = { g_acLog, g_acFfLog };
@@ -3731,6 +3757,15 @@ static void SettingsCommand(HWND h, int id, int code)
         }
         break;
     case IDS_THIN:     SetThin(Button_GetCheck(U.thin) == BST_CHECKED); break;
+    case IDS_BARMODE:
+        if (code == CBN_SELCHANGE) {
+            C.barMode = (int)SendMessageW(U.barMode, CB_GETCURSEL, 0, 0);
+            g_fsBar = 0;
+            UpdateAutoBar(); LayoutMain(); FitApply();
+            if (C.barMode == 2) SetThin(1);          /* barre remplacée par le clic droit : fenêtre sans bordure */
+            SettingsSync();
+        }
+        break;
     case IDS_THINBAR:
         C.thinHideBar = Button_GetCheck(U.thinbar) == BST_CHECKED;
         UpdateAutoBar(); LayoutMain();
@@ -3896,6 +3931,13 @@ static void SettingsCommand(HWND h, int id, int code)
 static LRESULT CALLBACK SettingsProc(HWND h, UINT msg, WPARAM w, LPARAM l)
 {
     switch (msg) {
+    case WM_ACTIVATE:                         /* retour de l'explorateur : ffmpeg vient peut-être d'être mis en place */
+        if (LOWORD(w) != WA_INACTIVE && U.ac4Chk) {
+            int was = Button_GetCheck(U.ac4Chk) == BST_CHECKED;
+            Ac4SettingsInfo();
+            if (!was && Button_GetCheck(U.ac4Chk) == BST_CHECKED) Ac4Replay();
+        }
+        break;
     case WM_CREATE:
         g_set = h;
         g_sdpi = GetDpiForWindow(h);
@@ -4087,10 +4129,6 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmd, int show)
     BannerCreate(h);
     TsCreate(h);                      /* pastille du différé */
     Ac4Init();                        /* son AC-4 : dossier de ffmpeg, job */
-    if (C.ac4 && !Ac4Installed()) {   /* option active, ffmpeg absent ou ancien (ffmpeg-ac4-1 sans filtres de conversion) */
-        Ac4Log("option active mais ffmpeg AC-4 absent de %ls : téléchargement automatique", g_acDir);
-        Ac4Download();
-    }
     SchedLoad();
     SetTimer(h, TMR_SCHED, 5000, NULL);       /* enregistrements programmés (marges à 5 s près) */
     SetTimer(h, TMR_UPDCHECK, 4000, NULL);   /* nouvelle version ? (si activé) */

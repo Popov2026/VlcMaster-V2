@@ -126,7 +126,6 @@ static void FitImageChanged(void)
 static void FitSized(void)
 {
     RECT hc = { 0, 0, g_area.right - g_area.left, g_area.bottom - g_area.top };
-    if (AutoBar() && g_fsBar) hc.bottom += S(46);
     C.fitWin = !IsZoomed(g_main) && abs((int)(hc.right / FitAr() + 0.5) - hc.bottom) <= 2;
     g_fitV = hc.right;
 }

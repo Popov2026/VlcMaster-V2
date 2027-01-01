@@ -66,6 +66,7 @@ static int   g_pdArm, g_pdOn;
 static POINT g_pdFrom, g_pdOrg;               /* souris et encart au début (écran) */
 static void  PipBarPlace(void);
 
+static void BarClip(HWND h, int on);
 static void PipPlaceBox(void);
 /* Encart et sa barre de chaînes (suivent fenêtre, plein écran, bordure fine). */
 static void PipPlace(void)
@@ -88,10 +89,13 @@ static void PipPlaceBox(void)
         int cw = c.right - c.left, ch = c.bottom - c.top;
         SetWindowPos(g_pip, HWND_TOP, c.left - sb, c.top - sb, cw + 2 * sb, ch + 2 * sb, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         SetWindowPos(g_pipVid, NULL, sb, sb, cw, ch, SWP_NOZORDER | SWP_NOACTIVATE);
+        BarClip(g_pip, BarOver());
         if (g_engine) Mpc2Fit();
         if (g_hud && IsWindowVisible(g_hud)) SetWindowPos(g_hud, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         return;
     }
+    SetWindowRgn(g_pip, NULL, TRUE);
+    if (BarOver()) r.bottom -= S(46);                   /* au-dessus de la barre passagère */
     if (g_pdOn) return;                                 /* tenu par la souris : placé quand on le lâche */
     int W = r.right - r.left, H = r.bottom - r.top, m = S(14), b = S(3);
     int w = W * C.pipSize / 100;
