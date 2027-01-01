@@ -270,6 +270,15 @@ build.bat
 
 Result: `build\HomeRunPlayer.exe` (standalone, statically linked executable).
 
+## ⚖️ Licence, signing and privacy
+
+HomeRun Player is free software under the **[GPL v3](LICENSE)**: you may use, study, modify and redistribute it; a modified
+version that you distribute must stay under the same licence, with its source code.
+The `ffmpeg` used for AC-4 sound is a separate program, under the AGPL v3.
+
+- [Code signing policy](https://popov2026.github.io/VlcMaster-V2/#code-signing-policy)
+- [Privacy](https://popov2026.github.io/VlcMaster-V2/#privacy)
+
 ## 📂 Layout
 
 - `src/vlcmaster.c`: application (window, playback, settings, playlist).
