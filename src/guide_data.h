@@ -154,7 +154,7 @@ static double JGetN(const JV *o, const char *k) { const JV *v = JGet(o, k); retu
 /* ------------------------------------------------------------------ */
 /* Programmes                                                          */
 /* ------------------------------------------------------------------ */
-typedef struct { long long st, en; wchar_t *title, *ep, *syn; } Prog;
+typedef struct { long long st, en; wchar_t *title, *ep, *syn; char *img; } Prog;   /* img : adresse de l'image, ou NULL */
 typedef struct {
     wchar_t num[16]; wchar_t name[64];
     char id[64]; wchar_t key[4][48];          /* XMLTV : identifiant et noms normalisés (NormKey) */
@@ -216,7 +216,7 @@ static void FreeGuide(GuideCh *g, int n)
 {
     if (!g) return;
     for (int i = 0; i < n; i++) {
-        for (int j = 0; j < g[i].n; j++) { free(g[i].p[j].title); free(g[i].p[j].ep); free(g[i].p[j].syn); }
+        for (int j = 0; j < g[i].n; j++) { free(g[i].p[j].title); free(g[i].p[j].ep); free(g[i].p[j].syn); free(g[i].p[j].img); }
         free(g[i].p);
     }
     free(g);
@@ -267,6 +267,8 @@ static void MergeGuide(GuideResult *r, const JV *arr)
                 char b[512]; snprintf(b, sizeof b, "%s (%s)", et, en_); q->ep = WDup8(b);
             } else q->ep = WDup8(et ? et : en_);
             q->syn = WDup8(JGetS(p, "Synopsis"));
+            const char *im = JGetS(p, "ImageURL");
+            q->img = im && im[0] && strlen(im) < 256 ? _strdup(im) : NULL;
             if (en > r->maxEnd) r->maxEnd = en;
         }
     }

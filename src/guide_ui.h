@@ -157,7 +157,7 @@ static void GridPaint(HDC dc, int W, int H)
         RECT nr = { S(8), y, S(44), y + rh - 1 }; DrawTextW(dc, num, -1, &nr, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
         SetTextColor(dc, cTxt);
         const GuideCh *g = GuideForCh(ci);
-        if (g && g->logo[0]) LogoDraw(dc, g->logo, S(52), y + S(7), S(56), rh - S(15));
+        if (g && g->logo[0]) LogoDraw(dc, g->logo, 0, S(52), y + S(7), S(56), rh - S(15));
         RECT mr = { S(g_gdLogos ? 116 : 54), y, nw - S(6), y + rh - 1 }; DrawTextW(dc, name, -1, &mr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
 
         int any = 0;

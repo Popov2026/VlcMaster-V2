@@ -307,6 +307,8 @@ long long guide_merge(Guide *g, const JVal *arr)
             pr->title = xstrdup(json_str(p, "Title") ? json_str(p, "Title") : "");
             pr->episode = ep;
             pr->synopsis = syn && *syn ? xstrdup(syn) : NULL;
+            const char *im = json_str(p, "ImageURL");
+            pr->image = im && *im ? xstrdup(im) : NULL;
             if (en > max_e) max_e = en;
         }
     }
@@ -322,6 +324,7 @@ void guide_free(Guide *g)
             free(c->p[j].title);
             free(c->p[j].episode);
             free(c->p[j].synopsis);
+            free(c->p[j].image);
         }
         free(c->p);
         free(c->num);

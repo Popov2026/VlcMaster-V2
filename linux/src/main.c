@@ -25,6 +25,8 @@ static struct {
     GtkWidget *pip_bar, *pip_name;        /* « ◀ chaîne ▾ ▶ » au survol de l'encart */
     guint pip_bar_id;
     GtkWidget *bar, *chan_lbl, *vol, *btn_mute, *btn_rec, *btn_pip, *btn_lang, *banner;
+    GPtrArray *row_thumb;     /* miniature de l'émission en cours, même ordre */
+    GtkWidget *list_sw;
     GPtrArray *row_prog;      /* GtkLabel « programme en cours » de chaque ligne */
     GtkWidget *bdg[2];        /* repères « TV » et « PIP » posés sur leurs lignes (♪ = a le son) */
     GtkWidget *cbtn[16];      /* boutons de la barre, à leur numéro : libellé court si la fenêtre est étroite */
@@ -962,6 +964,9 @@ static void set_sound(gboolean on_pip)
     if (on_pip) ac4_pip_check();
 }
 
+/* Menu d'un bouton de la barre : sur le bouton, ou à l'endroit de la souris quand la barre est masquée. */
+static GtkWidget *menu_anchor(GtkWidget *btn) { return gtk_widget_get_mapped(btn) ? btn : ui.overlay; }
+
 static void on_pip_pick(gpointer p) { app_start_pip(GPOINTER_TO_INT(p) - 1); }
 
 static void channel_chooser(GtkWidget *anchor, MenuFn fn)
@@ -1068,7 +1073,7 @@ static void on_pip_drag_end(GtkGestureDrag *g, double ox, double oy, gpointer ud
     cfg_save();
 }
 
-static void pip_change(gpointer p) { (void)p; channel_chooser(ui.btn_pip, on_pip_pick); }
+static void pip_change(gpointer p) { (void)p; channel_chooser(menu_anchor(ui.btn_pip), on_pip_pick); }
 
 static void pip_swap(gpointer p)
 {
@@ -1165,6 +1170,41 @@ static void update_badges(void)
     }
 }
 
+/* Redessine les miniatures des lignes visibles : image arrivée, ou liste défilée. */
+static void thumbs_redraw(void)
+{
+    if (!cfg.thumbs || !ui.row_thumb || !ui.list_sw) return;
+    GtkAdjustment *a = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(ui.list_sw));
+    double y = gtk_adjustment_get_value(a);
+    GtkListBoxRow *r0 = gtk_list_box_get_row_at_y(GTK_LIST_BOX(ui.list), (int)y);
+    GtkListBoxRow *r1 = gtk_list_box_get_row_at_y(GTK_LIST_BOX(ui.list), (int)(y + gtk_adjustment_get_page_size(a)));
+    int i0 = r0 ? gtk_list_box_row_get_index(r0) : 0, i1 = r1 ? gtk_list_box_row_get_index(r1) : (int)ui.row_thumb->len - 1;
+    for (int i = i0; i <= i1 && i < (int)ui.row_thumb->len; i++) gtk_widget_queue_draw(g_ptr_array_index(ui.row_thumb, i));
+}
+
+static void on_list_scrolled(GtkAdjustment *a, gpointer ud) { (void)a; (void)ud; thumbs_redraw(); }
+
+/* Image de l'émission en cours, à défaut le logo de la chaîne ; demandée seulement si la ligne est visible. */
+static void thumb_draw(GtkDrawingArea *d, cairo_t *cr, int w, int h, gpointer ud)
+{
+    int pos = GPOINTER_TO_INT(ud);
+    graphene_rect_t b;
+    if (pos >= ui.nvis || !gtk_widget_compute_bounds(GTK_WIDGET(d), ui.list_sw, &b)
+        || b.origin.y + b.size.height < 0 || b.origin.y > gtk_widget_get_height(ui.list_sw)) return;
+    const Prog *p = app_prog_at(ui.vis[pos], now_s());
+    const GuideCh *g = app_guide_ch(ui.vis[pos]);
+    cairo_set_source_rgba(cr, 0.5, 0.5, 0.55, 0.18);
+    cairo_rectangle(cr, 0, 0, w, h);
+    cairo_fill(cr);
+    cairo_surface_t *im = mini_get(p && p->image ? p->image : g ? g->logo : NULL, thumbs_redraw);
+    if (!im) return;
+    double iw = cairo_image_surface_get_width(im), ih = cairo_image_surface_get_height(im), k = MIN(w / iw, h / ih);
+    cairo_translate(cr, (w - iw * k) / 2, (h - ih * k) / 2);
+    cairo_scale(cr, k, k);
+    cairo_set_source_surface(cr, im, 0, 0);
+    cairo_paint(cr);
+}
+
 static void refresh_list_progs(void)
 {
     if (!ui.row_prog) return;
@@ -1175,6 +1215,9 @@ static void refresh_list_progs(void)
         const Prog *p = app_prog_at(ui.vis[i], now);
         gtk_label_set_text(GTK_LABEL(l), p ? p->title : "");
         gtk_widget_set_visible(l, p != NULL);
+        GtkWidget *th = g_ptr_array_index(ui.row_thumb, i);
+        gtk_widget_set_visible(th, cfg.thumbs && cfg.show_guide && app.guide.n > 0);
+        gtk_widget_queue_draw(th);
         GtkWidget *b = g_object_get_data(G_OBJECT(l), "bar");            /* avancement de l'émission, créé au besoin */
         if (p && !b) {
             b = gtk_progress_bar_new();
@@ -1197,10 +1240,23 @@ static void build_list(void)
     gtk_list_box_remove_all(GTK_LIST_BOX(ui.list));
     if (ui.row_prog) g_ptr_array_free(ui.row_prog, TRUE);
     ui.row_prog = g_ptr_array_new();
+    if (ui.row_thumb) g_ptr_array_free(ui.row_thumb, TRUE);
+    ui.row_thumb = g_ptr_array_new();
     for (int k = 0; k < ui.nvis; k++) {
         int i = ui.vis[k];
         GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 1);
-        gtk_widget_add_css_class(box, "chrow");
+        gtk_widget_set_hexpand(box, TRUE);
+        gtk_widget_set_valign(box, GTK_ALIGN_CENTER);
+        GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8), *th = gtk_drawing_area_new();
+        gtk_widget_add_css_class(row, "chrow");
+        gtk_drawing_area_set_content_width(GTK_DRAWING_AREA(th), MINI_W);
+        gtk_drawing_area_set_content_height(GTK_DRAWING_AREA(th), MINI_H);
+        gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(th), thumb_draw, GINT_TO_POINTER(k), NULL);
+        gtk_widget_set_valign(th, GTK_ALIGN_CENTER);
+        gtk_widget_set_visible(th, FALSE);
+        gtk_box_append(GTK_BOX(row), th);
+        gtk_box_append(GTK_BOX(row), box);
+        g_ptr_array_add(ui.row_thumb, th);
         char *t = ch_label(i);
         GtkWidget *l1 = gtk_label_new(t);
         g_free(t);
@@ -1218,7 +1274,7 @@ static void build_list(void)
         gtk_box_append(GTK_BOX(box), top);
         gtk_box_append(GTK_BOX(box), l2);
         g_object_set_data(G_OBJECT(l2), "top", top);
-        gtk_list_box_append(GTK_LIST_BOX(ui.list), box);
+        gtk_list_box_append(GTK_LIST_BOX(ui.list), row);
         g_ptr_array_add(ui.row_prog, l2);
     }
     char *s = TF(S_channels_count, ui.nvis);
@@ -1994,6 +2050,7 @@ static void on_motion(GtkEventControllerMotion *c, double x, double y, gpointer 
     static double lx = -1, ly = -1;
     if (ABS(x - lx) < 2 && ABS(y - ly) < 2) return;
     lx = x; ly = y;
+    menu_point(ui.overlay, x, y);
     int corner = fit_corner(x, y);
     if (corner >= 0) gtk_widget_set_cursor_from_name(ui.overlay, EDGE_CURSOR[corner]);
     else gtk_widget_set_cursor(ui.overlay, NULL);
@@ -2078,6 +2135,7 @@ static void act_thin(gpointer p) { (void)p; set_thin(!cfg.thin); }
 /* Bordure fine et synchro audio changées dans ⚙ Paramètres. */
 void app_ui_options_changed(void)
 {
+    refresh_list_progs();                                  /* miniatures */
     gtk_window_set_decorated(app.win, !cfg.thin);
     ui.peek = FALSE;
     apply_visibility();
@@ -2136,9 +2194,9 @@ static void act_size(gpointer p) { apply_size(GPOINTER_TO_INT(p) - 1); }
 #define GDK_KEY_ChannelDown_ 0x10081193
 
 static void act_guide(gpointer p) { (void)p; guide_window_show(); }
-static void act_lang(gpointer p) { (void)p; tracks_menu(ui.btn_lang, app_sound_player()); }
-static void act_rec(gpointer p) { (void)p; if (app.cur >= 0) rec_menu(ui.btn_rec, app.cur); }
-static void act_pip(gpointer p) { (void)p; pip_menu(ui.btn_pip); }
+static void act_lang(gpointer p) { (void)p; tracks_menu(menu_anchor(ui.btn_lang), app_sound_player()); }
+static void act_rec(gpointer p) { (void)p; if (app.cur >= 0) rec_menu(menu_anchor(ui.btn_rec), app.cur); }
+static void act_pip(gpointer p) { (void)p; pip_menu(menu_anchor(ui.btn_pip)); }
 static void act_full(gpointer p) { (void)p; toggle_fullscreen(); }
 
 /* ---- télécommande : choix d'une chaîne dans la liste, aux flèches ------- */
@@ -2573,19 +2631,63 @@ void app_show_about(GtkWindow *parent)
 
 static void act_about(gpointer p) { (void)p; app_show_about(app.win); }
 
+static void act_pause(gpointer p) { (void)p; toggle_pause(); }
+static void act_zap(gpointer p) { zap(GPOINTER_TO_INT(p)); }
+static void act_mute(gpointer p) { (void)p; toggle_mute(); }
+static void act_recs(gpointer p) { (void)p; recordings_window_show(); }
+static void act_keys(gpointer p) { (void)p; app_show_keys(); }
+static void act_quit(gpointer p) { (void)p; gtk_window_close(app.win); }
+static void act_play_ch(gpointer p) { app_play(GPOINTER_TO_INT(p) - 1); }
+static void act_channel(gpointer p) { (void)p; channel_chooser(ui.overlay, act_play_ch); }
+static void act_volume(gpointer p) { change_volume(GPOINTER_TO_INT(p) - 1 - cfg.volume); }
+
+static void act_volumes(gpointer p)
+{
+    (void)p;
+    GtkWidget *m = menu_new(ui.overlay);
+    for (int v = 150; v >= 0; v -= 25) {
+        char *l = g_strdup_printf("%s%d %%", v == cfg.volume ? "✓ " : "", v);
+        menu_add(m, l, act_volume, GINT_TO_POINTER(v + 1), NULL);
+        g_free(l);
+    }
+    menu_popup_at(m, menu_x, menu_y);
+}
+
+/* Libellé avec « … » (ouvre un autre menu) ou « ✓ » (en service). */
+static void menu_add_fmt(GtkWidget *m, const char *fmt, const char *label, MenuFn fn)
+{
+    char *l = g_strdup_printf(fmt, label);
+    menu_add(m, l, fn, NULL, NULL);
+    g_free(l);
+}
+
+/* Clic droit sur l'image : tout ce que fait la barre de commandes, qui peut être masquée. */
 static void video_menu(double x, double y)
 {
     menu_x = x;
     menu_y = y;
+    menu_point(ui.overlay, x, y);
+    if (hr_debug) g_message("clic droit sur l'image, barre %s", gtk_widget_get_mapped(bar_sw) ? "affichée" : "masquée");
     GtkWidget *m = menu_new(ui.overlay);
+    if (ui.nvis) menu_add_fmt(m, "%s…", T(S_pip_change), act_channel);
+    menu_add(m, T(S_km_act_chdown), act_zap, GINT_TO_POINTER(-1), NULL);
+    menu_add(m, T(S_km_act_chup), act_zap, GINT_TO_POINTER(1), NULL);
+    menu_add_separator(m);
+    if (app.cur >= 0) menu_add(m, T(S_km_act_pause), act_pause, NULL, NULL);
     if (ts_active() && (ts_paused() || ts_delay_ms() >= 1000)) menu_add(m, T(S_ts_back_live), act_live, NULL, NULL);
+    if (app.cur >= 0 && ui.playing && !app.live_paused) menu_add(m, T(S_menu_stop), act_stop, NULL, NULL);
+    menu_add_fmt(m, ui.muted ? "✓ %s" : "%s", T(S_km_act_mute), act_mute);
+    char *vl = TF(S_volume_pct, cfg.volume);
+    menu_add_fmt(m, "%s…", vl, act_volumes);
+    g_free(vl);
+    menu_add_separator(m);
     menu_add(m, T(S_btn_guide), act_guide, NULL, NULL);
-    menu_add(m, T(S_btn_lang), act_lang, NULL, NULL);
+    menu_add_fmt(m, "%s…", T(S_btn_lang), act_lang);
     if (app.cur >= 0) menu_add(m, T(S_ctx_rec), act_rec, NULL, NULL);
-    menu_add(m, T(S_btn_pip), act_pip, NULL, NULL);
+    menu_add(m, T(S_btn_recs), act_recs, NULL, NULL);
+    menu_add_fmt(m, "%s…", T(S_km_act_pip), act_pip);
     menu_add(m, T(side_shown() ? S_side_off : S_side_on), side_toggle, NULL, NULL);
     menu_add(m, T(S_btn_full), act_full, NULL, NULL);
-    if (app.cur >= 0 && ui.playing && !app.live_paused) menu_add(m, T(S_menu_stop), act_stop, NULL, NULL);
     menu_add_separator(m);
     static const int ch[2][2] = { { S_set_aspect, A_aspect }, { S_set_deint, A_deint } };
     for (int i = 0; i < 2; i++) {
@@ -2608,7 +2710,9 @@ static void video_menu(double x, double y)
         g_free(l);
     }
     menu_add_separator(m);
+    menu_add(m, T(S_keys_title), act_keys, NULL, NULL);
     menu_add(m, T(S_about_title), act_about, NULL, NULL);
+    if (cfg.thin || cfg.bar_mode == 2) menu_add(m, T(S_quit), act_quit, NULL, NULL);      /* fenêtre sans barre de titre */
     menu_popup_at(m, x, y);
 }
 
@@ -2811,6 +2915,10 @@ static void build_ui(void)
     g_signal_connect(lc, "pressed", G_CALLBACK(on_list_click), NULL);
     gtk_widget_add_controller(ui.list, GTK_EVENT_CONTROLLER(lc));
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(sw), ui.list);
+    ui.list_sw = sw;
+    GtkAdjustment *la = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(sw));
+    g_signal_connect(la, "value-changed", G_CALLBACK(on_list_scrolled), NULL);
+    g_signal_connect(la, "changed", G_CALLBACK(on_list_scrolled), NULL);
     gtk_box_append(GTK_BOX(ui.side), sw);
     gtk_widget_set_size_request(ui.side, 200, -1);
     gtk_paned_set_start_child(GTK_PANED(ui.paned), ui.side);

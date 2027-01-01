@@ -100,9 +100,22 @@ final class ChannelCell: NSTableCellView {
     let sub = UI.label("", size: 11)
     let badge = UI.label("", size: 10, bold: true)
     let progress = ProgressLine(frame: .zero)
+    /** Image de l'émission en cours. */
+    let thumb = NSImageView()
+    private var left: NSLayoutConstraint!
+
+    func showThumb(_ on: Bool) {
+        thumb.isHidden = !on
+        left.constant = on ? 6 + Logos.miniBox.width + 7 : 6
+    }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
+        thumb.translatesAutoresizingMaskIntoConstraints = false
+        thumb.imageScaling = .scaleProportionallyDown
+        thumb.wantsLayer = true
+        thumb.layer?.backgroundColor = NSColor.gray.withAlphaComponent(0.18).cgColor
+        addSubview(thumb)
         sub.textColor = .secondaryLabelColor
         title.lineBreakMode = .byTruncatingTail
         sub.lineBreakMode = .byTruncatingTail
@@ -116,8 +129,13 @@ final class ChannelCell: NSTableCellView {
         addSubview(sub)
         addSubview(badge)
         addSubview(progress)
+        left = title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6)
         NSLayoutConstraint.activate([
-            title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
+            left,
+            thumb.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
+            thumb.centerYAnchor.constraint(equalTo: centerYAnchor),
+            thumb.widthAnchor.constraint(equalToConstant: Logos.miniBox.width),
+            thumb.heightAnchor.constraint(equalToConstant: Logos.miniBox.height),
             title.trailingAnchor.constraint(lessThanOrEqualTo: badge.leadingAnchor, constant: -4),
             title.topAnchor.constraint(equalTo: topAnchor, constant: 3),
             badge.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
@@ -1039,17 +1057,41 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         play(ch)
     }
 
-    /** Clic droit sur l'image : retour au direct, langues, plein écran, PIP. */
+    /** Clic droit sur l'image : tout ce que fait la barre de commandes, qui peut être masquée. */
     private func videoMenu() -> NSMenu {
         let m = NSMenu()
         let live = ClosureMenuItem(L("ts_live") + "  (D)", enabled: tsOn && tsClock.active()) { [weak self] in
             self?.backToLive()
         }
         m.autoenablesItems = false
+        let chg = NSMenuItem(title: L("pip_change"), action: nil, keyEquivalent: "")
+        chg.submenu = channelsMenu(checked: current) { [weak self] ch in self?.play(ch) }
+        chg.isEnabled = !channels.isEmpty
+        m.addItem(chg)
+        m.addItem(ClosureMenuItem(L("menu_prev") + "  (↑)") { [weak self] in self?.prevChannel() })
+        m.addItem(ClosureMenuItem(L("menu_next") + "  (↓)") { [weak self] in self?.nextChannel() })
+        m.addItem(.separator())
+        m.addItem(ClosureMenuItem(L("km_act_pause"), enabled: current != nil) { [weak self] in self?.togglePause() })
         m.addItem(live)
         m.addItem(ClosureMenuItem(L("km_act_stop") + "  (X)", enabled: !stopped) { [weak self] in self?.stopPlayback() })
         m.addItem(ClosureMenuItem(L("km_act_last") + "  (⌫)", enabled: !previousURL.isEmpty) { [weak self] in self?.playLast() })
+        m.addItem(ClosureMenuItem(L("menu_mute") + "  (M)", checked: muted) { [weak self] in self?.toggleMute() })
+        let vol = NSMenuItem(title: L("volume_pct", volume), action: nil, keyEquivalent: "")
+        let vm = NSMenu()
+        for v in stride(from: 200, through: 0, by: -25) {
+            vm.addItem(ClosureMenuItem("\(v) %", checked: volume == v) { [weak self] in
+                guard let self = self else { return }
+                self.changeVolume(v - self.volume)
+            })
+        }
+        vol.submenu = vm
+        m.addItem(vol)
         m.addItem(.separator())
+        m.addItem(ClosureMenuItem(L("btn_guide") + "  (G)") { [weak self] in self?.openGuide() })
+        let rec = NSMenuItem(title: L("km_act_record"), action: nil, keyEquivalent: "")
+        if let c = current { rec.submenu = recordMenu(for: c) } else { rec.isEnabled = false }
+        m.addItem(rec)
+        m.addItem(ClosureMenuItem(L("btn_recs") + "  (E)") { [weak self] in self?.openRecordings() })
         let lang = NSMenuItem(title: L("lang_title"), action: nil, keyEquivalent: "")
         lang.submenu = Tracks.menu(soundPlayer) { [weak self] name in self?.showOSD(name) }
         m.addItem(lang)
@@ -1078,7 +1120,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         dei.submenu = dm
         m.addItem(dei)
         m.addItem(.separator())
-        m.addItem(ClosureMenuItem(L("btn_pip")) { [weak self] in self?.pipClicked() })
+        let pm = NSMenuItem(title: L("pip_title"), action: nil, keyEquivalent: "")
+        pm.submenu = pipMenu()
+        m.addItem(pm)
         m.addItem(ClosureMenuItem(L("side_on") + "  (J)", checked: sideOn) { [weak self] in self?.toggleSide() })
         m.addItem(ClosureMenuItem(L("btn_full")) { [weak self] in self?.toggleFullScreen() })
         let szi = NSMenuItem(title: L("size_menu"), action: nil, keyEquivalent: "")
@@ -1168,6 +1212,24 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
     func numberOfRows(in tableView: NSTableView) -> Int { channels.count }
 
+    /** Image de l'émission en cours, à défaut le logo de la chaîne. */
+    private func setThumb(_ c: ChannelCell, _ ch: Channel) {
+        let on = Prefs.thumbs && Prefs.showGuide && !guide.channels.isEmpty
+        c.showThumb(on)
+        guard on else { c.thumb.image = nil; return }
+        let img = guide.at(ch)?.image ?? "", u = img.isEmpty ? (guide.guideCh(ch)?.logo ?? "") : img
+        c.thumb.image = u.isEmpty ? nil : Logos.shared.get(u, mini: true, ready: { [weak self] in self?.refreshThumbs() })
+    }
+
+    /** Une miniature est arrivée : les lignes visibles sont complétées, et demandent les suivantes. */
+    private func refreshThumbs() {
+        table.enumerateAvailableRowViews { [weak self] _, row in
+            guard let self = self, row >= 0, row < self.channels.count,
+                  let c = self.table.view(atColumn: 0, row: row, makeIfNecessary: false) as? ChannelCell else { return }
+            self.setThumb(c, self.channels[row])
+        }
+    }
+
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         let id = NSUserInterfaceItemIdentifier("cell")
         let c = (tableView.makeView(withIdentifier: id, owner: nil) as? ChannelCell) ?? {
@@ -1186,6 +1248,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
             c.sub.stringValue = ""
             c.progress.isHidden = true
         }
+        setThumb(c, ch)
         // PIP actif : « TV » (image principale) et « PIP » ; ♪ = celle qui a le son   (↔ badges de src/vlcmaster.c)
         var b = "", col = NSColor.clear
         if pip != nil, let pc = pipChannel, ch.url == pc.url {
@@ -1273,6 +1336,15 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         selectCurrentRow()
     }
 
+    /** Menu d'un bouton de la barre : sur le bouton, ou à l'endroit de la souris quand la barre est masquée. */
+    private func popMenu(_ m: NSMenu, at b: NSButton) {
+        if b.window != nil && !b.isHiddenOrHasHiddenAncestor {
+            m.popUp(positioning: nil, at: NSPoint(x: 0, y: b.bounds.height + 4), in: b)
+        } else {
+            m.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        }
+    }
+
     @objc func recordClicked() {
         guard let ch = current else { return }
         if let r = Recorder.shared.active.first(where: { $0.url == ch.url }) {
@@ -1281,7 +1353,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
             }
             return
         }
-        recordMenu(for: ch).popUp(positioning: nil, at: NSPoint(x: 0, y: recBtn.bounds.height + 4), in: recBtn)
+        popMenu(recordMenu(for: ch), at: recBtn)
     }
 
     // MARK: langues
@@ -1290,7 +1362,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
     @objc func showLangMenu() {
         let m = Tracks.menu(soundPlayer) { [weak self] name in self?.showOSD(name) }
-        m.popUp(positioning: nil, at: NSPoint(x: 0, y: langBtn.bounds.height + 4), in: langBtn)
+        popMenu(m, at: langBtn)
     }
 
     @objc func cycleAudio() {
@@ -1510,10 +1582,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         layoutVideo()
     }
 
-    private func channelsMenu(_ pick: @escaping (Channel) -> Void) -> NSMenu {
+    private func channelsMenu(checked: Channel? = nil, _ pick: @escaping (Channel) -> Void) -> NSMenu {
         let m = NSMenu()
         for ch in channels {
-            m.addItem(ClosureMenuItem(ch.label, checked: ch.url == pipChannel?.url) { pick(ch) })
+            m.addItem(ClosureMenuItem(ch.label, checked: ch.url == (checked ?? pipChannel)?.url) { pick(ch) })
         }
         return m
     }
@@ -1565,7 +1637,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     }
 
     @objc func pipClicked() {
-        pipMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: pipBtn.bounds.height + 4), in: pipBtn)
+        popMenu(pipMenu(), at: pipBtn)
     }
 
     /**
@@ -1769,7 +1841,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     /** Taille suivante (clic, touche Z) ; ⌥-clic : la liste. */
     @objc func sizeClicked() {
         if let e = NSApp.currentEvent, e.modifierFlags.contains(.option) || e.type == .rightMouseUp {
-            sizeMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: sizeBtn.bounds.height + 4), in: sizeBtn)
+            popMenu(sizeMenu(), at: sizeBtn)
         } else {
             nextSize()
         }

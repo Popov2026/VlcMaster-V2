@@ -4,45 +4,66 @@ import CommonCrypto
 /**
  * Logos des chaînes du guide (ImageURL de SiliconDust, <icon> d'un guide XMLTV) : demandés quand leur ligne est
  * affichée (4 à la fois ; la grille redessinée demande les suivants), gardés 30 jours dans le cache de l'appli.
+ * Les miniatures des émissions (`mini`) suivent le même chemin, gardées 3 jours.
  *                                                                              (↔ src/logos.h)
  */
 @MainActor
 final class Logos {
     static let shared = Logos()
     static let box = NSSize(width: 56, height: 34)
+    static let miniBox = NSSize(width: 60, height: 34)
     private var images: [String: NSImage] = [:]
     private var tried = Set<String>()                  // en cours, ou illisible : plus redemandé
     private var busy = 0
-    private let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
-        .appendingPathComponent("fr.popov.homerun/logos", isDirectory: true)
+    private var purged = false
+    private let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+        .appendingPathComponent("fr.popov.homerun", isDirectory: true)
 
     /** Logo prêt, sinon nil : il est demandé, et `ready` est appelée quand il arrive. */
-    func get(_ url: String, ready: @escaping @MainActor () -> Void) -> NSImage? {
-        if let i = images[url] { return i }
-        guard busy < 4, !tried.contains(url), url.hasPrefix("https://") || url.hasPrefix("http://") else { return nil }
-        tried.insert(url)
+    func get(_ url: String, mini: Bool = false, ready: @escaping @MainActor () -> Void) -> NSImage? {
+        let key = (mini ? "m:" : "l:") + url
+        if let i = images[key] { return i }
+        guard busy < 4, !tried.contains(key), url.hasPrefix("https://") || url.hasPrefix("http://") else { return nil }
+        tried.insert(key)
         busy += 1
-        let d = dir
+        let d = cache?.appendingPathComponent(mini ? "miniatures" : "logos", isDirectory: true)
+        let keep: TimeInterval = (mini ? 3 : 30) * 86400, clean = mini && !purged
+        if mini { purged = true }
+        let box = mini ? Logos.miniBox : Logos.box
         Task {
-            let cg = await Logos.load(url, d)
+            if clean { await Logos.purge(d, keep) }
+            let cg = await Logos.load(url, d, keep)
             self.busy -= 1
             if let c = cg {
-                let k = min(1, min(Logos.box.width / CGFloat(c.width), Logos.box.height / CGFloat(c.height)))
-                self.images[url] = NSImage(cgImage: c, size: NSSize(width: CGFloat(c.width) * k, height: CGFloat(c.height) * k))
+                let k = min(1, min(box.width / CGFloat(c.width), box.height / CGFloat(c.height)))
+                if self.images.count > 400 {           // l'appli reste ouverte des jours : on repart de zéro
+                    self.images.removeAll()
+                    self.tried.removeAll()
+                }
+                self.images[key] = NSImage(cgImage: c, size: NSSize(width: CGFloat(c.width) * k, height: CGFloat(c.height) * k))
             }
             ready()
         }
         return nil
     }
 
-    nonisolated private static func load(_ url: String, _ dir: URL?) async -> CGImage? {
+    /** Miniatures périmées : effacées, une fois par lancement (il en passe des centaines par jour). */
+    nonisolated private static func purge(_ dir: URL?, _ keep: TimeInterval) async {
+        guard let dir = dir, let l = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { return }
+        for f in l {
+            if let t = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
+               Date().timeIntervalSince(t) >= keep { try? FileManager.default.removeItem(at: f) }
+        }
+    }
+
+    nonisolated private static func load(_ url: String, _ dir: URL?, _ keep: TimeInterval) async -> CGImage? {
         var h = [UInt8](repeating: 0, count: Int(CC_SHA256_DIGEST_LENGTH))
         let u = Array(url.utf8)
         CC_SHA256(u, CC_LONG(u.count), &h)
         let f = dir?.appendingPathComponent(h.prefix(16).map { String(format: "%02x", $0) }.joined())
         let old = f.flatMap { try? Data(contentsOf: $0) }
         let at = f.flatMap { (try? FileManager.default.attributesOfItem(atPath: $0.path))?[.modificationDate] as? Date }
-        if let o = old, let a = at, Date().timeIntervalSince(a) < 30 * 86400, let c = decode(o) { return c }
+        if let o = old, let a = at, Date().timeIntervalSince(a) < keep, let c = decode(o) { return c }
         if let d = try? await Net.request(url), d.count <= 1 << 20, let c = decode(d) {
             if let dir = dir, let f = f {
                 try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

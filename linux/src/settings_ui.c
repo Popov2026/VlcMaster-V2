@@ -10,7 +10,7 @@ static struct {
     GtkWidget *plsel, *plname, *epg;        /* playlists mémorisées, guide XMLTV de la playlist */
     gboolean pl_lock;
     GtkWidget *ts;                          /* pause en différé (timeshift.c) */
-    GtkWidget *autoplay, *delay, *hud, *pipsz, *thin, *thin_bar, *bar_mode, *sizes;   /* parité avec Windows */
+    GtkWidget *autoplay, *delay, *hud, *pipsz, *thin, *thin_bar, *thumbs, *bar_mode, *sizes;   /* parité avec Windows */
     GtkWidget *chlist, *chhdr;              /* chaînes : masquer, renommer, réordonner */
     gboolean ch_lock;
     GtkWidget *disc, *disc_status;          /* détection du HDHomeRun (discover.c) */
@@ -741,6 +741,7 @@ static gboolean on_close(GtkWindow *w, gpointer ud)
     cfg.pip_size = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(S.pipsz));
     cfg.thin = gtk_switch_get_active(GTK_SWITCH(S.thin));
     cfg.thin_bar = gtk_switch_get_active(GTK_SWITCH(S.thin_bar));
+    cfg.thumbs = gtk_switch_get_active(GTK_SWITCH(S.thumbs));
     int bar = atoi(dd_value(S.bar_mode, A_barmode));
     if (bar == 2 && cfg.bar_mode != 2) cfg.thin = TRUE;    /* barre remplacée par le clic droit : fenêtre sans bordure */
     cfg.bar_mode = bar;
@@ -911,6 +912,8 @@ void settings_window_show(void)
     add_row(grid, T(S_set_bar), S.bar_mode, NULL);
     S.thin_bar = sw_new(cfg.thin_bar);
     add_row(grid, T(S_set_thin_bar), S.thin_bar, NULL);
+    S.thumbs = sw_new(cfg.thumbs);
+    add_row(grid, T(S_set_thumbs), S.thumbs, NULL);
     S.sizes = gtk_entry_new();
     gtk_editable_set_text(GTK_EDITABLE(S.sizes), cfg.sizes);
     add_row(grid, T(S_set_sizes), S.sizes, T(S_set_sizes_help));

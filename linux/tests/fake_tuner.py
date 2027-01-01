@@ -32,6 +32,15 @@ scan = {"start": 0.0, "abort": False}
 opts = None
 
 
+def fake_mini(i):
+    """PNG 480×270 uni, comme les images d'émissions de SiliconDust."""
+    import struct, zlib
+    c = bytes(((60 * i) % 256, 90, (200 - 30 * i) % 256))
+    k = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+    return (b"\x89PNG\r\n\x1a\n" + k(b"IHDR", struct.pack(">IIBBBBB", 480, 270, 8, 2, 0, 0, 0))
+            + k(b"IDAT", zlib.compress((b"\0" + c * 480) * 270)) + k(b"IEND", b""))
+
+
 def fake_logo(i):
     """PNG 360×270 : pavé 200×100 dans de larges marges transparentes, comme les logos de SiliconDust."""
     c = bytes([(80 * i + 60) % 256, (150 * i + 90) % 256, (40 * i + 120) % 256, 255])
@@ -85,6 +94,8 @@ class H(BaseHTTPRequestHandler):
             self.send(200, json.dumps(status()))
         elif u.path == "/guide.json":
             self.send(200, json.dumps(fake_guide()))
+        elif u.path.startswith("/mini") and u.path.endswith(".png"):
+            self.send(200, fake_mini(int(u.path[5:-4])), "image/png")
         elif u.path.startswith("/logo") and u.path.endswith(".png"):
             self.send(200, fake_logo(int(u.path[5:-4])), "image/png")
         elif u.path == "/lineup.m3u":

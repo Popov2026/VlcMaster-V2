@@ -136,6 +136,7 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
   of matched channels is shown next to the *TV guide* box. Programmes from 6 h before to 4 days after now, guide downloaded
   again every 6 h.
 - **TV guide** (automatic with an HDHomeRun, about 24 h of programmes):
+  - **thumbnails**: in the channel list, a picture illustrates the programme now on air (otherwise the channel logo); a box in the settings hides them;
   - **TV guide** window as a time grid, with the "now" line, the progress of each programme, channel logos (HDHomeRun guide, or `<icon>` in an XMLTV guide) and the details (episode, duration, summary); double-click or Enter to watch; clicking a channel's number or name (left column) starts it;
   - current programme (with progress bar) under each channel in the list and in the status bar;
   - current and next programme in the HUD;
@@ -161,7 +162,7 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
 - **HUD** over the picture: channel number and name, status and resolution, time, volume bar (mute, >100 %). It shows when zapping, changing volume, on every action, or with the I key; its duration is set in Settings (0 = off).
 - **Window matching the picture's shape**: grab a corner or an edge of the picture with the mouse (the pointer turns into resize arrows as soon as you hover them, even over the inset) to set the window size; it always keeps the proportions of the picture shown, with no black bars. Dragging the window edges does the same. When a channel with another format comes up (4:3 after 16:9…), or when the list is shown or hidden, the window adjusts itself. On Windows, Linux and macOS; a preset size (▣ Size button) goes back to a fixed size.
 - **Thin border**: window without a title bar, 2 px edge; move it by dragging the picture and resize it from the edges. The control bar can hide and come back on hover.
-- **Control bar**, your choice (Settings › Interface): *automatic* (hidden in full screen, it comes back when the mouse nears the bottom of the picture), *always visible*, or *hidden*: it never appears, everything goes through a right-click on the picture, and the window switches to the thin border. The picture keeps its size and place when the bar appears.
+- **Control bar**, your choice (Settings › Interface): *automatic* (hidden in full screen, it comes back when the mouse nears the bottom of the picture), *always visible*, or *hidden*: it never appears, all its functions are in the right-click menu of the picture, and the window switches to the thin border. The picture keeps its size and place when the bar appears.
 - **Adaptive control bar**: when the window is narrow (small size, thin border), buttons turn into icons instead of disappearing; Size, Record, Settings and zapping always stay reachable.
 - **Hidden interface** (H): nothing but the picture; H, L or a right-click brings everything back.
 - **▣ Size button**: sets the picture to a preset size (by default 1080p, 720p, 480p, 240p, or `1280x720`…, defined in Settings). A click moves to the next one, the arrow opens the list.
@@ -203,7 +204,7 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
 | T | Next preset size |
 | A | On top / behind |
 | F1 | List of shortcuts |
-| Right-click the picture | Menu (aspect ratio, deinterlacing…) |
+| Right-click the picture | Menu with every function of the bar (channels, volume, pause, guide, recording, language, PiP, sizes, aspect ratio, settings…) |
 | Right-click a channel | Watch / rename / hide |
 
 ## 🎮 USB remote and gamepad

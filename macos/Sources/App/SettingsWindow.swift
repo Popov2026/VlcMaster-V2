@@ -37,6 +37,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
     private let topChk = NSButton(checkboxWithTitle: L("top_on"), target: nil, action: nil)
     private let autoplayChk = NSButton(checkboxWithTitle: L("set_autoplay"), target: nil, action: nil)
     private let thinChk = NSButton(checkboxWithTitle: L("thin_border") + " (B)", target: nil, action: nil)
+    private let thumbsChk = NSButton(checkboxWithTitle: L("set_thumbs"), target: nil, action: nil)
     private let thinBarChk = NSButton(checkboxWithTitle: L("set_thin_bar"), target: nil, action: nil)
     private let barMode = NSPopUpButton()
     private let pipPos = NSPopUpButton()
@@ -181,6 +182,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
             row(L("set_sizes"), NSStackView(views: [sizes, thinChk])),
             row(L("set_bar"), barMode),
             thinBarChk,
+            thumbsChk,
             section(L("set_cat_ac4")),
             ac4Chk,
             ac4Info,
@@ -283,6 +285,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         thinChk.state = Prefs.thinBorder ? .on : .off
         barMode.selectItem(at: Prefs.barMode)
         thinBarChk.state = Prefs.thinBar ? .on : .off
+        thumbsChk.state = Prefs.thumbs ? .on : .off
         pipPos.selectItem(at: Prefs.pipCorner)
         pipSize.selectItem(at: pipSizeValues.firstIndex(of: Prefs.pipSize) ?? 3)
         sizes.stringValue = Prefs.sizes
@@ -461,6 +464,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         let thinWanted = thinChk.state == .on || (bar == 2 && Prefs.barMode != 2)   // barre remplacée par le clic droit : sans bordure
         Prefs.barMode = bar
         Prefs.thinBar = thinBarChk.state == .on
+        Prefs.thumbs = thumbsChk.state == .on
         if Ac4Manager.shared.installed { Prefs.ac4 = ac4Chk.state == .on }
         let mw = AppDelegate.shared.mainWC!
         let plChanged = oldURL != Prefs.playlistURL || oldCur != Prefs.plCur

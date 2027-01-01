@@ -170,6 +170,8 @@ class Prefs(val sp: SharedPreferences) {
     /** Synchro audio (ms, + = son retardé). */
     val audioDelay: Int get() = sp.getString("audio_delay", "0")!!.toIntOrNull() ?: 0
     val showGuide: Boolean get() = sp.getBoolean("show_guide", true)
+    /** Miniatures des émissions dans la liste des chaînes. */
+    val thumbs: Boolean get() = sp.getBoolean("thumbnails", true)
     /** Marges d'enregistrement avant le début / après la fin de l'émission (s, 0 à 30 min ; ↔ sched.h). */
     val recPre: Int get() = (sp.getString("rec_pre_s", null)?.toIntOrNull() ?: 60).coerceIn(0, REC_PADMAX)
     val recPost: Int get() = (sp.getString("rec_post_s", null)?.toIntOrNull()

@@ -50,14 +50,14 @@ static SIZE FitExtra(void)
     return s;
 }
 
-/* Largeur image + liste pour une image large de v (la liste fait 240, au plus la moitié : voir LayoutMain). */
-static int FitWithList(int v) { return ListOn() || g_nav ? v + (v < S(240) ? v : S(240)) : v; }
+/* Largeur image + liste pour une image large de v (la liste fait LISTW, au plus la moitié : voir LayoutMain). */
+static int FitWithList(int v) { return ListOn() || g_nav ? v + (v < LISTW ? v : LISTW) : v; }
 
 /* Largeur de l'image quand image + liste font W. */
 static int FitVideoW(int W)
 {
     if (!ListOn() && !g_nav) return W;
-    return W - (S(240) < W / 2 ? S(240) : W / 2);
+    return W - (LISTW < W / 2 ? LISTW : W / 2);
 }
 
 /* Taille de la fenêtre pour une image large de v, dans la limite de l'écran. */

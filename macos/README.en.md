@@ -44,7 +44,7 @@ macOS 11 Big Sur or newer, Apple Silicon and Intel Macs (universal app arm64 + x
 - **Picture**: wheel = volume; Space = pause / play; X or ⌘. = stop (frees the tuner, Space starts again);
   ⌫ = last watched channel; I = overlay (channel, programme, time, resolution, volume);
   overlay duration when zapping and changing volume is adjustable (⚙ › Interface, 0 = none);
-  right-click = back to live, languages, aspect ratio, deinterlacing, PIP, full screen.
+  right-click = every function of the bar, aspect ratio, deinterlacing.
 - **Languages** (L = menu, V = next audio, U = next subtitles): dubbed, original (`qaa`), audio description
   (`qad`), DVB subtitles; the choice is remembered and applied again on other channels.
 - **Recording** (R): stream copied to `.ts` "YYYY-MM-DD HHhMM - Channel - Programme.ts", until the end of the

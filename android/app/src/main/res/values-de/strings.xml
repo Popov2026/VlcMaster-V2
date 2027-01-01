@@ -160,6 +160,7 @@
     <string name="set_deint">Deinterlacing</string>
     <string name="set_aspect">Seitenverhältnis</string>
     <string name="set_guide">TV-Programm</string>
+    <string name="set_thumbs">Vorschaubilder der Sendungen in der Senderliste</string>
     <string name="set_guide_help">Aktuelle Sendung unter jedem Sender (Programmdienst von SiliconDust)</string>
     <string name="set_rec_pre">Vorlauf vor Sendungsbeginn (s)</string>
     <string name="set_margin">Nachlauf nach Sendungsende (s)</string>

@@ -118,7 +118,7 @@ object Xmltv {
         val h = object : DefaultHandler() {
             var inCh: XCh? = null
             var pCh: XCh? = null; var pSt = 0L; var pEn = 0L
-            var title = ""; var desc = ""; var sub = ""; var epOnscreen = ""; var epNs = ""; var epSys = ""
+            var title = ""; var desc = ""; var sub = ""; var epOnscreen = ""; var epNs = ""; var epSys = ""; var img = ""; var rated = false
             val txt = StringBuilder(); var cap = false
             override fun resolveEntity(publicId: String?, systemId: String?) = InputSource(StringReader(""))
             override fun startElement(uri: String?, local: String?, q: String, a: Attributes) {
@@ -126,12 +126,14 @@ object Xmltv {
                     "tv" -> sawTv = true
                     "channel" -> a.getValue("id")?.takeIf { it.isNotEmpty() }?.let { inCh = chs.getOrPut(it) { XCh(it) } }
                     "icon" -> if (pCh == null) inCh?.let { if (it.logo.isEmpty()) it.logo = a.getValue("src").orEmpty().trim() }
+                              else if (img.isEmpty() && !rated) img = a.getValue("src").orEmpty().trim()      // <rating> a aussi les siennes
+                    "rating", "star-rating" -> rated = true
                     "programme" -> {
                         val id = a.getValue("channel").orEmpty()
                         val st = time(a.getValue("start")); val en = time(a.getValue("stop"))
                         if (id.isNotEmpty() && st > 0 && en > st && en > lo && st < hi) {
                             pCh = chs.getOrPut(id) { XCh(id) }; pSt = st; pEn = en
-                            title = ""; desc = ""; sub = ""; epOnscreen = ""; epNs = ""
+                            title = ""; desc = ""; sub = ""; epOnscreen = ""; epNs = ""; img = ""; rated = false
                         } else pCh = null
                     }
                     "display-name", "title", "desc", "sub-title" -> { txt.setLength(0); cap = inCh != null || pCh != null }
@@ -161,7 +163,7 @@ object Xmltv {
                     "programme" -> pCh?.let { c ->
                         val epn = epOnscreen.ifEmpty { epNs }
                         val ep = if (sub.isNotEmpty() && epn.isNotEmpty()) "$sub ($epn)" else sub.ifEmpty { epn }
-                        c.progs += Prog(pSt, pEn, title, ep.ifEmpty { null }, desc.ifEmpty { null })
+                        c.progs += Prog(pSt, pEn, title, ep.ifEmpty { null }, desc.ifEmpty { null }, img)
                         pCh = null
                     }
                 }

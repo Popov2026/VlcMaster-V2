@@ -147,6 +147,7 @@
   <li><strong>N'importe quel guide XMLTV</strong> : donnez à chaque playlist son propre guide, sous forme d'adresse ou de fichier <code>.xml</code>,
     <code>.xml.gz</code> ou <code>.zip</code>, à la place du guide HDHomeRun. Il marche aussi avec les playlists IPTV, et une playlist qui
     annonce son guide (<code>url-tvg</code>) l'utilise toute seule.</li>
+  <li><strong>Miniatures</strong> : dans la liste des chaînes, une image illustre l'émission en cours ;</li>
   <li><strong>Guide TV</strong> (automatique avec un HDHomeRun, environ une journée à l'avance) : une fenêtre en grille horaire avec les logos des chaînes, l'émission en
     cours sous chaque chaîne avec une barre d'avancement, et l'émission en cours et la suivante dans l'affichage incrusté.</li>
   <li><strong>Enregistrement</strong> : <span class="rec">●</span> Enregistrer garde la chaîne jusqu'à la fin de l'émission (d'après le guide, plus
@@ -278,8 +279,8 @@
 
 <h3>Regarder la télé</h3>
 <p>Zappez avec <kbd>←</kbd> <kbd>→</kbd>, les boutons <strong>CH−</strong> / <strong>CH+</strong>, ou tapez un numéro de chaîne. La molette sur
-  l'image et <kbd>↑</kbd> <kbd>↓</kbd> règlent le volume. Double-cliquez sur l'image pour le plein écran ; clic droit dessus pour le format
-  d'image, le désentrelacement et les options de la fenêtre. Clic droit sur une chaîne de la liste pour la renommer, la masquer ou
+  l'image et <kbd>↑</kbd> <kbd>↓</kbd> règlent le volume. Double-cliquez sur l'image pour le plein écran ; clic droit dessus pour toutes les
+  fonctions de la barre, le format d'image et le désentrelacement : vous pouvez masquer la barre et tout faire de là. Clic droit sur une chaîne de la liste pour la renommer, la masquer ou
   l'enregistrer.</p>
 
 <h3>Guide TV</h3>
@@ -524,7 +525,8 @@
   <li><strong>api.hdhomerun.com</strong> (SiliconDust), pour le guide TV, avec l'identifiant <code>DeviceAuth</code> fourni par votre tuner.
     Le guide se désactive dans les paramètres ;</li>
   <li><strong>api.github.com</strong>, pour savoir si une nouvelle version existe. La vérification se désactive dans les paramètres ;</li>
-  <li><strong>les adresses que vous donnez</strong> (listes M3U, guides XMLTV) et celles des logos qu'elles ou le guide contiennent ;</li>
+  <li><strong>les adresses que vous donnez</strong> (listes M3U, guides XMLTV) et celles des logos et des images d'émissions
+    qu'elles ou le guide contiennent (<strong>img.hdhomerun.com</strong> pour le guide HDHomeRun) ;</li>
   <li><strong>github.com</strong> sous Linux et macOS, si vous demandez le téléchargement de ffmpeg pour le son AC-4.</li>
 </ul>
 <p>Comme pour toute connexion, ces services voient votre adresse IP. Les journaux AC-4 restent sur votre appareil ; le bouton

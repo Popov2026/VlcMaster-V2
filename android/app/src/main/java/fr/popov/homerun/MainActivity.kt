@@ -22,6 +22,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.SeekBar
@@ -1797,6 +1798,7 @@ class MainActivity : AppCompatActivity() {
 
     private inner class VH(v: View) : RecyclerView.ViewHolder(v) {
         val name: TextView = v.findViewById(R.id.name)
+        val thumb: ImageView = v.findViewById(R.id.thumb)
         val badge: TextView = v.findViewById(R.id.badge)
         val prog: TextView = v.findViewById(R.id.prog)
         val progress: ProgressBar = v.findViewById(R.id.progress)
@@ -1836,6 +1838,12 @@ class MainActivity : AppCompatActivity() {
                 vh.prog.visibility = View.GONE
                 vh.progress.visibility = View.GONE
             }
+            // Miniature : image de l'émission en cours, à défaut le logo de la chaîne
+            val g = if (prefs.showGuide && prefs.thumbs) Guide.forChannel(ch) else null
+            vh.thumb.visibility = if (prefs.showGuide && prefs.thumbs && Guide.loadedAt > 0) View.VISIBLE else View.GONE
+            vh.thumb.setImageBitmap(g?.let { (p?.image ?: "").ifEmpty { it.logo } }?.takeIf { it.isNotEmpty() }?.let { u ->
+                Logos.get(this@MainActivity, u, true) { adapter.notifyItemRangeChanged(0, channels.size, "thumb") }
+            })
             vh.itemView.setOnClickListener {
                 if (pos != cur || !playing) play(pos)
                 bumpUi()

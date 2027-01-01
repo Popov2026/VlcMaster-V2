@@ -135,6 +135,7 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
   reliées par `tvg-id`, sinon par leur nom (sans accents, « HD » ignoré, noms tronqués par le tuner compris) ; le nombre de chaînes
   reliées s'affiche à côté de la case *Guide TV*. Programmes de 6 h avant à 4 jours après maintenant, guide retéléchargé toutes les 6 h.
 - **Guide TV** (automatique avec un HDHomeRun, environ 24 h de programmes) :
+  - **miniatures** : dans la liste des chaînes, une image illustre l'émission en cours (à défaut, le logo de la chaîne) ; une case des paramètres les masque ;
   - fenêtre **Guide TV** en grille horaire, avec la ligne « maintenant », l'avancement de chaque émission, les logos des chaînes (guide HDHomeRun ou `<icon>` d'un guide XMLTV) et les détails (épisode, durée, résumé) ; double-clic ou Entrée pour regarder ; un clic sur le numéro ou le nom d'une chaîne (colonne de gauche) la lance ;
   - programme en cours (avec barre d'avancement) sous chaque chaîne de la liste et dans la barre d'état ;
   - émission en cours et suivante dans le HUD ;
@@ -160,7 +161,7 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
 - **HUD incrusté** sur l'image : numéro et nom de la chaîne, état et résolution, heure, barre de volume (muet, >100 %). Il s'affiche au zapping, au volume, à chaque action, ou avec la touche I ; sa durée se règle dans Paramètres (0 = désactivé).
 - **Fenêtre aux proportions de l'image** : attrapez un coin ou un bord de l'image avec la souris (le curseur se change en flèches de redimensionnement dès qu'on les survole, même sur l'encart) pour régler la taille de la fenêtre ; elle garde toujours les proportions de l'image affichée, sans bandes noires. C'est pareil en tirant les bords de la fenêtre. Si une chaîne d'un autre format arrive (4:3 après 16:9…), ou si la liste est affichée ou masquée, la fenêtre s'ajuste toute seule. Sous Windows, Linux et macOS ; une taille prédéfinie (bouton ▣ Taille) remet une taille fixe.
 - **Bordure fine** : fenêtre sans barre de titre, liseré de 2 px ; on la déplace en glissant l'image et on la redimensionne par les bords. La barre de commandes peut se masquer et réapparaître au survol.
-- **Barre de commandes**, au choix (Paramètres › Interface) : *automatique* (masquée en plein écran, elle revient quand la souris approche du bas de l'image), *toujours visible*, ou *masquée* : elle n'apparaît jamais, tout passe par le clic droit sur l'image, et la fenêtre passe en bordure fine. L'image garde sa taille et sa place quand la barre apparaît.
+- **Barre de commandes**, au choix (Paramètres › Interface) : *automatique* (masquée en plein écran, elle revient quand la souris approche du bas de l'image), *toujours visible*, ou *masquée* : elle n'apparaît jamais, toutes ses fonctions sont dans le menu du clic droit sur l'image, et la fenêtre passe en bordure fine. L'image garde sa taille et sa place quand la barre apparaît.
 - **Barre de commandes adaptative** : quand la fenêtre est étroite (petite taille, bordure fine), les boutons passent en icônes plutôt que de disparaître ; Taille, Enregistrer, Paramètres et le zapping restent toujours accessibles.
 - **Interface masquée** (H) : plus que l'image ; H, L ou le clic droit font tout revenir.
 - **Bouton ▣ Taille** : règle l'image sur une taille prédéfinie (par défaut 1080p, 720p, 480p, 240p, ou `1280x720`…, à définir dans Paramètres). Un clic passe à la suivante, la flèche ouvre la liste.
@@ -202,7 +203,7 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
 | T | Taille prédéfinie suivante |
 | A | Premier plan / arrière-plan |
 | F1 | Liste des raccourcis |
-| Clic droit sur l'image | Menu (format d'image, désentrelacement…) |
+| Clic droit sur l'image | Menu avec toutes les fonctions de la barre (chaînes, volume, pause, guide, enregistrement, langue, PIP, tailles, format d'image, paramètres…) |
 | Clic droit sur une chaîne | Regarder / renommer / masquer |
 
 ## 🎮 Télécommande USB et manette

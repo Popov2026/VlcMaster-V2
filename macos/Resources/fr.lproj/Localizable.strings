@@ -156,6 +156,7 @@
 "bar_auto" = "Automatique (masquée en plein écran)";
 "bar_always" = "Toujours visible";
 "bar_never" = "Masquée : clic droit sur l'image";
+"set_thumbs" = "Miniatures des émissions dans la liste des chaînes";
 "set_thin_bar" = "En bordure fine, barre de commandes masquée (survol du bas)";
 "menu_about" = "À propos de HomeRun Player";
 "menu_settings" = "Paramètres…";

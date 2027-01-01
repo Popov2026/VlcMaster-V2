@@ -147,6 +147,7 @@
   <li><strong>Any XMLTV guide</strong>: give each playlist its own guide, as an address or a <code>.xml</code>,
     <code>.xml.gz</code> or <code>.zip</code> file, instead of the HDHomeRun guide. It also works with IPTV playlists, and a playlist
     that announces its guide (<code>url-tvg</code>) uses it on its own.</li>
+  <li><strong>Thumbnails</strong>: in the channel list, a picture illustrates the programme now on air;</li>
   <li><strong>TV guide</strong> (automatic with an HDHomeRun, about a day ahead): a time grid window with channel logos, the programme now on air under
     each channel with a progress bar, and the current and next programme in the on-screen display.</li>
   <li><strong>Recording</strong>: <span class="rec">●</span> Record saves the channel until the end of the programme (from the guide, plus
@@ -274,8 +275,8 @@
 
 <h3>Watching TV</h3>
 <p>Zap with <kbd>←</kbd> <kbd>→</kbd>, the <strong>CH−</strong> / <strong>CH+</strong> buttons, or type a channel number. The mouse wheel over the picture
-  and <kbd>↑</kbd> <kbd>↓</kbd> change the volume. Double-click the picture for full screen; right-click it for the aspect ratio, deinterlacing
-  and window options. Right-click a channel in the list to rename it, hide it or record it.</p>
+  and <kbd>↑</kbd> <kbd>↓</kbd> change the volume. Double-click the picture for full screen; right-click it for every function of the bar,
+  the aspect ratio and deinterlacing: you can hide the bar and do everything from there. Right-click a channel in the list to rename it, hide it or record it.</p>
 
 <h3>TV guide</h3>
 <p>Press <kbd>G</kbd> or the <strong>☷ Guide</strong> button. Move with the arrow keys or the mouse; <kbd>Shift</kbd> + wheel scrolls through
@@ -513,7 +514,8 @@
   <li><strong>api.hdhomerun.com</strong> (SiliconDust), for the TV guide, with the <code>DeviceAuth</code> identifier given by your tuner.
     The guide can be turned off in the settings;</li>
   <li><strong>api.github.com</strong>, to find out whether a new version exists. This check can be turned off in the settings;</li>
-  <li><strong>the addresses you provide</strong> (M3U playlists, XMLTV guides) and those of the logos they or the guide contain;</li>
+  <li><strong>the addresses you provide</strong> (M3U playlists, XMLTV guides) and those of the logos and programme pictures
+    they or the guide contain (<strong>img.hdhomerun.com</strong> for the HDHomeRun guide);</li>
   <li><strong>github.com</strong> on Linux and macOS, if you ask for the ffmpeg download for AC-4 sound.</li>
 </ul>
 <p>As with any connection, these services see your IP address. The AC-4 logs stay on your device; the <em>Send to the developer</em>

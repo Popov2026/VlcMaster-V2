@@ -5,7 +5,8 @@ import org.json.JSONObject
 import java.net.URLEncoder
 
 /** Un programme du guide (heures en secondes depuis 1970, UTC). */
-data class Prog(val start: Long, val end: Long, val title: String, val episode: String?, val synopsis: String?) {
+data class Prog(val start: Long, val end: Long, val title: String, val episode: String?, val synopsis: String?,
+                /** Adresse de l'image ("" = aucune). */ val image: String = "") {
     fun timeRange(): String = "${hm(start)} – ${hm(end)}"
 }
 
@@ -154,7 +155,7 @@ object Guide {
                 val et = p.optString("EpisodeTitle").takeIf { it.isNotEmpty() }
                 val enr = p.optString("EpisodeNumber").takeIf { it.isNotEmpty() }
                 val ep = if (et != null && enr != null) "$et ($enr)" else et ?: enr
-                g.progs += Prog(st, en, p.optString("Title", ""), ep, p.optString("Synopsis").takeIf { it.isNotEmpty() })
+                g.progs += Prog(st, en, p.optString("Title", ""), ep, p.optString("Synopsis").takeIf { it.isNotEmpty() }, p.optString("ImageURL", ""))
                 if (en > maxE) maxE = en
             }
         }

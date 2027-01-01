@@ -314,10 +314,14 @@ public enum Xmltv {
                     ensure(id)
                     let title = children(b, b0, b1, "title").first?.text ?? ""
                     let desc = children(b, b0, b1, "desc").first?.text ?? ""
+                    // <icon src="…"/>, avant <rating> qui a aussi les siennes
+                    var img = ""
+                    if let i0 = find(Array("<icon".utf8), b, b0, b1), let i1 = find([62], b, i0, b1),
+                       find(Array("<rating".utf8), b, b0, i0) == nil { img = attr(b, i0, i1, "src") }
                     g.channels[id]!.progs.append(Prog(start: st, end: en,
                                                       title: title.trimmingCharacters(in: .whitespacesAndNewlines),
                                                       episode: episode(b, b0, b1),
-                                                      synopsis: desc.isEmpty ? nil : desc))
+                                                      synopsis: desc.isEmpty ? nil : desc, image: img))
                 }
             }
             p = next

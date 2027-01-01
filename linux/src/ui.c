@@ -84,8 +84,21 @@ void menu_add_separator(GtkWidget *menu)
     gtk_box_append(GTK_BOX(box), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
 }
 
+static GtkWidget *pt_w;
+static GdkRectangle pt_r;
+
+void menu_point(GtkWidget *anchor, double x, double y)
+{
+    pt_w = anchor;
+    pt_r = (GdkRectangle){ (int)x, (int)y, 1, 1 };
+}
+
 void menu_popup(GtkWidget *menu)
 {
+    if (pt_w && gtk_widget_get_parent(menu) == pt_w) {
+        gtk_popover_set_pointing_to(GTK_POPOVER(menu), &pt_r);
+        gtk_popover_set_position(GTK_POPOVER(menu), GTK_POS_BOTTOM);
+    }
     g_menus_open++;
     gtk_popover_popup(GTK_POPOVER(menu));
 }

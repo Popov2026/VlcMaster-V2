@@ -26,16 +26,18 @@ class XmltvTest {
           </programme>
           <programme start="20261202200000 +0000" stop="20261202203000 +0000" channel="TF1.fr"><title>Avant</title></programme>
           <programme start="20261202203000 +0000" stop="20261202220000 +0000" channel="C+.fr">
-            <title>Film</title><episode-num system="onscreen">S2 E5</episode-num><episode-num system="xmltv_ns">0.0.</episode-num>
+            <title>Film</title><icon src="http://x/film.jpg"/><episode-num system="onscreen">S2 E5</episode-num><episode-num system="xmltv_ns">0.0.</episode-num><rating><value>-10</value><icon src="http://x/csa10.png"/></rating>
           </programme>
           <programme start="20261210000000 +0000" stop="20261210010000 +0000" channel="C+.fr"><title>Trop tard</title></programme>
-          <programme start="20261202200000 +0000" stop="20261202230000 +0000" channel="TSF.fr"><title>Série</title></programme>
+          <programme start="20261202200000 +0000" stop="20261202230000 +0000" channel="TSF.fr"><title>Série</title><rating><value>-12</value><icon src="http://x/csa12.png"/></rating></programme>
         </tv>""".trimIndent()
 
     @Test fun logos() {
         val g = Xmltv.parse(ByteArrayInputStream(xml.toByteArray()), now)
         assertEquals("http://x/tf1.png", g.first { it.id == "TF1.fr" }.logo)
         assertEquals("", g.first { it.id == "C+.fr" }.logo)
+        assertEquals("http://x/film.jpg", g.first { it.id == "C+.fr" }.progs.first { it.title == "Film" }.image)
+        assertEquals("", g.first { it.id == "TSF.fr" }.progs.first().image)       // image d'un avertissement d'âge : ignorée
     }
 
     @Test fun times() {

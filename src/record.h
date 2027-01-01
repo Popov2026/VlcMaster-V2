@@ -427,10 +427,9 @@ static void RecToggleCur(void)
     else RecStart(HudCh(), -1);
 }
 
-/* Menu de la flèche du bouton Enregistrer (durées, arrêt de chaque enregistrement). */
-static void ShowRecMenu(int x, int y, UINT align)
+/* Durées d'enregistrement et arrêt de chaque enregistrement : flèche du bouton Enregistrer, clic droit sur l'image. */
+static void RecMenuFill(HMENU m)
 {
-    HMENU m = CreatePopupMenu();
     int ri = RecForCh(HudCh());
     if (HudCh() >= 0 && ri < 0) {
         wchar_t t[200];
@@ -452,6 +451,12 @@ static void ShowRecMenu(int x, int y, UINT align)
         swprintf(t, 300, TR(L"■  Arrêter : %ls%ls%ls"), g_rec[i].name, g_rec[i].title[0] ? L" — " : L"", g_rec[i].title);
         AppendMenuW(m, MF_STRING | (g_rec[i].stop ? MF_GRAYED : 0), IDM_RECSTOP0 + i, t);
     }
+}
+
+static void ShowRecMenu(int x, int y, UINT align)
+{
+    HMENU m = CreatePopupMenu();
+    RecMenuFill(m);
     if (GetMenuItemCount(m)) AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING, IDC_RECLIST, TR(L"Enregistrements…\tE"));
     TrackPopupMenu(m, TPM_RIGHTBUTTON | align, x, y, 0, g_main, NULL);
