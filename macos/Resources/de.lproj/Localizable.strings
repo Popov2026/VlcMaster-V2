@@ -156,6 +156,7 @@
 "bar_auto" = "Automatisch (im Vollbild ausgeblendet)";
 "bar_always" = "Immer sichtbar";
 "bar_never" = "Ausgeblendet: Rechtsklick auf das Bild";
+"set_thumbs" = "Vorschaubilder der Sendungen in der Senderliste";
 "set_thin_bar" = "Bei schmalem Rahmen Bedienleiste ausblenden (unten zeigen)";
 "menu_about" = "Über HomeRun Player";
 "menu_settings" = "Einstellungen…";

@@ -124,6 +124,8 @@ enum Prefs {
     static var topmost: Bool { get { b("topmost", false) } set { d.set(newValue, forKey: "topmost") } }
     static var thinBorder: Bool { get { b("thin_border", false) } set { d.set(newValue, forKey: "thin_border") } }
     /** En bordure fine, barre de commandes masquée (elle revient en approchant la souris du bas). */
+    /** Miniatures des émissions dans la liste des chaînes. */
+    static var thumbs: Bool { get { b("thumbnails", true) } set { d.set(newValue, forKey: "thumbnails") } }
     static var thinBar: Bool { get { b("thin_hide_bar", true) } set { d.set(newValue, forKey: "thin_hide_bar") } }
     /** Barre de commandes : 0 automatique, 1 toujours visible, 2 jamais (clic droit sur l'image). */
     static var barMode: Int { get { min(2, max(0, i("control_bar", 0))) } set { d.set(newValue, forKey: "control_bar") } }

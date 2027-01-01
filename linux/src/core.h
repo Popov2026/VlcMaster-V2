@@ -61,7 +61,7 @@ int playlist_groups(const ChannelList *l, int show_web, const char ***keys, int 
 const char *group_for_country(const ChannelList *l, int show_web, const char *cc);
 
 /* ---- Guide TV ---------------------------------------------------------- */
-typedef struct { long long start, end; char *title, *episode, *synopsis; } Prog;
+typedef struct { long long start, end; char *title, *episode, *synopsis, *image; } Prog;   /* image : adresse, ou NULL */
 typedef struct {
     char *num, *name;
     char *id;             /* XMLTV : identifiant (NULL pour SiliconDust) */

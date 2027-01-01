@@ -160,6 +160,7 @@
     <string name="set_deint">Deinterlacing</string>
     <string name="set_aspect">Aspect ratio</string>
     <string name="set_guide">TV guide</string>
+    <string name="set_thumbs">Programme thumbnails in the channel list</string>
     <string name="set_guide_help">Current programme under each channel (SiliconDust guide service)</string>
     <string name="set_rec_pre">Start recording early by (s)</string>
     <string name="set_margin">Keep recording after the end for (s)</string>

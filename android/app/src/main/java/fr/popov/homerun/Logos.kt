@@ -13,23 +13,30 @@ import java.util.concurrent.Executors
 /**
  * Logos des chaînes du guide (ImageURL du service SiliconDust, <icon> d'un guide XMLTV) : téléchargés à la
  * demande pour les lignes affichées, gardés 30 jours dans le cache de l'appli.            (↔ src/logos.h)
+ * Les miniatures des émissions (mini) suivent le même chemin, gardées 3 jours.
  */
 object Logos {
     private const val MAX = 1024 * 1024
     private const val KEEP = 30L * 86400_000
+    private const val KEEP_MINI = 3L * 86400_000
+    private val purged = java.util.concurrent.atomic.AtomicBoolean()
     private val mem = object : LruCache<String, Bitmap>(8 * 1024 * 1024) { override fun sizeOf(k: String, v: Bitmap) = v.byteCount }
     private val busy = HashSet<String>()                  // en cours, ou en échec jusqu'à la fermeture de l'appli
     private val pool = Executors.newFixedThreadPool(3) { Thread(it, "logos").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
     private val ui = Handler(Looper.getMainLooper())
 
     /** Logo déjà prêt, sinon null : il est demandé, et [ready] est appelé sur le thread principal quand il arrive. */
-    fun get(ctx: Context, url: String, ready: () -> Unit): Bitmap? {
+    fun get(ctx: Context, url: String, mini: Boolean = false, ready: () -> Unit): Bitmap? {
         if (!url.startsWith("https://", true) && !url.startsWith("http://", true)) return null
         mem.get(url)?.let { return it }
         synchronized(busy) { if (!busy.add(url)) return null }
-        val dir = File(ctx.applicationContext.cacheDir, "logos")
+        val dir = File(ctx.applicationContext.cacheDir, if (mini) "miniatures" else "logos")
+        val keep = if (mini) KEEP_MINI else KEEP
         pool.execute {
-            val b = runCatching { load(dir, url) }.getOrNull() ?: return@execute
+            // miniatures périmées : effacées, une fois par lancement (il en passe des centaines par jour)
+            if (mini && purged.compareAndSet(false, true))
+                dir.listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() >= keep) it.delete() }
+            val b = runCatching { load(dir, url, keep) }.getOrNull() ?: return@execute
             mem.put(url, b)
             synchronized(busy) { busy.remove(url) }
             ui.post(ready)
@@ -37,10 +44,10 @@ object Logos {
         return null
     }
 
-    private fun load(dir: File, url: String): Bitmap? {
+    private fun load(dir: File, url: String, keep: Long): Bitmap? {
         val f = File(dir, MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) })
         val old = f.takeIf { it.isFile }
-        if (old != null && System.currentTimeMillis() - old.lastModified() < KEEP) decode(old.readBytes())?.let { return it }
+        if (old != null && System.currentTimeMillis() - old.lastModified() < keep) decode(old.readBytes())?.let { return it }
         val data = runCatching {
             val c = Net.open(url)
             try {

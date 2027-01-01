@@ -1,16 +1,17 @@
 /*
- * logos.h — logos des chaînes du guide TV (inclus dans vlcmaster.c)
+ * logos.h — logos des chaînes du guide TV et miniatures des émissions (inclus dans vlcmaster.c)
  *
  * Adresse donnée par le guide (ImageURL de SiliconDust, <icon> d'un guide XMLTV).  Un logo n'est demandé que
  * lorsque sa ligne est affichée ; il est lu par WIC, débarrassé de ses marges transparentes, réduit à la taille
- * de la grille et gardé 30 jours dans %TEMP%\HomeRunPlayer-logos\.
+ * de la grille et gardé 30 jours dans %TEMP%\HomeRunPlayer-logos\.  Les miniatures (mini) suivent le même chemin,
+ * gardées 3 jours dans %TEMP%\HomeRunPlayer-miniatures\.
  */
 #define COBJMACROS
 #include <wincodec.h>
 
 #define LOGO_MAX 600                         /* logos en mémoire ; au-delà, le moins récemment affiché cède sa place */
 enum { LG_FREE, LG_WAIT, LG_LOAD, LG_READY, LG_FAIL };
-typedef struct { char url[256]; int st, w, h, bw, bh; HBITMAP bm; ULONGLONG used; } Logo;
+typedef struct { char url[256]; int st, w, h, bw, bh, mini; HBITMAP bm; ULONGLONG used; } Logo;
 static Logo             g_lg[LOGO_MAX];
 static CRITICAL_SECTION g_lgCs;
 static int              g_lgInit, g_lgThreads;
@@ -63,20 +64,43 @@ end:
     return bm;
 }
 
+#define LOGO_DIR(mini)  ((mini) ? L"HomeRunPlayer-miniatures" : L"HomeRunPlayer-logos")
+#define LOGO_KEEP(mini) (((mini) ? 3 : 30) * 86400)
+
+static long long FtEpoch(FILETIME f)
+{
+    ULARGE_INTEGER t; t.LowPart = f.dwLowDateTime; t.HighPart = f.dwHighDateTime;
+    return (long long)(t.QuadPart / 10000000ULL) - 11644473600LL;
+}
+
+/* Miniatures périmées : effacées, une fois par lancement (il en passe des centaines par jour). */
+static void MiniPurge(void)
+{
+    static LONG done;
+    if (InterlockedExchange(&done, 1)) return;
+    wchar_t tmp[MAX_PATH], p[MAX_PATH + 320]; WIN32_FIND_DATAW d;
+    GetTempPathW(MAX_PATH, tmp);
+    swprintf(p, MAX_PATH + 320, L"%ls%ls\\*", tmp, LOGO_DIR(1));
+    HANDLE f = FindFirstFileW(p, &d);
+    if (f == INVALID_HANDLE_VALUE) return;
+    do {
+        if ((d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || NowEpoch() - FtEpoch(d.ftLastWriteTime) < LOGO_KEEP(1)) continue;
+        swprintf(p, MAX_PATH + 320, L"%ls%ls\\%ls", tmp, LOGO_DIR(1), d.cFileName); DeleteFileW(p);
+    } while (FindNextFileW(f, &d));
+    FindClose(f);
+}
+
 /* Logo du cache disque, sinon téléchargé (et rangé). */
-static HBITMAP LogoLoad(IWICImagingFactory *f, const char *url, int bw, int bh, int *w, int *h)
+static HBITMAP LogoLoad(IWICImagingFactory *f, const char *url, int mini, int bw, int bh, int *w, int *h)
 {
     unsigned long long k = 14695981039346656037ull;
     for (const char *p = url; *p; p++) k = (k ^ (unsigned char)*p) * 1099511628211ull;
     wchar_t tmp[MAX_PATH], file[MAX_PATH + 64], e[256], wu[256];
     GetTempPathW(MAX_PATH, tmp);
-    swprintf(file, MAX_PATH + 64, L"%lsHomeRunPlayer-logos", tmp); CreateDirectoryW(file, NULL);
-    swprintf(file, MAX_PATH + 64, L"%lsHomeRunPlayer-logos\\%016llx", tmp, k);
+    swprintf(file, MAX_PATH + 64, L"%ls%ls", tmp, LOGO_DIR(mini)); CreateDirectoryW(file, NULL);
+    swprintf(file, MAX_PATH + 64, L"%ls%ls\\%016llx", tmp, LOGO_DIR(mini), k);
     WIN32_FILE_ATTRIBUTE_DATA a; int have = GetFileAttributesExW(file, GetFileExInfoStandard, &a), fresh = 0;
-    if (have) {
-        ULARGE_INTEGER t; t.LowPart = a.ftLastWriteTime.dwLowDateTime; t.HighPart = a.ftLastWriteTime.dwHighDateTime;
-        fresh = NowEpoch() - ((long long)(t.QuadPart / 10000000ULL) - 11644473600LL) < 30 * 86400;
-    }
+    if (have) fresh = NowEpoch() - FtEpoch(a.ftLastWriteTime) < LOGO_KEEP(mini);
     HBITMAP bm = NULL; size_t n = 0; char *b;
     if (fresh && (b = ReadLocalEx(file, &n, e, 1u << 20))) { bm = LogoDecode(f, b, n, bw, bh, w, h); free(b); if (bm) return bm; }
     Utf8ToW(url, wu, 256);
@@ -99,20 +123,22 @@ static DWORD WINAPI LogoThread(LPVOID unused)
     IWICImagingFactory *f = NULL;
     if (FAILED(CoCreateInstance(&LG_FACTORY, NULL, CLSCTX_INPROC_SERVER, &LG_IFACTORY, (void **)&f))) f = NULL;
     for (;;) {
-        int k = -1; char url[256]; int bw = 0, bh = 0;
+        int k = -1; char url[256]; int bw = 0, bh = 0, mini = 0;
         EnterCriticalSection(&g_lgCs);
         for (int i = 0; i < LOGO_MAX; i++) if (g_lg[i].st == LG_WAIT && (k < 0 || g_lg[i].used > g_lg[k].used)) k = i;
-        if (k >= 0) { g_lg[k].st = LG_LOAD; strcpy(url, g_lg[k].url); bw = g_lg[k].bw; bh = g_lg[k].bh; }
+        if (k >= 0) { g_lg[k].st = LG_LOAD; strcpy(url, g_lg[k].url); bw = g_lg[k].bw; bh = g_lg[k].bh; mini = g_lg[k].mini; }
         else g_lgThreads--;
         LeaveCriticalSection(&g_lgCs);
         if (k < 0) break;
         int w = 0, h = 0;
-        HBITMAP bm = f ? LogoLoad(f, url, bw, bh, &w, &h) : NULL;
+        if (mini) MiniPurge();
+        HBITMAP bm = f ? LogoLoad(f, url, mini, bw, bh, &w, &h) : NULL;
         EnterCriticalSection(&g_lgCs);
         g_lg[k].bm = bm; g_lg[k].w = w; g_lg[k].h = h; g_lg[k].st = bm ? LG_READY : LG_FAIL;
         LeaveCriticalSection(&g_lgCs);
         HWND g = g_grid;
-        if (bm && g) InvalidateRect(g, NULL, FALSE);
+        if (bm && g && !mini) InvalidateRect(g, NULL, FALSE);
+        if (bm && mini) InvalidateRect(g_list, NULL, FALSE);
     }
     if (f) IWICImagingFactory_Release(f);
     CoUninitialize();
@@ -120,20 +146,20 @@ static DWORD WINAPI LogoThread(LPVOID unused)
 }
 
 /* Dessine le logo centré dans la case ; s'il n'est pas encore là, il est demandé (la grille se redessinera). */
-static void LogoDraw(HDC dc, const char *url, int x, int y, int bw, int bh)
+static void LogoDraw(HDC dc, const char *url, int mini, int x, int y, int bw, int bh)
 {
     if (_strnicmp(url, "http://", 7) && _strnicmp(url, "https://", 8)) return;
     if (!g_lgInit) { InitializeCriticalSection(&g_lgCs); g_lgInit = 1; }
     Logo *l = NULL, *old = NULL; int go = 0;
     EnterCriticalSection(&g_lgCs);
     for (int i = 0; i < LOGO_MAX && !l; i++) {
-        if (g_lg[i].st != LG_FREE && g_lg[i].bw == bw && g_lg[i].bh == bh && !strcmp(g_lg[i].url, url)) l = &g_lg[i];
+        if (g_lg[i].st != LG_FREE && g_lg[i].mini == mini && g_lg[i].bw == bw && g_lg[i].bh == bh && !strcmp(g_lg[i].url, url)) l = &g_lg[i];
         else if (g_lg[i].st != LG_LOAD && (!old || g_lg[i].used < old->used)) old = &g_lg[i];
     }
     if (!l && old) {
         if (old->bm) DeleteObject(old->bm);
         memset(old, 0, sizeof *old);
-        snprintf(old->url, sizeof old->url, "%s", url); old->bw = bw; old->bh = bh; old->st = LG_WAIT;
+        snprintf(old->url, sizeof old->url, "%s", url); old->bw = bw; old->bh = bh; old->mini = mini; old->st = LG_WAIT;
         l = old;
         if (g_lgThreads < 3) { g_lgThreads++; go = 1; }
     }

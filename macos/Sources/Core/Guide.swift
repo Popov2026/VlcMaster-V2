@@ -7,13 +7,16 @@ public struct Prog: Equatable {
     public let title: String
     public let episode: String?
     public let synopsis: String?
+    /** Adresse de l'image (vide : aucune). */
+    public let image: String
 
-    public init(start: Int, end: Int, title: String, episode: String?, synopsis: String?) {
+    public init(start: Int, end: Int, title: String, episode: String?, synopsis: String?, image: String = "") {
         self.start = start
         self.end = end
         self.title = title
         self.episode = episode
         self.synopsis = synopsis
+        self.image = image
     }
 }
 
@@ -114,7 +117,7 @@ public struct GuideData {
                 if !et.isEmpty && !enr.isEmpty { ep = "\(et) (\(enr))" } else { ep = !et.isEmpty ? et : (!enr.isEmpty ? enr : nil) }
                 let syn = p.str("Synopsis")
                 channels[num]!.progs.append(Prog(start: st, end: en, title: p.str("Title"), episode: ep,
-                                                 synopsis: syn.isEmpty ? nil : syn))
+                                                 synopsis: syn.isEmpty ? nil : syn, image: p.str("ImageURL")))
                 maxE = max(maxE, en)
             }
         }

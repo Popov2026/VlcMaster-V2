@@ -475,6 +475,12 @@ int xmltv_parse(char *x, long long now, Guide *out)
                     q->title = xml_child_text(gt, e, "title", 512);
                     if (!q->title) q->title = strdup("");
                     q->synopsis = xml_child_text(gt, e, "desc", 2048);
+                    q->image = NULL;                       /* <icon src="…"/>, avant <rating> qui a aussi les siennes */
+                    const char *pi = strstr(gt, "<icon"), *ra = strstr(gt, "<rating"), *pe;
+                    if (pi && pi < e && !(ra && ra < pi) && (pe = strchr(pi, '>')) && pe < e) {
+                        char b[1024];
+                        if (xml_attr(pi, pe, "src", b, sizeof b) && b[0]) q->image = strdup(b);
+                    }
                     /* épisode : sous-titre et numéro (« onscreen », sinon xmltv_ns « s.e.p » compté depuis 0) */
                     char *sub = xml_child_text(gt, e, "sub-title", 512);
                     char epn[64] = "";
@@ -512,7 +518,7 @@ int xmltv_parse(char *x, long long now, Guide *out)
         int k = 0;
         for (int j = 0; j < g->n; j++) {
             if (k && g->p[j].start < g->p[k - 1].end) {
-                free(g->p[j].title); free(g->p[j].episode); free(g->p[j].synopsis);
+                free(g->p[j].title); free(g->p[j].episode); free(g->p[j].synopsis); free(g->p[j].image);
                 continue;
             }
             g->p[k++] = g->p[j];

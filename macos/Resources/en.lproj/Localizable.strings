@@ -156,6 +156,7 @@
 "bar_auto" = "Automatic (hidden in full screen)";
 "bar_always" = "Always visible";
 "bar_never" = "Hidden: right-click the picture";
+"set_thumbs" = "Programme thumbnails in the channel list";
 "set_thin_bar" = "With thin border, hide the control bar (hover at the bottom)";
 "menu_about" = "About HomeRun Player";
 "menu_settings" = "Settings…";

@@ -264,7 +264,7 @@ f = lambda t: time.strftime("%Y%m%d%H%M%S +0000", time.gmtime(t))
 n = ["TF1", "France 2", "France 3", "France 5", "M6", "Arte"]
 x = ['<?xml version="1.0" encoding="UTF-8"?><tv>']
 x += [f'<channel id="{i}"><display-name>{c}</display-name><icon src="http://127.0.0.1:{sys.argv[2]}/logo{i}.png"/></channel>' for i, c in enumerate(n)]
-x += [f'<programme start="{f(now - 1800 + k * 3600)}" stop="{f(now + 1800 + k * 3600)}" channel="{i}"><title>Émission {k} de {c}</title></programme>'
+x += [f'<programme start="{f(now - 1800 + k * 3600)}" stop="{f(now + 1800 + k * 3600)}" channel="{i}"><title>Émission {k} de {c}</title>' + (f'<icon src="http://127.0.0.1:{sys.argv[2]}/mini{i}.png"/>' if i != 2 else '') + '</programme>'
       for i, c in enumerate(n) for k in range(8)]
 open(sys.argv[1], "w", encoding="utf-8").write("".join(x) + "</tv>")
 EOF
@@ -310,6 +310,8 @@ EOF
   ' "$BIN" "$OUT/par.log" "$OUT/par1.png" "$OUT/par2.png" "$OUT/logos.png" | tee "$OUT/par_geo.txt"
   cat "$OUT/par.log"
   grep -q "liste : avancement affiché sur [1-9]" "$OUT/par.log" || { echo "ÉCHEC liste : avancement des émissions"; exit 1; }
+  grep -q "miniature : 128x72" "$OUT/par.log" || { echo "ÉCHEC liste : miniatures des émissions"; exit 1; }
+  grep -q "miniature : 128x64" "$OUT/par.log" || { echo "ÉCHEC liste : logo de la chaîne à défaut de miniature"; exit 1; }
   grep -q "encart rouvert : France 3" "$OUT/par.log" || { echo "ÉCHEC encart : non rouvert au démarrage"; exit 1; }
   grep -q "repère « ♪ TV » : " "$OUT/par.log" || { echo "ÉCHEC liste : repère TV"; exit 1; }
   grep -q "repère « PIP » : France 3" "$OUT/par.log" || { echo "ÉCHEC liste : repère PIP"; exit 1; }

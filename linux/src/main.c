@@ -25,6 +25,8 @@ static struct {
     GtkWidget *pip_bar, *pip_name;        /* « ◀ chaîne ▾ ▶ » au survol de l'encart */
     guint pip_bar_id;
     GtkWidget *bar, *chan_lbl, *vol, *btn_mute, *btn_rec, *btn_pip, *btn_lang, *banner;
+    GPtrArray *row_thumb;     /* miniature de l'émission en cours, même ordre */
+    GtkWidget *list_sw;
     GPtrArray *row_prog;      /* GtkLabel « programme en cours » de chaque ligne */
     GtkWidget *bdg[2];        /* repères « TV » et « PIP » posés sur leurs lignes (♪ = a le son) */
     GtkWidget *cbtn[16];      /* boutons de la barre, à leur numéro : libellé court si la fenêtre est étroite */
@@ -1168,6 +1170,41 @@ static void update_badges(void)
     }
 }
 
+/* Redessine les miniatures des lignes visibles : image arrivée, ou liste défilée. */
+static void thumbs_redraw(void)
+{
+    if (!cfg.thumbs || !ui.row_thumb || !ui.list_sw) return;
+    GtkAdjustment *a = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(ui.list_sw));
+    double y = gtk_adjustment_get_value(a);
+    GtkListBoxRow *r0 = gtk_list_box_get_row_at_y(GTK_LIST_BOX(ui.list), (int)y);
+    GtkListBoxRow *r1 = gtk_list_box_get_row_at_y(GTK_LIST_BOX(ui.list), (int)(y + gtk_adjustment_get_page_size(a)));
+    int i0 = r0 ? gtk_list_box_row_get_index(r0) : 0, i1 = r1 ? gtk_list_box_row_get_index(r1) : (int)ui.row_thumb->len - 1;
+    for (int i = i0; i <= i1 && i < (int)ui.row_thumb->len; i++) gtk_widget_queue_draw(g_ptr_array_index(ui.row_thumb, i));
+}
+
+static void on_list_scrolled(GtkAdjustment *a, gpointer ud) { (void)a; (void)ud; thumbs_redraw(); }
+
+/* Image de l'émission en cours, à défaut le logo de la chaîne ; demandée seulement si la ligne est visible. */
+static void thumb_draw(GtkDrawingArea *d, cairo_t *cr, int w, int h, gpointer ud)
+{
+    int pos = GPOINTER_TO_INT(ud);
+    graphene_rect_t b;
+    if (pos >= ui.nvis || !gtk_widget_compute_bounds(GTK_WIDGET(d), ui.list_sw, &b)
+        || b.origin.y + b.size.height < 0 || b.origin.y > gtk_widget_get_height(ui.list_sw)) return;
+    const Prog *p = app_prog_at(ui.vis[pos], now_s());
+    const GuideCh *g = app_guide_ch(ui.vis[pos]);
+    cairo_set_source_rgba(cr, 0.5, 0.5, 0.55, 0.18);
+    cairo_rectangle(cr, 0, 0, w, h);
+    cairo_fill(cr);
+    cairo_surface_t *im = mini_get(p && p->image ? p->image : g ? g->logo : NULL, thumbs_redraw);
+    if (!im) return;
+    double iw = cairo_image_surface_get_width(im), ih = cairo_image_surface_get_height(im), k = MIN(w / iw, h / ih);
+    cairo_translate(cr, (w - iw * k) / 2, (h - ih * k) / 2);
+    cairo_scale(cr, k, k);
+    cairo_set_source_surface(cr, im, 0, 0);
+    cairo_paint(cr);
+}
+
 static void refresh_list_progs(void)
 {
     if (!ui.row_prog) return;
@@ -1178,6 +1215,9 @@ static void refresh_list_progs(void)
         const Prog *p = app_prog_at(ui.vis[i], now);
         gtk_label_set_text(GTK_LABEL(l), p ? p->title : "");
         gtk_widget_set_visible(l, p != NULL);
+        GtkWidget *th = g_ptr_array_index(ui.row_thumb, i);
+        gtk_widget_set_visible(th, cfg.thumbs && cfg.show_guide && app.guide.n > 0);
+        gtk_widget_queue_draw(th);
         GtkWidget *b = g_object_get_data(G_OBJECT(l), "bar");            /* avancement de l'émission, créé au besoin */
         if (p && !b) {
             b = gtk_progress_bar_new();
@@ -1200,10 +1240,23 @@ static void build_list(void)
     gtk_list_box_remove_all(GTK_LIST_BOX(ui.list));
     if (ui.row_prog) g_ptr_array_free(ui.row_prog, TRUE);
     ui.row_prog = g_ptr_array_new();
+    if (ui.row_thumb) g_ptr_array_free(ui.row_thumb, TRUE);
+    ui.row_thumb = g_ptr_array_new();
     for (int k = 0; k < ui.nvis; k++) {
         int i = ui.vis[k];
         GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 1);
-        gtk_widget_add_css_class(box, "chrow");
+        gtk_widget_set_hexpand(box, TRUE);
+        gtk_widget_set_valign(box, GTK_ALIGN_CENTER);
+        GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8), *th = gtk_drawing_area_new();
+        gtk_widget_add_css_class(row, "chrow");
+        gtk_drawing_area_set_content_width(GTK_DRAWING_AREA(th), MINI_W);
+        gtk_drawing_area_set_content_height(GTK_DRAWING_AREA(th), MINI_H);
+        gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(th), thumb_draw, GINT_TO_POINTER(k), NULL);
+        gtk_widget_set_valign(th, GTK_ALIGN_CENTER);
+        gtk_widget_set_visible(th, FALSE);
+        gtk_box_append(GTK_BOX(row), th);
+        gtk_box_append(GTK_BOX(row), box);
+        g_ptr_array_add(ui.row_thumb, th);
         char *t = ch_label(i);
         GtkWidget *l1 = gtk_label_new(t);
         g_free(t);
@@ -1221,7 +1274,7 @@ static void build_list(void)
         gtk_box_append(GTK_BOX(box), top);
         gtk_box_append(GTK_BOX(box), l2);
         g_object_set_data(G_OBJECT(l2), "top", top);
-        gtk_list_box_append(GTK_LIST_BOX(ui.list), box);
+        gtk_list_box_append(GTK_LIST_BOX(ui.list), row);
         g_ptr_array_add(ui.row_prog, l2);
     }
     char *s = TF(S_channels_count, ui.nvis);
@@ -2082,6 +2135,7 @@ static void act_thin(gpointer p) { (void)p; set_thin(!cfg.thin); }
 /* Bordure fine et synchro audio changées dans ⚙ Paramètres. */
 void app_ui_options_changed(void)
 {
+    refresh_list_progs();                                  /* miniatures */
     gtk_window_set_decorated(app.win, !cfg.thin);
     ui.peek = FALSE;
     apply_visibility();
@@ -2861,6 +2915,10 @@ static void build_ui(void)
     g_signal_connect(lc, "pressed", G_CALLBACK(on_list_click), NULL);
     gtk_widget_add_controller(ui.list, GTK_EVENT_CONTROLLER(lc));
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(sw), ui.list);
+    ui.list_sw = sw;
+    GtkAdjustment *la = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(sw));
+    g_signal_connect(la, "value-changed", G_CALLBACK(on_list_scrolled), NULL);
+    g_signal_connect(la, "changed", G_CALLBACK(on_list_scrolled), NULL);
     gtk_box_append(GTK_BOX(ui.side), sw);
     gtk_widget_set_size_request(ui.side, 200, -1);
     gtk_paned_set_start_child(GTK_PANED(ui.paned), ui.side);

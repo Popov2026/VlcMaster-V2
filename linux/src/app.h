@@ -57,6 +57,7 @@ typedef struct {
     gboolean timeshift;                          /* pause en différé (timeshift.c) */
     gboolean autoplay;                           /* lancer la lecture au démarrage (dernière chaîne ou première de la liste) */
     gboolean thin;                               /* bordure fine : fenêtre sans barre de titre (B) */
+    gboolean thumbs;                             /* miniatures des émissions dans la liste des chaînes */
     gboolean thin_bar;                           /* en bordure fine, barre de commandes masquée (survol du bas) */
     int bar_mode;                                /* barre : 0 automatique, 1 toujours visible, 2 jamais (clic droit) */
     gboolean pip_side;                           /* deux images côte à côte au lieu de l'encart (J) */
@@ -301,6 +302,9 @@ gboolean ac4_active(gboolean pip);
 /* ---- logos.c ---- */
 #define LOGO_W 56
 #define LOGO_H 34
+#define MINI_W 64
+#define MINI_H 36
+cairo_surface_t *mini_get(const char *url, void (*ready)(void));   /* de même, miniature d'une émission */
 cairo_surface_t *logo_get(const char *url, void (*ready)(void));   /* logo d'une chaîne, NULL s'il n'est pas encore là */
 
 int ac4_langs(gboolean pip, char names[][40], int cap, int *cur);   /* langues que le relais ne convertit pas toutes (0 = sans objet) */

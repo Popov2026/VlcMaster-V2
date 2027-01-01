@@ -426,6 +426,12 @@ static void ParseXmltv(char *x, GuideResult *r)
                     q->st = st; q->en = en;
                     q->title = XmlChildText(gt, e, "title", 512);
                     q->syn = XmlChildText(gt, e, "desc", 2048);
+                    q->img = NULL;                         /* <icon src="…"/>, avant <rating> qui a aussi les siennes */
+                    const char *pi = strstr(gt, "<icon"), *ra = strstr(gt, "<rating"), *pe;
+                    if (pi && pi < e && !(ra && ra < pi) && (pe = strchr(pi, '>')) && pe < e) {
+                        char b[512] = ""; XmlAttr(pi, pe, "src", b, sizeof b);
+                        if (b[0] && strlen(b) < 256) q->img = _strdup(b);
+                    }
                     /* épisode : sous-titre et numéro (« onscreen », sinon xmltv_ns « s.e.p » compté depuis 0) */
                     wchar_t *sub = XmlChildText(gt, e, "sub-title", 512);
                     char epn[64] = "";
@@ -462,7 +468,7 @@ static void ParseXmltv(char *x, GuideResult *r)
         int k = 0;
         for (int j = 0; j < g->n; j++) {
             if (k && g->p[j].st < g->p[k - 1].en) {
-                free(g->p[j].title); free(g->p[j].ep); free(g->p[j].syn);
+                free(g->p[j].title); free(g->p[j].ep); free(g->p[j].syn); free(g->p[j].img);
                 continue;
             }
             g->p[k++] = g->p[j];

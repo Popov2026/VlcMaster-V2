@@ -13,13 +13,14 @@
 
 #define LOGO_BYTES (1024 * 1024)
 #define LOGO_KEEP  (30 * 86400)
+#define MINI_KEEP  (3 * 86400)            /* miniatures des émissions, dans ~/.cache/homerun-player/miniatures/ */
 
-typedef struct { char *url; cairo_surface_t *img; void (*ready)(void); } Load;
+typedef struct { char *url; gboolean mini; cairo_surface_t *img; void (*ready)(void); } Load;
 static GHashTable *imgs;                  /* adresse → image (NULL : illisible, plus redemandée) */
 static GHashTable *busy;                  /* adresses en cours */
 
 /* Image réduite (box au plus, deux fois la taille affichée pour les écrans denses), en surface cairo. */
-static cairo_surface_t *decode(const char *d, gsize n)
+static cairo_surface_t *decode(const char *d, gsize n, gboolean mini)
 {
     GdkPixbufLoader *l = gdk_pixbuf_loader_new();
     gboolean ok = gdk_pixbuf_loader_write(l, (const guchar *)d, n, NULL);
@@ -41,7 +42,7 @@ static cairo_surface_t *decode(const char *d, gsize n)
         }
         if (x1 >= x0 && y1 >= y0) {
             int cw = x1 - x0 + 1, ch = y1 - y0 + 1;
-            double k = MIN(1.0, MIN(2.0 * LOGO_W / cw, 2.0 * LOGO_H / ch));
+            double k = MIN(1.0, MIN(2.0 * (mini ? MINI_W : LOGO_W) / cw, 2.0 * (mini ? MINI_H : LOGO_H) / ch));
             int tw = MAX(1, (int)(cw * k + .5)), th = MAX(1, (int)(ch * k + .5));
             GdkPixbuf *c = gdk_pixbuf_new_subpixbuf(p, x0, y0, cw, ch);
             GdkPixbuf *t = gdk_pixbuf_scale_simple(c, tw, th, GDK_INTERP_BILINEAR);
@@ -69,33 +70,49 @@ static cairo_surface_t *decode(const char *d, gsize n)
     return s;
 }
 
-static cairo_surface_t *from_file(const char *f)
+static cairo_surface_t *from_file(const char *f, gboolean mini)
 {
     char *d = NULL;
     gsize n = 0;
-    cairo_surface_t *s = g_file_get_contents(f, &d, &n, NULL) ? decode(d, n) : NULL;
+    cairo_surface_t *s = g_file_get_contents(f, &d, &n, NULL) ? decode(d, n, mini) : NULL;
     g_free(d);
     return s;
+}
+
+/* Miniatures périmées : effacées, une fois par lancement (il en passe des centaines par jour). */
+static void mini_purge(const char *dir)
+{
+    static int done;
+    if (!g_atomic_int_compare_and_exchange(&done, 0, 1)) return;
+    GDir *d = g_dir_open(dir, 0, NULL);
+    for (const char *n; d && (n = g_dir_read_name(d));) {
+        char *f = g_build_filename(dir, n, NULL);
+        GStatBuf st;
+        if (!g_stat(f, &st) && now_s() - (gint64)st.st_mtime >= MINI_KEEP) g_unlink(f);
+        g_free(f);
+    }
+    if (d) g_dir_close(d);
 }
 
 static void load_work(gpointer ud)
 {
     Load *j = ud;
     char *h = g_compute_checksum_for_string(G_CHECKSUM_SHA1, j->url, -1);
-    char *dir = g_build_filename(g_get_user_cache_dir(), "homerun-player", "logos", NULL), *f = g_build_filename(dir, h, NULL);
+    char *dir = g_build_filename(g_get_user_cache_dir(), "homerun-player", j->mini ? "miniatures" : "logos", NULL), *f = g_build_filename(dir, h, NULL);
+    if (j->mini) mini_purge(dir);
     GStatBuf st;
-    gboolean have = !g_stat(f, &st), fresh = have && now_s() - (gint64)st.st_mtime < LOGO_KEEP;
-    if (fresh) j->img = from_file(f);
+    gboolean have = !g_stat(f, &st), fresh = have && now_s() - (gint64)st.st_mtime < (j->mini ? MINI_KEEP : LOGO_KEEP);
+    if (fresh) j->img = from_file(f, j->mini);
     if (!j->img) {
         gsize n = 0;
         char *d = net_get_bin(j->url, 8000, &n, NULL);
-        if (d && n <= LOGO_BYTES && (j->img = decode(d, n))) {
+        if (d && n <= LOGO_BYTES && (j->img = decode(d, n, j->mini))) {
             g_mkdir_with_parents(dir, 0700);
             g_file_set_contents(f, d, (gssize)n, NULL);
         }
         g_free(d);
     }
-    if (!j->img && have && !fresh) j->img = from_file(f);          /* hors ligne : l'ancien */
+    if (!j->img && have && !fresh) j->img = from_file(f, j->mini);          /* hors ligne : l'ancien */
     g_free(f);
     g_free(dir);
     g_free(h);
@@ -107,13 +124,12 @@ static void load_done(gpointer ud)
     g_hash_table_remove(busy, j->url);
     g_hash_table_insert(imgs, j->url, j->img);
     if (hr_debug)
-        g_message("logo : %dx%d", j->img ? cairo_image_surface_get_width(j->img) : 0, j->img ? cairo_image_surface_get_height(j->img) : 0);
+        g_message("%s : %dx%d", j->mini ? "miniature" : "logo", j->img ? cairo_image_surface_get_width(j->img) : 0, j->img ? cairo_image_surface_get_height(j->img) : 0);
     j->ready();
     g_free(j);
 }
 
-/* Logo prêt, sinon NULL : il est demandé, et ready est appelée (thread GTK) quand il arrive. */
-cairo_surface_t *logo_get(const char *url, void (*ready)(void))
+static cairo_surface_t *img_get(const char *url, gboolean mini, void (*ready)(void))
 {
     if (!url || (!g_str_has_prefix(url, "http://") && !g_str_has_prefix(url, "https://"))) return NULL;
     if (!imgs) {
@@ -127,6 +143,11 @@ cairo_surface_t *logo_get(const char *url, void (*ready)(void))
     Load *j = g_new0(Load, 1);
     j->url = g_strdup(url);
     j->ready = ready;
+    j->mini = mini;
     bg_run(load_work, load_done, j);
     return NULL;
 }
+
+/* Image prête, sinon NULL : elle est demandée, et ready est appelée (thread GTK) quand elle arrive. */
+cairo_surface_t *logo_get(const char *url, void (*ready)(void)) { return img_get(url, FALSE, ready); }
+cairo_surface_t *mini_get(const char *url, void (*ready)(void)) { return img_get(url, TRUE, ready); }

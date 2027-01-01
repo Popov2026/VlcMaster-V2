@@ -100,9 +100,22 @@ final class ChannelCell: NSTableCellView {
     let sub = UI.label("", size: 11)
     let badge = UI.label("", size: 10, bold: true)
     let progress = ProgressLine(frame: .zero)
+    /** Image de l'émission en cours. */
+    let thumb = NSImageView()
+    private var left: NSLayoutConstraint!
+
+    func showThumb(_ on: Bool) {
+        thumb.isHidden = !on
+        left.constant = on ? 6 + Logos.miniBox.width + 7 : 6
+    }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
+        thumb.translatesAutoresizingMaskIntoConstraints = false
+        thumb.imageScaling = .scaleProportionallyDown
+        thumb.wantsLayer = true
+        thumb.layer?.backgroundColor = NSColor.gray.withAlphaComponent(0.18).cgColor
+        addSubview(thumb)
         sub.textColor = .secondaryLabelColor
         title.lineBreakMode = .byTruncatingTail
         sub.lineBreakMode = .byTruncatingTail
@@ -116,8 +129,13 @@ final class ChannelCell: NSTableCellView {
         addSubview(sub)
         addSubview(badge)
         addSubview(progress)
+        left = title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6)
         NSLayoutConstraint.activate([
-            title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
+            left,
+            thumb.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
+            thumb.centerYAnchor.constraint(equalTo: centerYAnchor),
+            thumb.widthAnchor.constraint(equalToConstant: Logos.miniBox.width),
+            thumb.heightAnchor.constraint(equalToConstant: Logos.miniBox.height),
             title.trailingAnchor.constraint(lessThanOrEqualTo: badge.leadingAnchor, constant: -4),
             title.topAnchor.constraint(equalTo: topAnchor, constant: 3),
             badge.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
@@ -1194,6 +1212,24 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
 
     func numberOfRows(in tableView: NSTableView) -> Int { channels.count }
 
+    /** Image de l'émission en cours, à défaut le logo de la chaîne. */
+    private func setThumb(_ c: ChannelCell, _ ch: Channel) {
+        let on = Prefs.thumbs && Prefs.showGuide && !guide.channels.isEmpty
+        c.showThumb(on)
+        guard on else { c.thumb.image = nil; return }
+        let img = guide.at(ch)?.image ?? "", u = img.isEmpty ? (guide.guideCh(ch)?.logo ?? "") : img
+        c.thumb.image = u.isEmpty ? nil : Logos.shared.get(u, mini: true, ready: { [weak self] in self?.refreshThumbs() })
+    }
+
+    /** Une miniature est arrivée : les lignes visibles sont complétées, et demandent les suivantes. */
+    private func refreshThumbs() {
+        table.enumerateAvailableRowViews { [weak self] _, row in
+            guard let self = self, row >= 0, row < self.channels.count,
+                  let c = self.table.view(atColumn: 0, row: row, makeIfNecessary: false) as? ChannelCell else { return }
+            self.setThumb(c, self.channels[row])
+        }
+    }
+
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         let id = NSUserInterfaceItemIdentifier("cell")
         let c = (tableView.makeView(withIdentifier: id, owner: nil) as? ChannelCell) ?? {
@@ -1212,6 +1248,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
             c.sub.stringValue = ""
             c.progress.isHidden = true
         }
+        setThumb(c, ch)
         // PIP actif : « TV » (image principale) et « PIP » ; ♪ = celle qui a le son   (↔ badges de src/vlcmaster.c)
         var b = "", col = NSColor.clear
         if pip != nil, let pc = pipChannel, ch.url == pc.url {

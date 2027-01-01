@@ -109,7 +109,7 @@ enum {
     IDS_ENGINE, IDS_MPCPATH, IDS_MPCBROWSE, IDS_TAB, IDS_LANG, IDS_PIPPOS, IDS_PIPSIZE, IDS_PIPSIZESPIN, IDS_SCAN, IDS_TUNERPAGE, IDS_UPDCHK, IDS_UPDNOW, IDS_TIMESHIFT, IDS_VLCDL, IDS_DETECT,
     IDS_PLSEL, IDS_PLNAME, IDS_EPG, IDS_EPGBROWSE,
     IDS_AC4, IDS_AC4DL, IDS_TIMEFMT, IDS_AC4LOG, IDS_AC4SEND,
-    IDS_KMLV, IDS_KMSET, IDS_KMCLR, IDS_KMRST, IDS_ABOUT, IDS_BARMODE,
+    IDS_KMLV, IDS_KMSET, IDS_KMCLR, IDS_KMRST, IDS_ABOUT, IDS_BARMODE, IDS_THUMBS,
 
     IDM_PLAY = 300, IDM_RENAME, IDM_HIDE, IDM_SHOWWEB,
     IDM_ASPECT0 = 400, IDM_DEINT0 = 450,
@@ -190,6 +190,7 @@ static struct {
     int ac4;                                 /* son AC-4 des chaînes ATSC 3.0 par ffmpeg (ac4.h) */
     wchar_t group[64]; int showWeb;          /* filtre de la liste : groupe choisi (vide = tous), liens web */
     int topmost, resume, autoplay, showlist;
+    int thumbs;                                       /* miniatures des émissions dans la liste des chaînes */
     int barMode;                                      /* barre : 0 automatique, 1 toujours visible, 2 jamais (clic droit) */
     int thin, thinHideBar, sizeIdx, hudSecs, fitWin;   /* fitWin : fenêtre ajustée à l'image (fitwin.h) */
     int guide; RECT guiderc;
@@ -270,7 +271,7 @@ static struct {
     HWND lblRec, recdir, recBr, lblPre, pre, preSp, lblMargin, margin, marginSp;
     HWND lblVlc, vlcdir, vlcBr, vlcInfo, vlcDl;
     HWND lblEng, engine, lblMpc, mpcPath, mpcBr;
-    HWND tab, lblLang, lang, lblTime, timeFmt, lblBar, barMode;
+    HWND tab, lblLang, lang, lblTime, timeFmt, lblBar, barMode, thumbs;
     HWND lblPipPos, pipPos, lblPipSize, pipSize, pipSizeSp;
     HWND tunerInfo, scanBtn, tunerPage, scanInfo;
     HWND updChk, updNow, updInfo;
@@ -285,6 +286,10 @@ static int   g_setInit, g_lvFilling, g_setPage;
 enum { PAGE_KM = 5, NPAGES };          /* onglets des Paramètres */
 
 static int S(int v)  { return MulDiv(v, (int)g_dpi, 96); }
+/* Miniatures des émissions : il faut le guide TV.  La liste est alors un peu plus large et ses lignes plus hautes. */
+static int ThumbsOn(void) { return C.thumbs && C.guide; }
+#define LISTW   S(ThumbsOn() ? 300 : 240)
+#define LISTROW S(ThumbsOn() ? 46 : 42)
 static int SS(int v) { return MulDiv(v, (int)g_sdpi, 96); }
 
 /* ------------------------------------------------------------------ */
@@ -496,6 +501,7 @@ static void LoadConfig(void)
     C.sizeIdx  = IniInt(L"Fenetres", L"TailleIdx", -1);
     C.hudSecs  = Clamp(IniInt(L"Interface", L"HudSecondes", 3), 0, 60);
     C.guide    = IniInt(L"Interface", L"GuideTV", 1) != 0;
+    C.thumbs   = IniInt(L"Interface", L"Miniatures", 1) != 0;
     IniRect(L"Guide", &C.guiderc);
     GetPrivateProfileStringW(L"Enregistrement", L"Dossier", L"", C.recdir, MAX_PATH, g_ini);
     C.recPre  = Clamp(IniInt(L"Enregistrement", L"MargeDebutS", 60), 0, REC_PADMAX);
@@ -583,6 +589,7 @@ static void SaveConfig(void)
     IniPutInt(L"Fenetres", L"TailleIdx", C.sizeIdx);
     IniPutInt(L"Interface", L"HudSecondes", C.hudSecs);
     IniPutInt(L"Interface", L"GuideTV", C.guide);
+    IniPutInt(L"Interface", L"Miniatures", C.thumbs);
     if (!IsRectEmpty(&C.guiderc)) IniPutRect(L"Guide", &C.guiderc);
     WritePrivateProfileStringW(L"Enregistrement", L"Dossier", C.recdir, g_ini);
     IniPutInt(L"Enregistrement", L"MargeDebutS", C.recPre);
@@ -1466,6 +1473,8 @@ static void ChannelLabel(int v, wchar_t *t, int cap)
 }
 
 /* Liste dessinée : numéro aligné en gris, nom, surlignage de la chaîne en cours. */
+static void LogoDraw(HDC dc, const char *url, int mini, int x, int y, int bw, int bh);
+
 static void DrawChannelItem(const DRAWITEMSTRUCT *d)
 {
     HDC dc = d->hDC; RECT rc = d->rcItem;
@@ -1482,9 +1491,18 @@ static void DrawChannelItem(const DRAWITEMSTRUCT *d)
     SetBkMode(dc, TRANSPARENT);
     HGDIOBJ of = SelectObject(dc, g_font);
     long long now = NowEpoch();
-    const Prog *pr = ProgAt(GuideForCh(g_vis[d->itemID]), now, NULL);
+    const GuideCh *gc = GuideForCh(g_vis[d->itemID]);
+    const Prog *pr = ProgAt(gc, now, NULL);
     RECT r1 = rc; r1.left += S(6); r1.right = r1.left + S(30);
     RECT r2 = rc; r2.left = r1.right + S(12); r2.right -= S(6);
+    if (ThumbsOn() && g_ngd) {   /* image de l'émission en cours, à défaut le logo de la chaîne */
+        int tw = S(64), th = S(36), tx = r1.right + S(7), ty = (rc.top + rc.bottom - th) / 2;
+        const char *u = pr && pr->img ? pr->img : gc && gc->logo[0] ? gc->logo : NULL;
+        RECT tr = { tx, ty, tx + tw, ty + th };
+        HBRUSH tb = CreateSolidBrush(sel ? RGB(30, 90, 160) : RGB(236, 238, 242)); FillRect(dc, &tr, tb); DeleteObject(tb);
+        if (u) LogoDraw(dc, u, 1, tx, ty, tw, th);
+        r2.left = tx + tw + S(8);
+    }
     if (pr) { r1.bottom = r2.bottom = rc.top + (rc.bottom - rc.top) * 11 / 20; }
     SetTextColor(dc, sel ? RGB(200, 225, 255) : RGB(120, 120, 128));
     DrawTextW(dc, num, -1, &r1, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
@@ -1916,7 +1934,7 @@ static void ApplySizePreset(int idx)
 
     /* Taille cliente = image demandée + liste + barre (si fixe) + liseré. */
     int b = ThinB();
-    int listW = ListOn() ? S(240) : 0;
+    int listW = ListOn() ? LISTW : 0;
     int barH = AutoBar() ? 0 : S(46);
     RECT r = { 0, 0, ps[idx].w + listW + 2 * b, ps[idx].h + barH + 2 * b };
     DWORD st = (DWORD)GetWindowLongW(g_main, GWL_STYLE);
@@ -2033,7 +2051,7 @@ static void LayoutMain(void)
     int showBar = !AutoBar() || g_fsBar;
     int barH = showBar ? S(46) : 0;
     int imgH = BarOver() ? H : H - barH;   /* barre passagère : l'image garde sa place, la barre la recouvre */
-    int listW = ((ListOn() && !g_full) || g_nav) ? S(240) : 0;
+    int listW = ((ListOn() && !g_full) || g_nav) ? LISTW : 0;
     if (listW > W / 2) listW = W / 2;
 
     int banH = (g_bannerOn && !g_full && !g_uiHidden) ? S(38) : 0;     /* bandeau de mise à jour */
@@ -2174,7 +2192,7 @@ static void ApplyMainFonts(void)
     EnumChildWindows(g_main, SetFontProc, (LPARAM)g_font);
     if (g_fontSmall) DeleteObject(g_fontSmall);
     g_fontSmall = MakeFont(g_dpi, 8, FW_NORMAL);
-    SendMessageW(g_list, LB_SETITEMHEIGHT, 0, S(42));
+    SendMessageW(g_list, LB_SETITEMHEIGHT, 0, LISTROW);
     if (g_gw) GuideFonts();
 }
 
@@ -2588,6 +2606,14 @@ static LRESULT CALLBACK ListSubProc(HWND h, UINT msg, WPARAM w, LPARAM l, UINT_P
 
 #include "fitwin.h"
 
+/* Miniatures ou guide (dés)activés : largeur de la liste et hauteur des lignes. */
+static void ThumbsChanged(void)
+{
+    SendMessageW(g_list, LB_SETITEMHEIGHT, 0, LISTROW);
+    LayoutMain(); FitApply();
+    InvalidateRect(g_list, NULL, TRUE);
+}
+
 /* Zone vidéo : message d'attente, clic (son de l'image principale, déplacement en bordure fine), double-
    clic, menu, molette. */
 static LRESULT CALLBACK HostProc(HWND h, UINT msg, WPARAM w, LPARAM l)
@@ -2950,7 +2976,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         return 0; }
 
     case WM_MEASUREITEM:
-        if (w == IDC_LIST) { ((MEASUREITEMSTRUCT *)l)->itemHeight = (UINT)S(42); return TRUE; }
+        if (w == IDC_LIST) { ((MEASUREITEMSTRUCT *)l)->itemHeight = (UINT)LISTROW; return TRUE; }
         break;
     case WM_DRAWITEM:
         if (w == IDC_LIST) { DrawChannelItem((DRAWITEMSTRUCT *)l); return TRUE; }
@@ -3192,6 +3218,7 @@ static int LayoutSettings(int W, int H, BOOL apply)
     P(U.resume, x, y, lw, rh);   y += rh;
     P(U.autoplay, x, y, lw, rh); y += rh;
     P(U.showlist, x, y, lw, rh); y += rh;
+    P(U.thumbs, x, y, lw, rh);   y += rh;
     P(U.thin, x, y, lw, rh);     y += rh + SS(2);
     ROW(U.lblBar, U.barMode, SS(300), 1);
     P(U.thinbar, x, y, lw, rh);  y += rh + SS(6);
@@ -3367,6 +3394,8 @@ static void SettingsSync(void)
     Button_SetCheck(U.autoplay, C.autoplay ? BST_CHECKED : BST_UNCHECKED);
     Button_SetCheck(U.timeshift, C.timeshift ? BST_CHECKED : BST_UNCHECKED);
     Button_SetCheck(U.showlist, C.showlist ? BST_CHECKED : BST_UNCHECKED);
+    Button_SetCheck(U.thumbs, C.thumbs ? BST_CHECKED : BST_UNCHECKED);
+    EnableWindow(U.thumbs, C.guide);
     Button_SetCheck(U.thin, C.thin ? BST_CHECKED : BST_UNCHECKED);
     Button_SetCheck(U.thinbar, C.thinHideBar ? BST_CHECKED : BST_UNCHECKED);
     SendMessageW(U.barMode, CB_SETCURSEL, (WPARAM)C.barMode, 0);
@@ -3491,6 +3520,7 @@ static void CreateSettingsControls(HWND h)
     U.resume   = Mk(h, WC_BUTTONW, TR(L"Reprendre la dernière chaîne au démarrage"), BS_AUTOCHECKBOX | WS_TABSTOP, 0, IDS_RESUME);
     U.autoplay = Mk(h, WC_BUTTONW, TR(L"Lancer la lecture automatiquement"), BS_AUTOCHECKBOX | WS_TABSTOP, 0, IDS_AUTOPLAY);
     U.showlist = Mk(h, WC_BUTTONW, TR(L"Afficher la liste des chaînes à côté de l'image"), BS_AUTOCHECKBOX | WS_TABSTOP, 0, IDS_SHOWLIST);
+    U.thumbs   = Mk(h, WC_BUTTONW, TR(L"Miniatures des émissions dans la liste des chaînes"), BS_AUTOCHECKBOX | WS_TABSTOP, 0, IDS_THUMBS);
     U.thin     = Mk(h, WC_BUTTONW, TR(L"Bordure fine : fenêtre sans barre de titre  (B)"), BS_AUTOCHECKBOX | WS_TABSTOP, 0, IDS_THIN);
     U.lblBar   = Mk(h, WC_STATICW, TR(L"Barre de commandes"), SS_LEFT, 0, -1);
     U.barMode  = Mk(h, WC_COMBOBOXW, NULL, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 0, IDS_BARMODE);
@@ -3773,8 +3803,10 @@ static void SettingsCommand(HWND h, int id, int code)
         if (!g_fileMode && !g_engine && g_cur >= 0 && (g_playing || g_paused) && C.timeshift != g_tsOn) { g_tsWhy = "option « Pause en différé » modifiée"; RequestPlayCur(); }
         break;
     case IDS_SHOWLIST: C.showlist = Button_GetCheck(U.showlist) == BST_CHECKED; LayoutMain(); FitApply(); break;
+    case IDS_THUMBS:   C.thumbs = Button_GetCheck(U.thumbs) == BST_CHECKED; ThumbsChanged(); break;
     case IDS_GUIDE:
         C.guide = Button_GetCheck(U.guideChk) == BST_CHECKED;
+        EnableWindow(U.thumbs, C.guide); ThumbsChanged();
         if (C.guide) GuideLoad();
         else { GuideClear(); swprintf(g_gdInfo, 200, TR(L"Guide TV désactivé")); GuideRefreshUI(); }
         break;

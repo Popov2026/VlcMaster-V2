@@ -160,6 +160,7 @@
     <string name="set_deint">Desentrelaçamento</string>
     <string name="set_aspect">Proporção da imagem</string>
     <string name="set_guide">Guia de TV</string>
+    <string name="set_thumbs">Miniaturas dos programas na lista de canais</string>
     <string name="set_guide_help">Programa atual sob cada canal (serviço de guia da SiliconDust)</string>
     <string name="set_rec_pre">Margem antes do início do programa (s)</string>
     <string name="set_margin">Margem após o fim do programa (s)</string>

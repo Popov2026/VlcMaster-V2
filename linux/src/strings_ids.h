@@ -36,6 +36,7 @@ enum {
     S_thin_on,
     S_thin_off,
     S_set_bar,
+    S_set_thumbs,
     S_set_thin_bar,
     S_menu_hide_ui,
     S_menu_thin,

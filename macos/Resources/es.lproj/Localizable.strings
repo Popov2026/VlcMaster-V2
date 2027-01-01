@@ -156,6 +156,7 @@
 "bar_auto" = "Automática (oculta en pantalla completa)";
 "bar_always" = "Siempre visible";
 "bar_never" = "Oculta: clic derecho en la imagen";
+"set_thumbs" = "Miniaturas de los programas en la lista de canales";
 "set_thin_bar" = "Con borde fino, ocultar la barra de controles (pasar por abajo)";
 "menu_about" = "Acerca de HomeRun Player";
 "menu_settings" = "Ajustes…";

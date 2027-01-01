@@ -146,6 +146,12 @@
             app:summary="@string/set_guide_help"
             app:defaultValue="true"
             app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            app:key="thumbnails"
+            app:title="@string/set_thumbs"
+            app:dependency="show_guide"
+            app:defaultValue="true"
+            app:iconSpaceReserved="false" />
         <EditTextPreference
             app:key="rec_pre_s"
             app:title="@string/set_rec_pre"
