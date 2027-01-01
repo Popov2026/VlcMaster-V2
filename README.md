@@ -87,10 +87,11 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
   que VLC ne sait pas décoder (image sans son) :
   - **pourquoi un ffmpeg séparé** : le décodage du Dolby AC-4 est soumis à une licence Dolby payante ; si HomeRun Player
     intégrait ce décodeur, il ne pourrait pas rester gratuit. L'appli n'en contient donc aucun : c'est l'outil **ffmpeg**,
-    un programme séparé installé seulement à la demande, qui décode l'AC-4 ;
-  - le bouton **Télécharger ffmpeg AC-4 et activer** installe `ffmpeg.exe` (compilé depuis [librempeg](https://github.com/librempeg/librempeg),
-    qui contient un décodeur AC-4, par le workflow `ffmpeg-ac4.yml` ; licence AGPL v3, source dans `SOURCE.txt`) dans `ffmpeg-ac4\`
-    à côté de `HomeRunPlayer.ini`, après vérification de son empreinte SHA-256 ;
+    un programme séparé, utilisé seulement si vous activez l'option, qui décode l'AC-4 ;
+  - sous Windows, `ffmpeg.exe` (compilé depuis [librempeg](https://github.com/librempeg/librempeg), qui contient un décodeur AC-4,
+    par le workflow `ffmpeg-ac4.yml` ; licence AGPL v3, source dans `SOURCE.txt`) est **fourni dans le zip**, dossier `ffmpeg-ac4-3\`
+    à garder à côté de `HomeRunPlayer.exe` : il suffit de cocher la case. L'appli ne télécharge aucun programme ; si vous avez pris
+    l'exe seul, le bouton **Page de téléchargement de ffmpeg AC-4…** ouvre la page dans le navigateur et indique où extraire le fichier ;
   - une chaîne dont VLC ne lit aucune piste son (image présente) est repérée au bout de 4 s, retenue, puis relue par ffmpeg :
     image copiée telle quelle, son converti en AC-3, servi à libVLC par un petit serveur local ;
   - une seule langue est convertie, celle choisie avec ♫ Langue (sinon la première) : deux fois moins de travail pour le processeur quand la chaîne en a deux. En choisir une autre relit la chaîne ; les enregistrements gardent toutes les langues ;
@@ -99,7 +100,7 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
   - pas de pause en différé sur ces chaînes ; journal du dernier relais :
     `%TEMP%\HomeRunPlayer-ffmpeg.log`. Le décodeur AC-4 de librempeg n'est pas un décodeur Dolby officiel.
   - **journaux** (bouton *Journaux AC-4…*) : `%TEMP%\HomeRunPlayer-ac4.log` (pistes vues, relais, lancement de ffmpeg,
-    octets relayés, code de sortie, événements de libVLC, téléchargement) et `%TEMP%\HomeRunPlayer-ffmpeg.log` (ffmpeg en
+    octets relayés, code de sortie, événements de libVLC) et `%TEMP%\HomeRunPlayer-ffmpeg.log` (ffmpeg en
     mode détaillé) ;
     bouton *Envoyer au développeur…* : réunit la fin des deux journaux dans `HomeRunPlayer-log.txt` et ouvre un e-mail à
     contact.popovradio@gmail.com ; le fichier à joindre est montré dans son dossier, rien ne part sans vous ;

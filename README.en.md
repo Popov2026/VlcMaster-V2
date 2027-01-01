@@ -88,10 +88,11 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
   Dolby **AC-4**, which VLC cannot decode (picture without sound):
   - **why a separate ffmpeg**: decoding Dolby AC-4 requires a paid Dolby licence; if HomeRun Player built in this
     decoder, it could not stay free. The app therefore contains none: AC-4 is decoded by **ffmpeg**, a separate
-    program that is only installed when you ask for it;
-  - the **Download ffmpeg AC-4 and enable** button installs `ffmpeg.exe` (built from [librempeg](https://github.com/librempeg/librempeg),
-    which contains an AC-4 decoder, by the `ffmpeg-ac4.yml` workflow; AGPL v3 licence, source in `SOURCE.txt`) into `ffmpeg-ac4\`
-    next to `HomeRunPlayer.ini`, after checking its SHA-256 fingerprint;
+    program that is only used if you turn the option on;
+  - on Windows, `ffmpeg.exe` (built from [librempeg](https://github.com/librempeg/librempeg), which contains an AC-4 decoder, by the
+    `ffmpeg-ac4.yml` workflow; AGPL v3 licence, source in `SOURCE.txt`) **comes in the zip**, in the `ffmpeg-ac4-3\` folder, which must
+    stay next to `HomeRunPlayer.exe`: just tick the box. The app downloads no program; if you took the exe alone, the
+    **ffmpeg AC-4 download page…** button opens the page in your browser and tells you where to extract the file;
   - a channel where VLC plays no audio track (picture present) is detected after 4 s, remembered, then played through ffmpeg:
     picture copied as it is, sound converted to AC-3, served to libVLC by a small local server;
   - without the option, a message explains how to get the sound; unticking the box goes back to VLC alone;
@@ -99,7 +100,7 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
   - no time-shift pause on these channels; log of the last relay:
     `%TEMP%\HomeRunPlayer-ffmpeg.log`. The librempeg AC-4 decoder is not an official Dolby decoder.
   - **logs** (*AC-4 logs…* button): `%TEMP%\HomeRunPlayer-ac4.log` (tracks seen, relay, ffmpeg start, bytes relayed,
-    exit code, libVLC events, download) and `%TEMP%\HomeRunPlayer-ffmpeg.log` (ffmpeg in verbose mode);
+    exit code, libVLC events) and `%TEMP%\HomeRunPlayer-ffmpeg.log` (ffmpeg in verbose mode);
     *Send to the developer…* button: puts the end of both logs into `HomeRunPlayer-log.txt` and opens an e-mail to
     contact.popovradio@gmail.com; the file to attach is shown in its folder, and nothing is sent without you;
     if the relay fails, the picture shows the exact ffmpeg error;

@@ -71,7 +71,6 @@
 #include <mmsystem.h>
 #include <mmdeviceapi.h>
 #include <audiopolicy.h>
-#include <bcrypt.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -91,7 +90,7 @@
 /* ------------------------------------------------------------------ */
 /* Identifiants                                                        */
 /* ------------------------------------------------------------------ */
-enum { WM_APP_VLCREADY = WM_APP + 1, WM_APP_VLCEVENT, WM_APP_PLAYLIST, WM_APP_WORKERDONE, WM_APP_GUIDE, WM_APP_REC, WM_APP_PIPEVENT, WM_APP_TUNER, WM_APP_SCAN, WM_APP_UPD, WM_APP_DISC, WM_APP_AC4DL };
+enum { WM_APP_VLCREADY = WM_APP + 1, WM_APP_VLCEVENT, WM_APP_PLAYLIST, WM_APP_WORKERDONE, WM_APP_GUIDE, WM_APP_REC, WM_APP_PIPEVENT, WM_APP_TUNER, WM_APP_SCAN, WM_APP_UPD, WM_APP_DISC };
 enum { TMR_FS = 1, TMR_DIGITS, TMR_RETRY, TMR_REPLAY, TMR_FORCEQUIT, TMR_FLASH, TMR_SIZE, TMR_HUD, TMR_GUIDE, TMR_MINUTE, TMR_REC, TMR_MPC, TMR_PIPRETRY, TMR_PIPAC4, TMR_TRACKS, TMR_UPDCHECK, TMR_SCHED, TMR_TS, TMR_AC4, TMR_ACLOST, TMR_NAV, TMR_PAD, TMR_KM, TMR_PIPBAR };
 
 enum {
@@ -3029,7 +3028,6 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
     case WM_APP_TUNER: OnTuner((TunerInfo *)l); return 0;
     case WM_APP_UPD: OnUpd((UpdInfo *)l); return 0;
     case WM_APP_DISC: OnDisc((DiscResult *)l); return 0;
-    case WM_APP_AC4DL: OnAc4Dl((Ac4DlResult *)l); return 0;
     case WM_APP_SCAN: OnScan(w, l); return 0;
     case WM_COPYDATA:
         if (g_engine && l) { MpcOnCopyData((const COPYDATASTRUCT *)l); return TRUE; }
@@ -3520,7 +3518,7 @@ static void CreateSettingsControls(HWND h)
     U.vlcDl   = Mk(h, WC_BUTTONW, TR(L"Télécharger VLC (gratuit)…"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_VLCDL);
     U.ac4Chk  = Mk(h, WC_BUTTONW, TR(L"Son des chaînes ATSC 3.0 (AC-4, États-Unis) : conversion par ffmpeg"), BS_AUTOCHECKBOX | WS_TABSTOP, 0, IDS_AC4);
     U.ac4Info = Mk(h, WC_STATICW, L"", SS_LEFT | SS_NOPREFIX, 0, -1);
-    U.ac4Dl   = Mk(h, WC_BUTTONW, TR(L"Télécharger ffmpeg AC-4 et activer"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_AC4DL);
+    U.ac4Dl   = Mk(h, WC_BUTTONW, TR(L"Page de téléchargement de ffmpeg AC-4…"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_AC4DL);
     U.ac4Logs = Mk(h, WC_BUTTONW, TR(L"Journaux AC-4…"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_AC4LOG);
     U.ac4Send = Mk(h, WC_BUTTONW, TR(L"Envoyer au développeur…"), BS_PUSHBUTTON | WS_TABSTOP, 0, IDS_AC4SEND);
     U.vlcInfo = Mk(h, WC_STATICW, L"", SS_LEFT | SS_NOPREFIX, 0, -1);
@@ -3635,6 +3633,13 @@ static LRESULT SettingsNotify(NMHDR *nh)
     return 0;
 }
 
+/* Option AC-4 changée, ou ffmpeg mis en place : relit les chaînes AC-4 affichées. */
+static void Ac4Replay(void)
+{
+    if (!g_fileMode && g_cur >= 0 && g_cur < g_nch && Ac4Known(g_ch[g_cur].key) && (g_playing || g_paused)) RequestPlayCur();
+    if (g_pipOn && PipHasSound() && g_pipCh < g_nch && Ac4Known(g_ch[g_pipCh].key)) PipRequest(0);
+}
+
 /* Commandes de la fenêtre Paramètres (chaque réglage est appliqué immédiatement). */
 static void SettingsCommand(HWND h, int id, int code)
 {
@@ -3719,13 +3724,12 @@ static void SettingsCommand(HWND h, int id, int code)
     case IDS_AUTOPLAY: C.autoplay = Button_GetCheck(U.autoplay) == BST_CHECKED; break;
     case IDS_VLCDL: OpenVlcDownload(g_set); break;
     case IDS_AC4:
-        if (Button_GetCheck(U.ac4Chk) == BST_CHECKED && !Ac4Installed()) { Button_SetCheck(U.ac4Chk, BST_UNCHECKED); Ac4Download(); break; }
+        if (Button_GetCheck(U.ac4Chk) == BST_CHECKED && !Ac4Installed()) { Button_SetCheck(U.ac4Chk, BST_UNCHECKED); Ac4GetFfmpeg(); break; }
         C.ac4 = Button_GetCheck(U.ac4Chk) == BST_CHECKED; SaveConfig();
-        if (!g_fileMode && g_cur >= 0 && g_cur < g_nch && Ac4Known(g_ch[g_cur].key) && (g_playing || g_paused)) RequestPlayCur();
-        if (g_pipOn && PipHasSound() && g_pipCh < g_nch && Ac4Known(g_ch[g_pipCh].key)) PipRequest(0);
+        Ac4Replay();
         Ac4SettingsInfo();
         break;
-    case IDS_AC4DL: Ac4Download(); break;
+    case IDS_AC4DL: Ac4GetFfmpeg(); break;
     case IDS_AC4LOG: {                          /* ouvre les journaux du relais AC-4 (bloc-notes ou éditeur par défaut) */
         int any = 0;
         const wchar_t *f[2] = { g_acLog, g_acFfLog };
@@ -3927,6 +3931,13 @@ static void SettingsCommand(HWND h, int id, int code)
 static LRESULT CALLBACK SettingsProc(HWND h, UINT msg, WPARAM w, LPARAM l)
 {
     switch (msg) {
+    case WM_ACTIVATE:                         /* retour de l'explorateur : ffmpeg vient peut-être d'être mis en place */
+        if (LOWORD(w) != WA_INACTIVE && U.ac4Chk) {
+            int was = Button_GetCheck(U.ac4Chk) == BST_CHECKED;
+            Ac4SettingsInfo();
+            if (!was && Button_GetCheck(U.ac4Chk) == BST_CHECKED) Ac4Replay();
+        }
+        break;
     case WM_CREATE:
         g_set = h;
         g_sdpi = GetDpiForWindow(h);
@@ -4118,10 +4129,6 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmd, int show)
     BannerCreate(h);
     TsCreate(h);                      /* pastille du différé */
     Ac4Init();                        /* son AC-4 : dossier de ffmpeg, job */
-    if (C.ac4 && !Ac4Installed()) {   /* option active, ffmpeg absent ou ancien (ffmpeg-ac4-1 sans filtres de conversion) */
-        Ac4Log("option active mais ffmpeg AC-4 absent de %ls : téléchargement automatique", g_acDir);
-        Ac4Download();
-    }
     SchedLoad();
     SetTimer(h, TMR_SCHED, 5000, NULL);       /* enregistrements programmés (marges à 5 s près) */
     SetTimer(h, TMR_UPDCHECK, 4000, NULL);   /* nouvelle version ? (si activé) */

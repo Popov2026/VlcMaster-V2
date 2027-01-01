@@ -9,6 +9,7 @@ Unless stated otherwise, a change applies to Windows, Linux, macOS and Android (
 
 - **Control bar (Windows, Linux, macOS)**: choose in ⚙ Settings › Interface between automatic, always visible, or replaced by a right-click on the picture. The picture keeps its size and place when the bar appears.
 - **macOS and Linux**: in full screen, the bar no longer shows at the slightest mouse movement, only near the bottom of the picture; on macOS, moving the mouse on another monitor no longer brings it up.
+- **AC-4 sound (Windows)**: FFmpeg comes in the zip, in the `ffmpeg-ac4-3` folder to keep next to the exe; the app no longer downloads any program, which could alarm antivirus software. An FFmpeg already installed by 3.24 keeps working.
 
 ## [3.24](https://github.com/Popov2026/VlcMaster-V2/releases/tag/v3.24) — 2026-12-31
 
