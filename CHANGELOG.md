@@ -5,6 +5,11 @@
 The main changes in each HomeRun Player version; the number links to the full notes and the files.
 Unless stated otherwise, a change applies to Windows, Linux, macOS and Android (Windows only up to 3.7).
 
+## [3.24.1](https://github.com/Popov2026/VlcMaster-V2/releases/tag/v3.24.1) — 2027-01-01
+
+- **Control bar (Windows, Linux, macOS)**: choose in ⚙ Settings › Interface between automatic, always visible, or replaced by a right-click on the picture. The picture keeps its size and place when the bar appears.
+- **macOS and Linux**: in full screen, the bar no longer shows at the slightest mouse movement, only near the bottom of the picture; on macOS, moving the mouse on another monitor no longer brings it up.
+
 ## [3.24](https://github.com/Popov2026/VlcMaster-V2/releases/tag/v3.24) — 2026-12-31
 
 - **Direct AC-4 sound (Android, option)**: on boxes whose audio output accepts AC-4, the main picture's sound is sent unconverted and the box or the TV decodes it. Almost no processor load; if it fails, the app goes back to conversion. Not tried with real AC-4 sound yet.
