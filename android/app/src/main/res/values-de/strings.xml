@@ -160,6 +160,15 @@
     <string name="set_deint">Deinterlacing</string>
     <string name="set_aspect">Seitenverhältnis</string>
     <string name="set_guide">TV-Programm</string>
+    <string name="sleep_title">Sleep-Timer</string>
+    <string name="sleep_none">Aus</string>
+    <string name="sleep_in">In %d Minuten</string>
+    <string name="sleep_prog">Am Ende der Sendung</string>
+    <string name="sleep_at">Sleep-Timer auf %s gestellt</string>
+    <string name="sleep_cancelled">Sleep-Timer aus</string>
+    <string name="sleep_warn_close">HomeRun Player wird in %d s geschlossen</string>
+    <string name="sleep_btn_more">+ 15 Minuten</string>
+    <string name="sleep_btn_cancel">Abbrechen</string>
     <string name="set_thumbs">Vorschaubilder der Sendungen in der Senderliste</string>
     <string name="set_guide_help">Aktuelle Sendung unter jedem Sender (Programmdienst von SiliconDust)</string>
     <string name="set_rec_pre">Vorlauf vor Sendungsbeginn (s)</string>

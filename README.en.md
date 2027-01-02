@@ -164,6 +164,9 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
 - **Thin border**: window without a title bar, 2 px edge; move it by dragging the picture and resize it from the edges. The control bar can hide and come back on hover.
 - **Control bar**, your choice (Settings › Interface): *automatic* (hidden in full screen, it comes back when the mouse nears the bottom of the picture), *always visible*, or *hidden*: it never appears, all its functions are in the right-click menu of the picture, and the window switches to the thin border. The picture keeps its size and place when the bar appears.
 - **Adaptive control bar**: when the window is narrow (small size, thin border), buttons turn into icons instead of disappearing; Size, Record, Settings and zapping always stay reachable.
+- **Sleep timer** (☾ button, or right-click on the picture): in 15 to 90 minutes or at the end of the programme, shuts down the computer, puts it to sleep or closes the app, as you choose.
+  Off at every launch. One minute before, a message offers 15 more minutes (Enter) or to cancel (Esc). It waits for recordings in progress or scheduled to finish, and never forces
+  the shutdown: an unsaved document in another program can hold it back. On Android, playback stops and the app closes.
 - **Hidden interface** (H): nothing but the picture; H, L or a right-click brings everything back.
 - **▣ Size button**: sets the picture to a preset size (by default 1080p, 720p, 480p, 240p, or `1280x720`…, defined in Settings). A click moves to the next one, the arrow opens the list.
 - **On top / Behind button**: keep the window above the others, or not.

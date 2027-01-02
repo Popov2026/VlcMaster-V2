@@ -160,6 +160,15 @@
     <string name="set_deint">Desentrelazado</string>
     <string name="set_aspect">Relación de aspecto</string>
     <string name="set_guide">Guía de TV</string>
+    <string name="sleep_title">Apagado auto</string>
+    <string name="sleep_none">Desactivado</string>
+    <string name="sleep_in">En %d minutos</string>
+    <string name="sleep_prog">Al final del programa</string>
+    <string name="sleep_at">Apagado auto a las %s</string>
+    <string name="sleep_cancelled">Apagado auto desactivado</string>
+    <string name="sleep_warn_close">HomeRun Player se cerrará en %d s</string>
+    <string name="sleep_btn_more">+ 15 minutos</string>
+    <string name="sleep_btn_cancel">Cancelar</string>
     <string name="set_thumbs">Miniaturas de los programas en la lista de canales</string>
     <string name="set_guide_help">Programa actual bajo cada canal (servicio de guía de SiliconDust)</string>
     <string name="set_rec_pre">Margen antes del inicio del programa (s)</string>

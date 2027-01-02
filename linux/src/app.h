@@ -57,6 +57,7 @@ typedef struct {
     gboolean timeshift;                          /* pause en différé (timeshift.c) */
     gboolean autoplay;                           /* lancer la lecture au démarrage (dernière chaîne ou première de la liste) */
     gboolean thin;                               /* bordure fine : fenêtre sans barre de titre (B) */
+    int sleep_act;                               /* arrêt auto : 0 éteindre, 1 veille, 2 fermer l'appli */
     gboolean thumbs;                             /* miniatures des émissions dans la liste des chaînes */
     gboolean thin_bar;                           /* en bordure fine, barre de commandes masquée (survol du bas) */
     int bar_mode;                                /* barre : 0 automatique, 1 toujours visible, 2 jamais (clic droit) */
@@ -218,6 +219,19 @@ void app_pad(int b, gboolean rep);             /* bouton enfoncé (rep : mainten
 typedef gboolean (*WinKeyFn)(GtkEventControllerKey *c, guint kv, guint code, GdkModifierType st, gpointer ud);
 typedef struct { WinKeyFn fn; gpointer ud; } WinKey;
 void app_win_key(GtkWidget *win, WinKeyFn fn, gpointer ud);
+
+/* ---- sleep.c (arrêt auto) ---- */
+void sleep_init(GtkWidget *overlay);
+void sleep_off(void);
+void sleep_power_off(void);                      /* une fois l'appli fermée */
+gboolean sleep_key(gboolean ok);                 /* Entrée / Échap pendant le message */
+void sleep_menu_fill(GtkWidget *menu);
+char *sleep_menu_label(void);
+char *sleep_button_label(gboolean compact);
+void app_sleep_button(void);                     /* main.c : texte du bouton ☾ */
+void app_stop_all(void);                         /* main.c : image, encart et son arrêtés */
+gboolean app_is_playing(void);
+void app_quit(void);
 
 /* ---- ui.c -------------------------------------------------------------- */
 typedef void (*MenuFn)(gpointer data);

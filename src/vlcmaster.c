@@ -82,7 +82,7 @@
 #define DEFAULT_PLAYLIST L"http://192.168.1.90/lineup.m3u"
 #endif
 #ifndef APP_VER                 /* version du player (comparée aux releases GitHub) */
-#define APP_VER  L"3.24.2"
+#define APP_VER  L"3.25"
 #endif
 #define INI_NAME L"HomeRunPlayer"
 #define REC_PADMAX 1800        /* marges d'enregistrement avant / après l'émission : 30 min au plus */
@@ -91,11 +91,11 @@
 /* Identifiants                                                        */
 /* ------------------------------------------------------------------ */
 enum { WM_APP_VLCREADY = WM_APP + 1, WM_APP_VLCEVENT, WM_APP_PLAYLIST, WM_APP_WORKERDONE, WM_APP_GUIDE, WM_APP_REC, WM_APP_PIPEVENT, WM_APP_TUNER, WM_APP_SCAN, WM_APP_UPD, WM_APP_DISC };
-enum { TMR_FS = 1, TMR_DIGITS, TMR_RETRY, TMR_REPLAY, TMR_FORCEQUIT, TMR_FLASH, TMR_SIZE, TMR_HUD, TMR_GUIDE, TMR_MINUTE, TMR_REC, TMR_MPC, TMR_PIPRETRY, TMR_PIPAC4, TMR_TRACKS, TMR_UPDCHECK, TMR_SCHED, TMR_TS, TMR_AC4, TMR_ACLOST, TMR_NAV, TMR_PAD, TMR_KM, TMR_PIPBAR };
+enum { TMR_FS = 1, TMR_DIGITS, TMR_RETRY, TMR_REPLAY, TMR_FORCEQUIT, TMR_FLASH, TMR_SIZE, TMR_HUD, TMR_GUIDE, TMR_MINUTE, TMR_REC, TMR_MPC, TMR_PIPRETRY, TMR_PIPAC4, TMR_TRACKS, TMR_UPDCHECK, TMR_SCHED, TMR_TS, TMR_AC4, TMR_ACLOST, TMR_NAV, TMR_PAD, TMR_KM, TMR_PIPBAR, TMR_SLEEP };
 
 enum {
     IDC_HOST = 100, IDC_LIST, IDC_PREV, IDC_NEXT, IDC_PAUSE, IDC_STOP, IDC_VOL,
-    IDC_MUTE, IDC_STATUS, IDC_CHANS, IDC_FULL, IDC_SETTINGS, IDC_SIZEBTN, IDC_TOPBTN, IDC_GUIDEBTN, IDC_RECBTN, IDC_RECLIST, IDC_PIPBTN, IDC_LANGBTN, IDC_SIDEBTN,
+    IDC_MUTE, IDC_STATUS, IDC_CHANS, IDC_FULL, IDC_SETTINGS, IDC_SIZEBTN, IDC_TOPBTN, IDC_GUIDEBTN, IDC_RECBTN, IDC_RECLIST, IDC_PIPBTN, IDC_LANGBTN, IDC_SIDEBTN, IDC_SLEEPBTN,
     IDC_VLCDL, IDC_VLCRETRY,                     /* boutons de la zone vidéo quand VLC est introuvable */
     IDC_GROUP,                                   /* filtre par groupe (group-title) au-dessus de la liste */
     IDC_PLAYLIST,                                /* choix de la playlist mémorisée, au-dessus de la liste */
@@ -118,6 +118,7 @@ enum {
     IDM_PIPCH = 900, IDM_PIPSWAP, IDM_PIPOFF, IDM_PIPSOUND, IDM_PIPTOGGLE, IDM_PIPSNDMAIN, IDM_PIPSNDPIP, IDM_PIPSIDE, IDM_PIPPOS0 = 910, IDM_PIPSIZE0 = 920,
     IDM_AUD0 = 930, IDM_SPU0 = 970,
     IDM_TOPMOST = 700, IDM_VOL0 = 710,           /* clic droit sur l'image : premier plan, volume (0 à 150 % par 25) */
+    IDM_SLEEP0 = 720, IDM_SLEEPACT0 = 730,       /* arrêt auto : durée, action */
     IDM_PIPCH0 = 30000, PIPCH_MAX = 2000,        /* chaînes du menu de l'encart */
     IDM_MAINCH0 = 33000                          /* chaînes du clic droit sur l'image principale */
 };
@@ -190,6 +191,7 @@ static struct {
     int ac4;                                 /* son AC-4 des chaînes ATSC 3.0 par ffmpeg (ac4.h) */
     wchar_t group[64]; int showWeb;          /* filtre de la liste : groupe choisi (vide = tous), liens web */
     int topmost, resume, autoplay, showlist;
+    int sleepAct;                                     /* arrêt auto : 0 éteindre, 1 veille, 2 fermer l'appli */
     int thumbs;                                       /* miniatures des émissions dans la liste des chaînes */
     int barMode;                                      /* barre : 0 automatique, 1 toujours visible, 2 jamais (clic droit) */
     int thin, thinHideBar, sizeIdx, hudSecs, fitWin;   /* fitWin : fenêtre ajustée à l'image (fitwin.h) */
@@ -502,6 +504,8 @@ static void LoadConfig(void)
     C.hudSecs  = Clamp(IniInt(L"Interface", L"HudSecondes", 3), 0, 60);
     C.guide    = IniInt(L"Interface", L"GuideTV", 1) != 0;
     C.thumbs   = IniInt(L"Interface", L"Miniatures", 1) != 0;
+    C.sleepAct = IniInt(L"Interface", L"ArretAuto", 0);
+    if (C.sleepAct < 0 || C.sleepAct > 2) C.sleepAct = 0;
     IniRect(L"Guide", &C.guiderc);
     GetPrivateProfileStringW(L"Enregistrement", L"Dossier", L"", C.recdir, MAX_PATH, g_ini);
     C.recPre  = Clamp(IniInt(L"Enregistrement", L"MargeDebutS", 60), 0, REC_PADMAX);
@@ -590,6 +594,7 @@ static void SaveConfig(void)
     IniPutInt(L"Interface", L"HudSecondes", C.hudSecs);
     IniPutInt(L"Interface", L"GuideTV", C.guide);
     IniPutInt(L"Interface", L"Miniatures", C.thumbs);
+    IniPutInt(L"Interface", L"ArretAuto", C.sleepAct);
     if (!IsRectEmpty(&C.guiderc)) IniPutRect(L"Guide", &C.guiderc);
     WritePrivateProfileStringW(L"Enregistrement", L"Dossier", C.recdir, g_ini);
     IniPutInt(L"Enregistrement", L"MargeDebutS", C.recPre);
@@ -1112,6 +1117,7 @@ static void StartVlc(void)
 /* ------------------------------------------------------------------ */
 static void UpdateStatus(void);
 static void ShowHud(void);
+static void SleepBtnText(wchar_t *t, int cap, int compact);   /* sleep.h */
 static void SettingsSync(void);
 static void FillLV(void);
 static int  RecCount(void);
@@ -1919,6 +1925,7 @@ static void BarTexts(void)
     SetBtnText(IDC_LANGBTN, k ? L"\u266B" : TR(L"\u266B  Langue"));
     SetBtnText(IDC_PIPBTN, k ? L"\u25F2" : TR(L"\u25F2  PIP"));
     SetBtnText(IDC_SIDEBTN, k ? L"\u25EB" : TR(L"\u25EB  Côte à côte"));
+    { wchar_t sl[48]; SleepBtnText(sl, 48, k); SetBtnText(IDC_SLEEPBTN, sl); }
     SetBtnText(IDC_RECLIST, k ? L"\u25A4" : TR(L"\u25A4  Enregistrements"));
     SetBtnText(IDC_CHANS, k ? L"\u2630" : TR(L"\u2630  Chaînes"));
 }
@@ -2014,6 +2021,7 @@ static const BarItem BAR[] = {
     { IDC_LANGBTN,  L"\u266B  Langue", L"Langue audio et sous-titres  (V : piste audio suivante, U : sous-titres)", 100, 3, 1, 40 },
     { IDC_PIPBTN,   L"\u25F2  PIP", L"Image dans l'image : seconde chaîne (X) · clic sur une image = son de cette image, double-clic sur l'encart = inverser (W)", 76, 3, 1, 40 },
     { IDC_SIDEBTN,  L"\u25EB  Côte à côte", L"Deux chaînes côte à côte, de même taille, ou en encart  (J)", 112, 4, 1, 40 },
+    { IDC_SLEEPBTN, L"\u263E", L"Arrêt auto : éteindre l'ordinateur, le mettre en veille ou fermer l'appli à l'heure voulue", 116, 4, 1, 44 },
     { IDC_RECLIST,  L"\u25A4  Enregistrements", L"Liste des enregistrements  (E)", 150, 3, 1, 40 },
     { IDC_CHANS,    L"☰  Chaînes",   L"Afficher / masquer la liste  (L)",      98, 5, 1, 40 },
 };
@@ -2508,6 +2516,8 @@ static LRESULT CALLBACK HudProc(HWND h, UINT msg, WPARAM w, LPARAM l)
     return DefWindowProcW(h, msg, w, l);
 }
 
+#include "sleep.h"
+
 /* Menu du clic droit sur l'image : tout ce que fait la barre de commandes, qui peut être masquée. */
 static void ShowVideoMenu(int x, int y)
 {
@@ -2554,6 +2564,7 @@ static void ShowVideoMenu(int x, int y)
     AppendMenuW(m, MF_STRING | (HudCh() < 0 ? MF_GRAYED : 0), IDC_RECBTN, RecForCh(HudCh()) >= 0 ? TR(L"Arrêter l'enregistrement\tR") : TR(L"Enregistrer cette chaîne\tR"));
     { HMENU rm = CreatePopupMenu(); RecMenuFill(rm); AppendMenuW(m, MF_POPUP | (GetMenuItemCount(rm) ? 0 : MF_GRAYED), (UINT_PTR)rm, TR(L"Durée et arrêt des enregistrements")); }
     AppendMenuW(m, MF_STRING, IDC_RECLIST, TR(L"Enregistrements…\tE"));
+    SleepMenuAdd(m);
     { HMENU tm = CreatePopupMenu(); TracksMenuFill(tm); AppendMenuW(m, MF_POPUP, (UINT_PTR)tm, TR(L"Langue et sous-titres")); }
     if (g_pipOn) { HMENU pm = CreatePopupMenu(); PipMenuFill(pm); AppendMenuW(m, MF_POPUP, (UINT_PTR)pm, TR(L"Image dans l'image (PIP)")); }
     else AppendMenuW(m, MF_STRING, IDM_PIPTOGGLE, TR(L"Image dans l'image (PIP)\tX"));
@@ -2696,6 +2707,7 @@ static void CommitDigits(void)
 /* Raccourcis clavier de la fenêtre principale ; renvoie 1 si la touche est traitée. */
 static int HandleKey(WPARAM vk)
 {
+    if (SleepKey(vk)) return 1;
     if (GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0 && vk >= '1' && vk < '1' + NPL) {   /* Ctrl+1…5 : playlist */
         if (PlUrl((int)(vk - '1'))[0]) PlSwitch((int)(vk - '1'));
         return 1;
@@ -2918,6 +2930,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         if (id >= IDM_SIZE0 && id < IDM_SIZE0 + 16) { ApplySizePreset(id - IDM_SIZE0); return 0; }
         if (id >= IDM_MAINCH0 && id < IDM_MAINCH0 + PIPCH_MAX) { if (id - IDM_MAINCH0 < g_nvis) PlayChannel(g_vis[id - IDM_MAINCH0]); return 0; }
         if (id >= IDM_VOL0 && id <= IDM_VOL0 + 6) { SetVolume((id - IDM_VOL0) * 25); return 0; }
+        if (SleepCommand(id)) return 0;
         if (RecCommand(id)) return 0;
         if (PipCommand(id)) return 0;
         if (TracksCommand(id)) return 0;
@@ -3029,6 +3042,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         case TMR_REC: RecTick(); break;
         case TMR_MPC: MpcTick(); break;
         case TMR_SCHED: SchedTick(); break;
+        case TMR_SLEEP: SleepTick(); break;
         case TMR_TS: TsTick(); break;
         case TMR_AC4: Ac4Check(); break;
         case TMR_ACLOST: Ac4Lost(); break;
@@ -3097,14 +3111,14 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         if (g_nsch) {   /* programmations en attente : rien ne se fera si l'appli est fermée */
             wchar_t q[400];
             swprintf(q, 400, TR(L"%d enregistrement(s) programmé(s) ne se feront que si HomeRun Player est ouvert à l'heure prévue.\n\nQuitter quand même ? (les programmations sont gardées pour le prochain lancement)"), g_nsch);
-            if (MessageBoxW(h, q, APP_NAME, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) return 0;
+            if (MessageBoxW(h, q, APP_NAME, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) { g_slPower = 0; return 0; }
         }
         int nrec = RecCount();
         if (nrec) {
             wchar_t q[200];
             swprintf(q, 200, TR(L"%d enregistrement%ls en cours.\n\nQuitter quand même ? (les fichiers déjà enregistrés sont conservés)"),
                      nrec, nrec > 1 ? TR(L"s") : L"");
-            if (MessageBoxW(h, q, APP_NAME, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES) return 0;
+            if (MessageBoxW(h, q, APP_NAME, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES) { g_slPower = 0; return 0; }
         }
         WINDOWPLACEMENT wp = { sizeof wp };
         if (g_full) wp = g_wpPrev; else GetWindowPlacement(h, &wp);
@@ -3116,6 +3130,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
         FilePosSave();
         SaveConfig();
         g_quitting = 1;
+        if (g_slw) ShowWindow(g_slw, SW_HIDE);
         RecStopAll();
         if (g_engine) { KillTimer(h, TMR_MPC); Mpc2Quit(0); MpcQuit(); Mpc2Quit(1); }
         HideHud();
@@ -3130,6 +3145,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM w, LPARAM l)
     case WM_DESTROY:
         TsShutdown();      /* différé : segments temporaires effacés */
         Ac4Shutdown();     /* relais AC-4 : ffmpeg arrêté */
+        SleepPowerOff();   /* arrêt auto */
         if (g_restart) {   /* changement de moteur : relance */
             wchar_t exe[MAX_PATH]; STARTUPINFOW si; PROCESS_INFORMATION pi;
             memset(&si, 0, sizeof si); si.cb = sizeof si;
@@ -4191,6 +4207,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmd, int show)
     TsCreate(h);                      /* pastille du différé */
     Ac4Init();                        /* son AC-4 : dossier de ffmpeg, job */
     SchedLoad();
+    SleepCreate(hi);                  /* arrêt auto */
     SetTimer(h, TMR_SCHED, 5000, NULL);       /* enregistrements programmés (marges à 5 s près) */
     SetTimer(h, TMR_UPDCHECK, 4000, NULL);   /* nouvelle version ? (si activé) */
     ApplyTopmost();

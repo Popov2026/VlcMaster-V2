@@ -163,6 +163,9 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
 - **Bordure fine** : fenêtre sans barre de titre, liseré de 2 px ; on la déplace en glissant l'image et on la redimensionne par les bords. La barre de commandes peut se masquer et réapparaître au survol.
 - **Barre de commandes**, au choix (Paramètres › Interface) : *automatique* (masquée en plein écran, elle revient quand la souris approche du bas de l'image), *toujours visible*, ou *masquée* : elle n'apparaît jamais, toutes ses fonctions sont dans le menu du clic droit sur l'image, et la fenêtre passe en bordure fine. L'image garde sa taille et sa place quand la barre apparaît.
 - **Barre de commandes adaptative** : quand la fenêtre est étroite (petite taille, bordure fine), les boutons passent en icônes plutôt que de disparaître ; Taille, Enregistrer, Paramètres et le zapping restent toujours accessibles.
+- **Arrêt auto** (bouton ☾, ou clic droit sur l'image) : dans 15 à 90 minutes ou à la fin de l'émission, éteint l'ordinateur, le met en veille ou ferme l'appli, au choix.
+  Désactivé à chaque lancement. Une minute avant, un message propose 15 minutes de plus (Entrée) ou d'annuler (Échap). L'arrêt attend la fin des enregistrements en
+  cours ou programmés, et n'est jamais forcé : un document non enregistré dans un autre logiciel peut le retenir. Sous Android, la lecture s'arrête et l'appli se ferme.
 - **Interface masquée** (H) : plus que l'image ; H, L ou le clic droit font tout revenir.
 - **Bouton ▣ Taille** : règle l'image sur une taille prédéfinie (par défaut 1080p, 720p, 480p, 240p, ou `1280x720`…, à définir dans Paramètres). Un clic passe à la suivante, la flèche ouvre la liste.
 - **Bouton Premier plan / Arrière-plan** : garder la fenêtre au-dessus des autres, ou non.

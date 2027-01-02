@@ -124,6 +124,8 @@ enum Prefs {
     static var topmost: Bool { get { b("topmost", false) } set { d.set(newValue, forKey: "topmost") } }
     static var thinBorder: Bool { get { b("thin_border", false) } set { d.set(newValue, forKey: "thin_border") } }
     /** En bordure fine, barre de commandes masquée (elle revient en approchant la souris du bas). */
+    /** Arrêt auto : 0 éteindre, 1 veille, 2 fermer l'appli. */
+    static var sleepAct: Int { get { min(2, max(0, i("sleep_action", 0))) } set { d.set(newValue, forKey: "sleep_action") } }
     /** Miniatures des émissions dans la liste des chaînes. */
     static var thumbs: Bool { get { b("thumbnails", true) } set { d.set(newValue, forKey: "thumbnails") } }
     static var thinBar: Bool { get { b("thin_hide_bar", true) } set { d.set(newValue, forKey: "thin_hide_bar") } }

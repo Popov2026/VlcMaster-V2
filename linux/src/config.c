@@ -56,6 +56,7 @@ void cfg_load(void)
     cfg.aspect = get_s(k, "aspect", "");
     cfg.show_guide = get_b(k, "show_guide", TRUE);
     cfg.thumbs = get_b(k, "thumbnails", TRUE);
+    cfg.sleep_act = CLAMP(get_i(k, "sleep_action", 0), 0, 2);
     cfg.rec_pre = CLAMP(get_i(k, "rec_pre_s", 60), 0, REC_PADMAX);
     cfg.rec_post = get_i(k, "rec_post_s", -1);                     /* avant la 3.15 : rec_margin en minutes */
     if (cfg.rec_post < 0) cfg.rec_post = get_i(k, "rec_margin", 10) * 60;
@@ -126,6 +127,7 @@ void cfg_save(void)
     g_key_file_set_string(k, GROUP, "aspect", cfg.aspect);
     g_key_file_set_boolean(k, GROUP, "show_guide", cfg.show_guide);
     g_key_file_set_boolean(k, GROUP, "thumbnails", cfg.thumbs);
+    g_key_file_set_integer(k, GROUP, "sleep_action", cfg.sleep_act);
     g_key_file_set_integer(k, GROUP, "rec_pre_s", cfg.rec_pre);
     g_key_file_set_integer(k, GROUP, "rec_post_s", cfg.rec_post);
     g_key_file_set_integer(k, GROUP, "rec_margin", (cfg.rec_post + 59) / 60);   /* pour une version plus ancienne */

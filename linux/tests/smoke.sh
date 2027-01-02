@@ -371,4 +371,46 @@ EOF
   grep -q "clic droit sur l'image, barre masquée" "$OUT/clic.log" || { echo "ÉCHEC clic droit : pas de menu, ou barre visible"; exit 1; }
   tail -n +$((before + 1)) "$OUT/fake_tuner.log" | grep -q "/stream/1.ts" || { echo "ÉCHEC clic droit : chaîne suivante"; exit 1; }
   echo "Essai du clic droit réussi."
+
+  # ---- arrêt auto (sleep.c) : clic droit › Arrêt auto › À la fin de l'émission (dans moins d'une minute) ; Entrée ajoute
+  #      15 minutes ; réglé à nouveau, l'appli se ferme seule.  Bus système inexistant : rien n'est éteint ici.
+  python3 - "$OUT/soir.xml" <<'EOF'
+import sys, time
+now = time.time()
+f = lambda t: time.strftime("%Y%m%d%H%M%S +0000", time.gmtime(t))
+n = ["TF1", "France 2", "France 3"]
+open(sys.argv[1], "w", encoding="utf-8").write('<?xml version="1.0" encoding="UTF-8"?><tv>'
+    + "".join(f'<channel id="{i}"><display-name>{c}</display-name></channel>' for i, c in enumerate(n))
+    + "".join(f'<programme start="{f(now - 1800)}" stop="{f(now + 50)}" channel="{i}"><title>Film</title></programme>' for i in range(3)) + "</tv>")
+EOF
+  sed -i "s/^show_guide=false/show_guide=true/" "$XDG_CONFIG_HOME/homerun-player/settings.ini"
+  echo "pl1_epg=$OUT/soir.xml" >> "$XDG_CONFIG_HOME/homerun-player/settings.ini"
+  DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent xvfb-run -a -s "-screen 0 1280x800x24" sh -c '
+    openbox > /dev/null 2>&1 &
+    wm=$!
+    sleep 1
+    "$0" > "$1" 2>&1 &
+    pid=$!
+    sleep 9
+    eval "$(xdotool getactivewindow getwindowgeometry --shell)"
+    shot() { ffmpeg -loglevel error -y -f x11grab -video_size 1280x800 -i "$DISPLAY" -frames:v 1 "$1" || true; }
+    prog() { xdotool mousemove $((X + 500)) $((Y + 60)); sleep 0.5; xdotool click 3; sleep 1.2
+             xdotool mousemove $((X + 500)) $((Y + 486)); sleep 0.3; xdotool click 1; sleep 1.2
+             [ -z "$1" ] || shot "$1"
+             xdotool mousemove $((X + 500)) $((Y + 302)); sleep 0.3; xdotool click 1; sleep 2.5; }
+    prog "$2"
+    shot "$3"
+    xdotool key Return; sleep 1.5
+    prog ""
+    n=0; while kill -0 $pid 2>/dev/null && [ $n -lt 70 ]; do sleep 1; n=$((n + 1)); done
+    if kill -0 $pid 2>/dev/null; then echo "toujours ouverte"; shot "$3"; kill $pid; else echo "appli fermée seule"; fi
+    wait $pid || true
+    kill $wm
+  ' "$BIN" "$OUT/arret.log" "$OUT/arret1.png" "$OUT/arret2.png" | tee "$OUT/arret.txt"
+  cat "$OUT/arret.log"
+  grep -q "arrêt auto : message affiché" "$OUT/arret.log" || { echo "ÉCHEC arrêt auto : pas de message"; exit 1; }
+  grep -qE "arrêt auto : dans 9[0-9][0-9] s" "$OUT/arret.log" || { echo "ÉCHEC arrêt auto : Entrée n'ajoute pas 15 minutes"; exit 1; }
+  grep -q "arrêt auto : extinction refusée" "$OUT/arret.log" || { echo "ÉCHEC arrêt auto : extinction non demandée"; exit 1; }
+  grep -q "appli fermée seule" "$OUT/arret.txt" || { echo "ÉCHEC arrêt auto : appli non fermée"; exit 1; }
+  echo "Essai de l'arrêt auto réussi."
 fi

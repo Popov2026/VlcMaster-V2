@@ -238,6 +238,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     private var pipBtn: NSButton!
     private var langBtn: NSButton!
     private var sizeBtn: NSButton!
+    private var sleepBtn: NSButton!
+    /** Arrêt auto.   (↔ sleep.h) */
+    private lazy var sleep = SleepTimer(self)
     private var topBtn: NSButton!
     private var bannerPage = ""
 
@@ -411,6 +414,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         pipBtn = add(L("btn_pip"), #selector(pipClicked), "P")
         _ = add(L("btn_side"), #selector(toggleSide), "J")
         _ = add(L("btn_recs"), #selector(openRecordings), "E")
+        sleepBtn = add("☾ " + L("sleep_title"), #selector(sleepClicked), L("sleep_tip") + " (☾)")
         _ = add(L("btn_full"), #selector(toggleFullScreen), "F")
         sizeBtn = add(L("btn_size"), #selector(sizeClicked), L("size_menu") + " (Z · ⌥ = " + L("size_list") + ")")
         topBtn = add(L("btn_top_off"), #selector(toggleTopmost), "A")
@@ -436,7 +440,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         video.addSubview(osd)
         video.addSubview(recBadge)
         video.addSubview(tsBadge)
+        video.addSubview(sleep.box)
         NSLayoutConstraint.activate([
+            sleep.box.centerXAnchor.constraint(equalTo: video.centerXAnchor),
+            sleep.box.bottomAnchor.constraint(equalTo: video.bottomAnchor, constant: -70),
             osd.leadingAnchor.constraint(equalTo: video.leadingAnchor, constant: 20),
             osd.topAnchor.constraint(equalTo: video.topAnchor, constant: 20),
             osd.trailingAnchor.constraint(lessThanOrEqualTo: video.trailingAnchor, constant: -20),
@@ -1092,6 +1099,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         if let c = current { rec.submenu = recordMenu(for: c) } else { rec.isEnabled = false }
         m.addItem(rec)
         m.addItem(ClosureMenuItem(L("btn_recs") + "  (E)") { [weak self] in self?.openRecordings() })
+        let slp = NSMenuItem(title: sleep.menuTitle, action: nil, keyEquivalent: "")
+        slp.submenu = sleep.menu()
+        slp.state = sleep.end > 0 ? .on : .off
+        m.addItem(slp)
         let lang = NSMenuItem(title: L("lang_title"), action: nil, keyEquivalent: "")
         lang.submenu = Tracks.menu(soundPlayer) { [weak self] name in self?.showOSD(name) }
         m.addItem(lang)
@@ -1354,6 +1365,22 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
             return
         }
         popMenu(recordMenu(for: ch), at: recBtn)
+    }
+
+    // MARK: arrêt auto
+
+    @objc private func sleepClicked() { popMenu(sleep.menu(), at: sleepBtn) }
+
+    var isPlaying: Bool { !stopped }
+
+    /** Fin de l'émission en cours de l'image principale, nil si elle est inconnue. */
+    func programEnd() -> Int? { current.flatMap { guide.at($0)?.end } }
+
+    func updateSleepButton() {
+        guard let k = barTitles.firstIndex(where: { $0.btn === sleepBtn }) else { return }
+        barTitles[k].full = sleep.buttonTitle(compact: false)
+        barTitles[k].icon = sleep.buttonTitle(compact: true)
+        barTitles[k].btn.title = compact ? barTitles[k].icon : barTitles[k].full
     }
 
     // MARK: langues
@@ -2207,6 +2234,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     /** Action choisie par l'utilisateur pour une touche ou un bouton. */
     func run(_ a: KeyAction, repeated: Bool) {
         if repeated && !a.repeats { return }
+        if a == .ok || a == .back, sleep.key(ok: a == .ok) { return }
         if nav {                                                 // choix d'une chaîne dans la liste
             switch a {
             case .ok: _ = navKey(36); return
@@ -2246,6 +2274,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     }
 
     func pad(_ b: PadButton, repeated: Bool) {
+        if !repeated, b == .a || b == .b, sleep.key(ok: b == .a) { return }
         if nav {
             if b == .menu { navClose(); return }
             if let k = b.key, navKey(k.code) { return }
@@ -2276,6 +2305,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
     private func handleKey(_ e: NSEvent) -> Bool {
         let mods = e.modifierFlags.intersection([.command, .control, .option])
         if !mods.isEmpty { return false }
+        if [36, 76, 53].contains(e.keyCode), sleep.key(ok: e.keyCode != 53) { return true }
         if nav, digits.isEmpty, navKey(e.keyCode) { return true }
         let kid = KeyMap.id(e)
         if let a = KeyMap.user[kid], !KeyMap.isDigit(kid), digits.isEmpty || e.keyCode != 36 { run(a, repeated: e.isARepeat); return true }

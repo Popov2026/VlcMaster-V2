@@ -607,6 +607,16 @@ static void stop_user(void)
 static void act_stop(gpointer p) { (void)p; stop_user(); }
 
 static void stop_pip(void);
+
+/* Arrêt auto : tout s'arrête, sauf les enregistrements. */
+void app_stop_all(void)
+{
+    stop_pip();
+    stop_main();
+    show_status(T(S_stopped_msg));
+}
+
+gboolean app_is_playing(void) { return ui.playing; }
 static void resume_pip(void);
 
 void app_pause_live(gboolean pause)
@@ -2081,7 +2091,15 @@ static void bar_compact(void)
     if (c) gtk_widget_add_css_class(ui.bar, "compact");
     else gtk_widget_remove_css_class(ui.bar, "compact");
     for (size_t i = 0; i < G_N_ELEMENTS(B); i++) gtk_button_set_label(GTK_BUTTON(ui.cbtn[B[i].id]), c ? B[i].ico : T(B[i].full));
+    app_sleep_button();
     if (hr_debug) g_message("barre de commandes : %s (%d px, il en faut %d)", c ? "icônes" : "libellés", w, ui.bar_full);
+}
+
+void app_sleep_button(void)
+{
+    char *l = sleep_button_label(ui.compact);
+    gtk_button_set_label(GTK_BUTTON(ui.cbtn[14]), l);
+    g_free(l);
 }
 
 static void toggle_panel(void)
@@ -2290,6 +2308,8 @@ static gboolean on_key(GtkEventControllerKey *c, guint kv, guint code, GdkModifi
     }
     if (st & (GDK_CONTROL_MASK | GDK_ALT_MASK | GDK_SUPER_MASK)) return FALSE;
     guint k = gdk_keyval_to_lower(kv);
+    if ((k == GDK_KEY_Return || k == GDK_KEY_KP_Enter || k == GDK_KEY_OK_ || k == GDK_KEY_Escape || k == GDK_KEY_Back)
+        && sleep_key(k != GDK_KEY_Escape && k != GDK_KEY_Back)) return TRUE;
     if ((k >= GDK_KEY_0 && k <= GDK_KEY_9) || (k >= GDK_KEY_KP_0 && k <= GDK_KEY_KP_9)) {
         int d = k >= GDK_KEY_KP_0 ? (int)(k - GDK_KEY_KP_0) : (int)(k - GDK_KEY_0);
         size_t n = strlen(ui.digits);
@@ -2474,6 +2494,7 @@ void app_pad(int b, gboolean rep)
         else if (kv) k->fn(NULL, kv, 0, 0, k->ud);
         return;
     }
+    if (!rep && (b == PAD_A || b == PAD_B) && sleep_key(b == PAD_A)) return;
     if (ui.nav) {
         guint kv = b == PAD_START ? GDK_KEY_Escape : pad_key(b);
         if (kv) { nav_key(kv); return; }
@@ -2653,6 +2674,14 @@ static void act_volumes(gpointer p)
     menu_popup_at(m, menu_x, menu_y);
 }
 
+static void act_sleep(gpointer p)
+{
+    (void)p;
+    GtkWidget *m = menu_new(ui.overlay);
+    sleep_menu_fill(m);
+    menu_popup_at(m, menu_x, menu_y);
+}
+
 /* Libellé avec « … » (ouvre un autre menu) ou « ✓ » (en service). */
 static void menu_add_fmt(GtkWidget *m, const char *fmt, const char *label, MenuFn fn)
 {
@@ -2685,6 +2714,9 @@ static void video_menu(double x, double y)
     menu_add_fmt(m, "%s…", T(S_btn_lang), act_lang);
     if (app.cur >= 0) menu_add(m, T(S_ctx_rec), act_rec, NULL, NULL);
     menu_add(m, T(S_btn_recs), act_recs, NULL, NULL);
+    char *sl = sleep_menu_label();
+    menu_add(m, sl, act_sleep, NULL, NULL);
+    g_free(sl);
     menu_add_fmt(m, "%s…", T(S_km_act_pip), act_pip);
     menu_add(m, T(side_shown() ? S_side_off : S_side_on), side_toggle, NULL, NULL);
     menu_add(m, T(S_btn_full), act_full, NULL, NULL);
@@ -2774,6 +2806,7 @@ static void on_btn(GtkButton *b, gpointer ud)
     case 11: settings_window_show(); break;
     case 12: app_show_keys(); break;
     case 13: side_toggle(NULL); break;
+    case 14: { GtkWidget *m = menu_new(ui.cbtn[14]); sleep_menu_fill(m); menu_popup(m); break; }
     }
 }
 
@@ -2785,7 +2818,7 @@ static GtkWidget *bar_button(const char *label, int id, const char *tip)
     if (tip) {
         const char *n = strchr(label, ' ');                /* « ⚙ Paramètres » → « Paramètres  (P) » */
         n = n && (guchar)label[0] >= 0x80 ? n + 1 : label;
-        char *t = id == 12 || id == 2 || id == 3 || id == 9 ? g_strdup(tip) : g_strdup_printf("%s  (%s)", n, tip);
+        char *t = id == 12 || id == 14 || id == 2 || id == 3 || id == 9 ? g_strdup(tip) : g_strdup_printf("%s  (%s)", n, tip);
         gtk_widget_set_tooltip_text(b, t);
         g_free(t);
     }
@@ -2988,6 +3021,7 @@ static void build_ui(void)
     gtk_box_append(GTK_BOX(ui.hud), ui.hud_next);
     gtk_widget_set_visible(ui.hud, FALSE);
     gtk_overlay_add_overlay(GTK_OVERLAY(ui.overlay), ui.hud);
+    sleep_init(ui.overlay);
 
     /* encart PIP */
     ui.pip_box = gtk_overlay_new();
@@ -3084,6 +3118,8 @@ static void build_ui(void)
     ui.btn_pip = bar_button(T(S_btn_pip), 7, "X");
     bar_button(T(S_btn_side), 13, "J");
     bar_button(T(S_btn_recs), 8, "E");
+    bar_button("☾", 14, T(S_sleep_tip));
+    app_sleep_button();
     ui.btn_mute = bar_button(T(S_btn_sound), 9, "M");
     ui.vol = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0, 150, 1);
     gtk_scale_set_draw_value(GTK_SCALE(ui.vol), FALSE);
@@ -3137,6 +3173,12 @@ static void really_quit(gpointer p)
     (void)p;
     rec_stop_all();
     g_application_quit(G_APPLICATION(app.gapp));   /* ferme aussi les autres fenêtres */
+}
+
+void app_quit(void)
+{
+    cfg_save();
+    really_quit(NULL);
 }
 
 static gboolean on_close(GtkWindow *w, gpointer ud)
@@ -3228,6 +3270,7 @@ static void on_shutdown(GApplication *ga, gpointer ud)
     sched_shutdown();
     if (app.vlc) { libvlc_release(app.vlc); app.vlc = NULL; }
     cfg_save();
+    sleep_power_off();
 }
 
 int main(int argc, char **argv)
