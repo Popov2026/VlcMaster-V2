@@ -92,6 +92,7 @@ static void RemoteKey(HWND root, WPARAM vk)
 static void RemoteBack(void)
 {
     HWND r = RemoteRoot();
+    if (SleepKey(VK_ESCAPE)) return;
     if (g_nav) NavClose();
     else if (r && r != g_main) RemoteKey(r, VK_ESCAPE);
     else if (g_full) SetFullscreen(0);
@@ -250,6 +251,7 @@ static void PadPress(int b, int rep)
     int menu = GetGUIThreadInfo(GetCurrentThreadId(), &gi) && (gi.flags & (GUI_INMENUMODE | GUI_POPUPMENUMODE));
     int closed = 0;
     if (!r) return;
+    if (!rep && (b == PAD_A || b == PAD_B) && SleepKey(b == PAD_A ? VK_RETURN : VK_ESCAPE)) return;   /* arrêt auto */
     unsigned id = 0; while (!((unsigned)b >> id & 1)) id++;
     id = KMID(KM_PAD, id);
     int ka = KmUser(id);

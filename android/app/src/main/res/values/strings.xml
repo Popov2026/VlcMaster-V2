@@ -160,6 +160,15 @@
     <string name="set_deint">Deinterlacing</string>
     <string name="set_aspect">Aspect ratio</string>
     <string name="set_guide">TV guide</string>
+    <string name="sleep_title">Sleep timer</string>
+    <string name="sleep_none">Off</string>
+    <string name="sleep_in">In %d minutes</string>
+    <string name="sleep_prog">At the end of the programme</string>
+    <string name="sleep_at">Sleep timer set for %s</string>
+    <string name="sleep_cancelled">Sleep timer off</string>
+    <string name="sleep_warn_close">HomeRun Player closing in %d s</string>
+    <string name="sleep_btn_more">+ 15 minutes</string>
+    <string name="sleep_btn_cancel">Cancel</string>
     <string name="set_thumbs">Programme thumbnails in the channel list</string>
     <string name="set_guide_help">Current programme under each channel (SiliconDust guide service)</string>
     <string name="set_rec_pre">Start recording early by (s)</string>

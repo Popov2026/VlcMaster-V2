@@ -5,6 +5,10 @@
 L'essentiel de chaque version de HomeRun Player ; le numéro mène aux notes complètes et aux fichiers.
 Sans autre précision, une nouveauté concerne Windows, Linux, macOS et Android (Windows seul jusqu'à la 3.7).
 
+## [3.25](https://github.com/Popov2026/VlcMaster-V2/releases/tag/v3.25) — 02/01/2027
+
+- **Arrêt auto (Windows, Linux, macOS, Android)** : bouton ☾ de la barre ou clic droit sur l'image, dans 15, 30, 45, 60 ou 90 minutes, ou à la fin de l'émission. Au choix : éteindre l'ordinateur, le mettre en veille ou fermer l'appli. Une minute avant, un message propose d'ajouter 15 minutes ou d'annuler. Un enregistrement en cours ou programmé n'est jamais coupé : l'arrêt attend la fin. Sous Android, une appli ne peut pas éteindre l'appareil : la lecture s'arrête et l'appli se ferme.
+
 ## [3.24.2](https://github.com/Popov2026/VlcMaster-V2/releases/tag/v3.24.2) — 02/01/2027
 
 - **Miniatures dans la liste des chaînes (Windows, Linux, macOS, Android)** : une image illustre l'émission en cours de chaque chaîne (guide HDHomeRun, ou guide XMLTV qui en donne ; à défaut, le logo de la chaîne). Une case des paramètres les masque.

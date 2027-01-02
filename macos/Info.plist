@@ -41,6 +41,8 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>HomeRun Player — VLCKit (LGPL 2.1)</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>HomeRun Player shuts down the Mac at the time you choose with the sleep timer.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>HomeRun Player reads the channels and the TV streams of your HDHomeRun tuner on the local network.</string>
 	<key>NSAppTransportSecurity</key>

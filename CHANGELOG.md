@@ -5,6 +5,10 @@
 The main changes in each HomeRun Player version; the number links to the full notes and the files.
 Unless stated otherwise, a change applies to Windows, Linux, macOS and Android (Windows only up to 3.7).
 
+## [3.25](https://github.com/Popov2026/VlcMaster-V2/releases/tag/v3.25) — 2027-01-02
+
+- **Sleep timer (Windows, Linux, macOS, Android)**: ☾ button in the bar or right-click on the picture, in 15, 30, 45, 60 or 90 minutes, or at the end of the programme. Choose between shutting down the computer, putting it to sleep or closing the app. One minute before, a message offers 15 more minutes or to cancel. A recording in progress or scheduled is never cut short: the timer waits for it to finish. On Android, an app cannot switch the device off: playback stops and the app closes.
+
 ## [3.24.2](https://github.com/Popov2026/VlcMaster-V2/releases/tag/v3.24.2) — 2027-01-02
 
 - **Thumbnails in the channel list (Windows, Linux, macOS, Android)**: a picture illustrates the programme now on air on each channel (HDHomeRun guide, or an XMLTV guide that provides them; otherwise the channel logo). A box in the settings hides them.

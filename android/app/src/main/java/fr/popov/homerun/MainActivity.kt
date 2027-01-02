@@ -1337,6 +1337,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnSide).setOnClickListener { toggleSide() }
         findViewById<Button>(R.id.btnRecs).setOnClickListener { startActivity(Intent(this, RecordingsActivity::class.java)) }
         findViewById<Button>(R.id.btnFull).setOnClickListener { hideUi() }
+        findViewById<Button>(R.id.btnSleep).setOnClickListener { sleepMenu() }
+        findViewById<Button>(R.id.sleepMore).setOnClickListener { sleepMore() }
+        findViewById<Button>(R.id.sleepCancel).setOnClickListener { sleepCancel() }
         findViewById<Button>(R.id.btnMore).setOnClickListener { videoMenu() }
         findViewById<Button>(R.id.btnSettings).setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         setupPipTouch()
@@ -1550,9 +1553,107 @@ class MainActivity : AppCompatActivity() {
         }
         add(getString(R.string.pip_title)) { pipMenu() }
         add(getString(if (sideOn) R.string.side_off else R.string.side_on)) { toggleSide() }
+        add(getString(R.string.sleep_title) + (if (sleepEnd > 0) "  (${hm(sleepEnd)})" else "") + "…") { sleepMenu() }
         add(getString(R.string.keys_title)) { showKeysHelp(this) }
         AlertDialog.Builder(this).setTitle(curCh?.label ?: getString(R.string.app_name))
             .setItems(labels.toTypedArray()) { _, w -> acts[w]() }.show()
+    }
+
+    // ------------------------------------------------------------------ arrêt auto   (↔ src/sleep.h)
+    // Une appli ne peut pas éteindre l'appareil : la lecture s'arrête et l'appli se ferme, l'écran n'est plus
+    // gardé allumé et l'appareil se met en veille selon ses propres réglages.  Les enregistrements continuent
+    // (RecordService).  Toujours désactivé au lancement.
+
+    private var sleepEnd = 0L                    // heure de l'arrêt (0 : désactivé)
+    private var sleepSel = 0                     // rang dans le menu (-1 : prolongé)
+    private var sleepLast = 0L
+    private var sleepTold = false                // avertissement donné par-dessus un autre écran de l'appli
+
+    private val sleepTick = object : Runnable {
+        override fun run() {
+            val now = nowEpoch()
+            val gap = now - sleepLast
+            sleepLast = now
+            if (sleepEnd == 0L) return
+            if (now >= sleepEnd && gap > 90) { sleepCancel(); return }       // l'appareil dormait à l'heure dite
+            if (now >= sleepEnd) { sleepOff(); stopPlayback(); stopPip(); finishAndRemoveTask(); return }
+            sleepButton()
+            if (sleepEnd - now <= 60) {
+                val s = getString(R.string.sleep_warn_close, (sleepEnd - now).toInt())
+                findViewById<TextView>(R.id.sleepText).text = s
+                if (!inSystemPip) findViewById<View>(R.id.sleepBox).visibility = View.VISIBLE
+                if (!sleepTold && !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+                    sleepTold = true
+                    android.widget.Toast.makeText(applicationContext, s, android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+            h.postDelayed(this, 1000)
+        }
+    }
+
+    private fun sleepButton() {
+        val n = (maxOf(0, sleepEnd - nowEpoch()) + 59) / 60
+        val t = if (sleepEnd > 0) "☾ $n" else "☾"
+        val b = findViewById<Button>(R.id.btnSleep)
+        if (b.text.toString() != t) b.text = t
+    }
+
+    private fun sleepOff() {
+        h.removeCallbacks(sleepTick)
+        sleepEnd = 0
+        sleepSel = 0
+        sleepTold = false
+        findViewById<View>(R.id.sleepBox).visibility = View.GONE
+        sleepButton()
+    }
+
+    private fun sleepCancel() {
+        if (sleepEnd == 0L) return
+        sleepOff()
+        flash(getString(R.string.sleep_cancelled))
+    }
+
+    private fun sleepAt(t: Long, sel: Int) {
+        sleepOff()
+        sleepEnd = t
+        sleepSel = sel
+        sleepLast = nowEpoch()
+        flash(getString(R.string.sleep_at, hm(t)))
+        h.post(sleepTick)
+    }
+
+    private fun sleepMore() = sleepAt(maxOf(sleepEnd, nowEpoch()) + 15 * 60, -1)
+
+    /** Pendant le message : OK ajoute 15 minutes, Retour annule. */
+    private fun sleepKey(e: KeyEvent): Boolean {
+        if (findViewById<View>(R.id.sleepBox).visibility != View.VISIBLE) return false
+        val ok = when (e.keyCode) {
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A -> true
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> false
+            else -> return false
+        }
+        // au relâchement : sinon celui-ci irait à l'écran en dessous une fois le message fermé
+        if (e.action == KeyEvent.ACTION_UP) { if (ok) sleepMore() else sleepCancel() }
+        return true
+    }
+
+    private fun sleepMenu() {
+        val mins = intArrayOf(15, 30, 45, 60, 90)
+        val end = curCh?.let { Guide.at(it)?.end }
+        val labels = ArrayList<String>()
+        labels += getString(R.string.sleep_none)
+        for (m in mins) labels += getString(R.string.sleep_in, m)
+        if (end != null) labels += getString(R.string.sleep_prog) + "  (" + hm(end) + ")"
+        AlertDialog.Builder(this).setTitle(getString(R.string.sleep_title))
+            .setSingleChoiceItems(labels.toTypedArray(), sleepSel) { d, w ->
+                when {
+                    w == 0 -> sleepCancel()
+                    w <= mins.size -> sleepAt(nowEpoch() + mins[w - 1] * 60L, w)
+                    end != null -> sleepAt(end, w)
+                }
+                d.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null).show()
     }
 
     /** Choix d'un réglage de Paramètres appliqué tout de suite. */
@@ -1645,6 +1746,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (sleepKey(event)) return true
         if (event.action == KeyEvent.ACTION_DOWN) {
             bumpUi()
             if (handleKey(event.keyCode, event) || regainFocus(event.keyCode)) return true

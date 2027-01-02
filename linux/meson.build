@@ -1,7 +1,7 @@
 # HomeRun Player — version Linux (GTK 4 + libVLC 3).
 #   meson setup build && meson compile -C build && meson test -C build
 project('homerun-player', 'c',
-  version : '3.24.2',
+  version : '3.25',
   meson_version : '>= 0.60',
   default_options : ['c_std=gnu11', 'warning_level=2', 'buildtype=release'])
 
@@ -25,7 +25,7 @@ executable('homerun-player',
   'src/main.c', 'src/video.c', 'src/net.c', 'src/config.c', 'src/i18n.c', 'src/ui.c',
   'src/tracks.c', 'src/guide_ui.c', 'src/rec.c', 'src/tuner_ui.c', 'src/settings_ui.c', 'src/update.c',
   'src/ac4.c', 'src/discover.c', 'src/timeshift.c', 'src/sched.c', 'src/splash.c', 'src/pad.c', 'src/keymap.c',
-  'src/logos.c',
+  'src/logos.c', 'src/sleep.c',
   link_with : core,
   dependencies : [gtk, vlc, curl],
   install : true)
