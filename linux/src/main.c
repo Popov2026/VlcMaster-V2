@@ -2696,30 +2696,45 @@ static void video_menu(double x, double y)
     menu_x = x;
     menu_y = y;
     menu_point(ui.overlay, x, y);
-    if (hr_debug) g_message("clic droit sur l'image, barre %s", gtk_widget_get_mapped(bar_sw) ? "affichée" : "masquée");
+    /* Pas de barre de commandes (réglage « Masquée » ou interface masquée) : le menu contient toutes ses fonctions ;
+       sinon, le menu court. */
+    gboolean all = cfg.bar_mode == 2 || ui.ui_hidden;
+    if (hr_debug) g_message("clic droit sur l'image, barre %s, menu %s", gtk_widget_get_mapped(bar_sw) ? "affichée" : "masquée", all ? "complet" : "court");
     GtkWidget *m = menu_new(ui.overlay);
-    if (ui.nvis) menu_add_fmt(m, "%s…", T(S_pip_change), act_channel);
-    menu_add(m, T(S_km_act_chdown), act_zap, GINT_TO_POINTER(-1), NULL);
-    menu_add(m, T(S_km_act_chup), act_zap, GINT_TO_POINTER(1), NULL);
-    menu_add_separator(m);
-    if (app.cur >= 0) menu_add(m, T(S_km_act_pause), act_pause, NULL, NULL);
-    if (ts_active() && (ts_paused() || ts_delay_ms() >= 1000)) menu_add(m, T(S_ts_back_live), act_live, NULL, NULL);
-    if (app.cur >= 0 && ui.playing && !app.live_paused) menu_add(m, T(S_menu_stop), act_stop, NULL, NULL);
-    menu_add_fmt(m, ui.muted ? "✓ %s" : "%s", T(S_km_act_mute), act_mute);
-    char *vl = TF(S_volume_pct, cfg.volume);
-    menu_add_fmt(m, "%s…", vl, act_volumes);
-    g_free(vl);
-    menu_add_separator(m);
-    menu_add(m, T(S_btn_guide), act_guide, NULL, NULL);
-    menu_add_fmt(m, "%s…", T(S_btn_lang), act_lang);
-    if (app.cur >= 0) menu_add(m, T(S_ctx_rec), act_rec, NULL, NULL);
-    menu_add(m, T(S_btn_recs), act_recs, NULL, NULL);
     char *sl = sleep_menu_label();
-    menu_add(m, sl, act_sleep, NULL, NULL);
+    if (all) {
+        if (ui.nvis) menu_add_fmt(m, "%s…", T(S_pip_change), act_channel);
+        menu_add(m, T(S_km_act_chdown), act_zap, GINT_TO_POINTER(-1), NULL);
+        menu_add(m, T(S_km_act_chup), act_zap, GINT_TO_POINTER(1), NULL);
+        menu_add_separator(m);
+        if (app.cur >= 0) menu_add(m, T(S_km_act_pause), act_pause, NULL, NULL);
+        if (ts_active() && (ts_paused() || ts_delay_ms() >= 1000)) menu_add(m, T(S_ts_back_live), act_live, NULL, NULL);
+        if (app.cur >= 0 && ui.playing && !app.live_paused) menu_add(m, T(S_menu_stop), act_stop, NULL, NULL);
+        menu_add_fmt(m, ui.muted ? "✓ %s" : "%s", T(S_km_act_mute), act_mute);
+        char *vl = TF(S_volume_pct, cfg.volume);
+        menu_add_fmt(m, "%s…", vl, act_volumes);
+        g_free(vl);
+        menu_add_separator(m);
+        menu_add(m, T(S_btn_guide), act_guide, NULL, NULL);
+        menu_add_fmt(m, "%s…", T(S_btn_lang), act_lang);
+        if (app.cur >= 0) menu_add(m, T(S_ctx_rec), act_rec, NULL, NULL);
+        menu_add(m, T(S_btn_recs), act_recs, NULL, NULL);
+        menu_add(m, sl, act_sleep, NULL, NULL);
+        menu_add_fmt(m, "%s…", T(S_km_act_pip), act_pip);
+        menu_add(m, T(side_shown() ? S_side_off : S_side_on), side_toggle, NULL, NULL);
+        menu_add(m, T(S_btn_full), act_full, NULL, NULL);
+    } else {
+        if (ts_active() && (ts_paused() || ts_delay_ms() >= 1000)) menu_add(m, T(S_ts_back_live), act_live, NULL, NULL);
+        menu_add(m, T(S_btn_guide), act_guide, NULL, NULL);
+        menu_add(m, T(S_btn_lang), act_lang, NULL, NULL);
+        if (app.cur >= 0) menu_add(m, T(S_ctx_rec), act_rec, NULL, NULL);
+        menu_add(m, sl, act_sleep, NULL, NULL);
+        menu_add(m, T(S_btn_pip), act_pip, NULL, NULL);
+        menu_add(m, T(side_shown() ? S_side_off : S_side_on), side_toggle, NULL, NULL);
+        menu_add(m, T(S_btn_full), act_full, NULL, NULL);
+        if (app.cur >= 0 && ui.playing && !app.live_paused) menu_add(m, T(S_menu_stop), act_stop, NULL, NULL);
+    }
     g_free(sl);
-    menu_add_fmt(m, "%s…", T(S_km_act_pip), act_pip);
-    menu_add(m, T(side_shown() ? S_side_off : S_side_on), side_toggle, NULL, NULL);
-    menu_add(m, T(S_btn_full), act_full, NULL, NULL);
     menu_add_separator(m);
     static const int ch[2][2] = { { S_set_aspect, A_aspect }, { S_set_deint, A_deint } };
     for (int i = 0; i < 2; i++) {
@@ -2742,9 +2757,9 @@ static void video_menu(double x, double y)
         g_free(l);
     }
     menu_add_separator(m);
-    menu_add(m, T(S_keys_title), act_keys, NULL, NULL);
+    if (all) menu_add(m, T(S_keys_title), act_keys, NULL, NULL);
     menu_add(m, T(S_about_title), act_about, NULL, NULL);
-    if (cfg.thin || cfg.bar_mode == 2) menu_add(m, T(S_quit), act_quit, NULL, NULL);      /* fenêtre sans barre de titre */
+    if (all) menu_add(m, T(S_quit), act_quit, NULL, NULL);      /* fenêtre sans barre de titre */
     menu_popup_at(m, x, y);
 }
 
