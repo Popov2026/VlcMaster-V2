@@ -231,7 +231,7 @@ void sleep_init(GtkWidget *overlay)
     gtk_widget_add_css_class(sl_box, "hud");
     gtk_widget_set_halign(sl_box, GTK_ALIGN_CENTER);
     gtk_widget_set_valign(sl_box, GTK_ALIGN_END);
-    gtk_widget_set_margin_bottom(sl_box, 90);
+    gtk_widget_set_margin_bottom(sl_box, 150);
     sl_lbl = gtk_label_new("");
     gtk_widget_add_css_class(sl_lbl, "prog");
     gtk_box_append(GTK_BOX(sl_box), sl_lbl);
