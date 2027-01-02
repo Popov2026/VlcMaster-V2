@@ -1071,34 +1071,43 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
             self?.backToLive()
         }
         m.autoenablesItems = false
-        let chg = NSMenuItem(title: L("pip_change"), action: nil, keyEquivalent: "")
-        chg.submenu = channelsMenu(checked: current) { [weak self] ch in self?.play(ch) }
-        chg.isEnabled = !channels.isEmpty
-        m.addItem(chg)
-        m.addItem(ClosureMenuItem(L("menu_prev") + "  (↑)") { [weak self] in self?.prevChannel() })
-        m.addItem(ClosureMenuItem(L("menu_next") + "  (↓)") { [weak self] in self?.nextChannel() })
-        m.addItem(.separator())
-        m.addItem(ClosureMenuItem(L("km_act_pause"), enabled: current != nil) { [weak self] in self?.togglePause() })
+        // Pas de barre de commandes (réglage « Masquée » ou interface masquée) : le menu contient toutes ses fonctions ;
+        // sinon, le menu court.
+        let all = Prefs.barMode == 2 || uiHidden
+        if all {
+            let chg = NSMenuItem(title: L("pip_change"), action: nil, keyEquivalent: "")
+            chg.submenu = channelsMenu(checked: current) { [weak self] ch in self?.play(ch) }
+            chg.isEnabled = !channels.isEmpty
+            m.addItem(chg)
+            m.addItem(ClosureMenuItem(L("menu_prev") + "  (↑)") { [weak self] in self?.prevChannel() })
+            m.addItem(ClosureMenuItem(L("menu_next") + "  (↓)") { [weak self] in self?.nextChannel() })
+            m.addItem(.separator())
+            m.addItem(ClosureMenuItem(L("km_act_pause"), enabled: current != nil) { [weak self] in self?.togglePause() })
+        }
         m.addItem(live)
         m.addItem(ClosureMenuItem(L("km_act_stop") + "  (X)", enabled: !stopped) { [weak self] in self?.stopPlayback() })
         m.addItem(ClosureMenuItem(L("km_act_last") + "  (⌫)", enabled: !previousURL.isEmpty) { [weak self] in self?.playLast() })
-        m.addItem(ClosureMenuItem(L("menu_mute") + "  (M)", checked: muted) { [weak self] in self?.toggleMute() })
-        let vol = NSMenuItem(title: L("volume_pct", volume), action: nil, keyEquivalent: "")
-        let vm = NSMenu()
-        for v in stride(from: 200, through: 0, by: -25) {
-            vm.addItem(ClosureMenuItem("\(v) %", checked: volume == v) { [weak self] in
-                guard let self = self else { return }
-                self.changeVolume(v - self.volume)
-            })
+        if all {
+            m.addItem(ClosureMenuItem(L("menu_mute") + "  (M)", checked: muted) { [weak self] in self?.toggleMute() })
+            let vol = NSMenuItem(title: L("volume_pct", volume), action: nil, keyEquivalent: "")
+            let vm = NSMenu()
+            for v in stride(from: 200, through: 0, by: -25) {
+                vm.addItem(ClosureMenuItem("\(v) %", checked: volume == v) { [weak self] in
+                    guard let self = self else { return }
+                    self.changeVolume(v - self.volume)
+                })
+            }
+            vol.submenu = vm
+            m.addItem(vol)
         }
-        vol.submenu = vm
-        m.addItem(vol)
         m.addItem(.separator())
-        m.addItem(ClosureMenuItem(L("btn_guide") + "  (G)") { [weak self] in self?.openGuide() })
-        let rec = NSMenuItem(title: L("km_act_record"), action: nil, keyEquivalent: "")
-        if let c = current { rec.submenu = recordMenu(for: c) } else { rec.isEnabled = false }
-        m.addItem(rec)
-        m.addItem(ClosureMenuItem(L("btn_recs") + "  (E)") { [weak self] in self?.openRecordings() })
+        if all {
+            m.addItem(ClosureMenuItem(L("btn_guide") + "  (G)") { [weak self] in self?.openGuide() })
+            let rec = NSMenuItem(title: L("km_act_record"), action: nil, keyEquivalent: "")
+            if let c = current { rec.submenu = recordMenu(for: c) } else { rec.isEnabled = false }
+            m.addItem(rec)
+            m.addItem(ClosureMenuItem(L("btn_recs") + "  (E)") { [weak self] in self?.openRecordings() })
+        }
         let slp = NSMenuItem(title: sleep.menuTitle, action: nil, keyEquivalent: "")
         slp.submenu = sleep.menu()
         slp.state = sleep.end > 0 ? .on : .off
@@ -1131,9 +1140,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTableV
         dei.submenu = dm
         m.addItem(dei)
         m.addItem(.separator())
-        let pm = NSMenuItem(title: L("pip_title"), action: nil, keyEquivalent: "")
-        pm.submenu = pipMenu()
-        m.addItem(pm)
+        if all {
+            let pm = NSMenuItem(title: L("pip_title"), action: nil, keyEquivalent: "")
+            pm.submenu = pipMenu()
+            m.addItem(pm)
+        } else {
+            m.addItem(ClosureMenuItem(L("btn_pip")) { [weak self] in self?.pipClicked() })
+        }
         m.addItem(ClosureMenuItem(L("side_on") + "  (J)", checked: sideOn) { [weak self] in self?.toggleSide() })
         m.addItem(ClosureMenuItem(L("btn_full")) { [weak self] in self?.toggleFullScreen() })
         let szi = NSMenuItem(title: L("size_menu"), action: nil, keyEquivalent: "")

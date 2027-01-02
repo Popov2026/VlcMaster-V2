@@ -43,7 +43,7 @@ Les fonctions et les textes reprennent la version Windows (`src/`) et la version
   ajustée le reste quand le format de l'image, la liste ou le cadre changent.  HUD (I) affiché 3 s à chaque chaîne, durée réglable (0 = jamais).
   En bordure fine, les bords de la fenêtre restent utilisables à la souris, glisser l'image la déplace, et la barre de
   commandes se masque (elle revient en approchant la souris du bas ; option ⚙ › Interface).  Fenêtre étroite : les
-  boutons de la barre passent en icônes.  Clic droit sur l'image : toutes les fonctions de la barre, format d'image et désentrelacement.
+  boutons de la barre passent en icônes.  Clic droit sur l'image : format d'image et désentrelacement, et toutes les fonctions de la barre quand elle est masquée.
   **Barre de commandes** au choix (⚙ › Interface) : automatique (masquée en plein écran, de retour près du bas de
   l'image), toujours visible, ou masquée (clic droit sur l'image, fenêtre en bordure fine).  Elle apparaît par-dessus
   l'image, qui ne bouge pas.
@@ -153,7 +153,7 @@ Les mêmes que sous Windows (`?` ou F1 les affiche) :
 | R · E | Enregistrer · fenêtre Enregistrements |
 | B | Bordure fine / fenêtre normale |
 | T | Taille prédéfinie suivante |
-| Clic droit sur l'image | Menu avec toutes les fonctions de la barre (chaînes, volume, pause, guide, enregistrement, langue, PIP, tailles, format d'image, paramètres…) |
+| Clic droit sur l'image | Menu (guide, enregistrement, langue, PIP, tailles, format d'image, arrêt auto, paramètres…) ; barre masquée, il contient en plus toutes les fonctions de la barre (chaînes, volume…) |
 | Clic droit sur une chaîne | Regarder / enregistrer / encart / renommer / masquer |
 | F2 · Alt+↑ / Alt+↓ | Dans ⚙ Paramètres › Chaînes : renommer · monter / descendre la chaîne choisie |
 

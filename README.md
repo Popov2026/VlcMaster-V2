@@ -206,7 +206,7 @@ au premier plan. Le détail par système est dans `linux/README.md`, `macos/READ
 | T | Taille prédéfinie suivante |
 | A | Premier plan / arrière-plan |
 | F1 | Liste des raccourcis |
-| Clic droit sur l'image | Menu avec toutes les fonctions de la barre (chaînes, volume, pause, guide, enregistrement, langue, PIP, tailles, format d'image, paramètres…) |
+| Clic droit sur l'image | Menu (guide, enregistrement, langue, PIP, tailles, format d'image, arrêt auto, paramètres…) ; barre masquée, il contient en plus toutes les fonctions de la barre (chaînes, volume…) |
 | Clic droit sur une chaîne | Regarder / renommer / masquer |
 
 ## 🎮 Télécommande USB et manette

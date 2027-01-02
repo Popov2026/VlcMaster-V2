@@ -82,7 +82,7 @@
 #define DEFAULT_PLAYLIST L"http://192.168.1.90/lineup.m3u"
 #endif
 #ifndef APP_VER                 /* version du player (comparée aux releases GitHub) */
-#define APP_VER  L"3.25"
+#define APP_VER  L"3.25.1"
 #endif
 #define INI_NAME L"HomeRunPlayer"
 #define REC_PADMAX 1800        /* marges d'enregistrement avant / après l'émission : 30 min au plus */
@@ -2521,9 +2521,12 @@ static LRESULT CALLBACK HudProc(HWND h, UINT msg, WPARAM w, LPARAM l)
 /* Menu du clic droit sur l'image : tout ce que fait la barre de commandes, qui peut être masquée. */
 static void ShowVideoMenu(int x, int y)
 {
+    /* Pas de barre de commandes (réglage « Masquée » ou interface masquée) : le menu contient toutes ses
+       fonctions ; sinon, le menu court. */
+    const int all = C.barMode == 2 || g_uiHidden;
     HMENU m = CreatePopupMenu(), a = CreatePopupMenu(), dm = CreatePopupMenu();
     PipSoundItems(m);                       /* PIP ouvert : choix de la source du son en premier */
-    {
+    if (all) {
         wchar_t t[300]; const Channel *c = g_cur >= 0 && g_cur < g_nch ? &g_ch[g_cur] : NULL;
         int n = swprintf(t, 64, L"%ls\t", TR(L"Changer de chaîne"));
         if (c) {                                /* à droite : la chaîne en cours, comme dans la barre */
@@ -2533,14 +2536,16 @@ static void ShowVideoMenu(int x, int y)
         }
         AppendMenuW(m, MF_POPUP | (g_nvis ? 0 : MF_GRAYED), (UINT_PTR)ChMenu(IDM_MAINCH0, g_cur), t);
     }
-    AppendMenuW(m, MF_STRING, IDC_PREV, TR(L"Chaîne précédente"));
-    AppendMenuW(m, MF_STRING, IDC_NEXT, TR(L"Chaîne suivante"));
-    AppendMenuW(m, MF_SEPARATOR, 0, NULL);
+    if (all) {
+        AppendMenuW(m, MF_STRING, IDC_PREV, TR(L"Chaîne précédente"));
+        AppendMenuW(m, MF_STRING, IDC_NEXT, TR(L"Chaîne suivante"));
+        AppendMenuW(m, MF_SEPARATOR, 0, NULL);
+    }
     AppendMenuW(m, MF_STRING | (g_paused ? MF_CHECKED : 0), IDC_PAUSE, TR(L"Pause\tEspace"));
     if (g_tsOn && (g_tsPauseAt || TsDelayMs() >= 1000)) AppendMenuW(m, MF_STRING, IDM_TSLIVE, TR(L"Retour au direct\tD"));
     AppendMenuW(m, MF_STRING, IDC_STOP, TR(L"Stop\tS"));
     AppendMenuW(m, MF_STRING | (C.muted ? MF_CHECKED : 0), IDC_MUTE, TR(L"Muet\tM"));
-    {
+    if (all) {
         HMENU vm = CreatePopupMenu(); wchar_t t[48];
         for (int i = 6; i >= 0; i--) {
             swprintf(t, 48, L"%d %%", i * 25);
@@ -2562,15 +2567,18 @@ static void ShowVideoMenu(int x, int y)
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING, IDM_GUIDE, TR(L"Guide TV…\tG"));
     AppendMenuW(m, MF_STRING | (HudCh() < 0 ? MF_GRAYED : 0), IDC_RECBTN, RecForCh(HudCh()) >= 0 ? TR(L"Arrêter l'enregistrement\tR") : TR(L"Enregistrer cette chaîne\tR"));
-    { HMENU rm = CreatePopupMenu(); RecMenuFill(rm); AppendMenuW(m, MF_POPUP | (GetMenuItemCount(rm) ? 0 : MF_GRAYED), (UINT_PTR)rm, TR(L"Durée et arrêt des enregistrements")); }
+    if (all) { HMENU rm = CreatePopupMenu(); RecMenuFill(rm); AppendMenuW(m, MF_POPUP | (GetMenuItemCount(rm) ? 0 : MF_GRAYED), (UINT_PTR)rm, TR(L"Durée et arrêt des enregistrements")); }
     AppendMenuW(m, MF_STRING, IDC_RECLIST, TR(L"Enregistrements…\tE"));
     SleepMenuAdd(m);
     { HMENU tm = CreatePopupMenu(); TracksMenuFill(tm); AppendMenuW(m, MF_POPUP, (UINT_PTR)tm, TR(L"Langue et sous-titres")); }
-    if (g_pipOn) { HMENU pm = CreatePopupMenu(); PipMenuFill(pm); AppendMenuW(m, MF_POPUP, (UINT_PTR)pm, TR(L"Image dans l'image (PIP)")); }
+    if (!all) {
+        AppendMenuW(m, MF_STRING | (g_pipOn ? MF_CHECKED : 0), IDM_PIPTOGGLE, TR(L"Image dans l'image (PIP)\tX"));
+    } else if (g_pipOn) { HMENU pm = CreatePopupMenu(); PipMenuFill(pm); AppendMenuW(m, MF_POPUP, (UINT_PTR)pm, TR(L"Image dans l'image (PIP)")); }
     else AppendMenuW(m, MF_STRING, IDM_PIPTOGGLE, TR(L"Image dans l'image (PIP)\tX"));
     AppendMenuW(m, MF_STRING | (SideOn() ? MF_CHECKED : 0), IDM_PIPSIDE, TR(L"Deux images côte à côte\tJ"));
+    if (!all && g_pipOn) AppendMenuW(m, MF_STRING | (g_fileMode ? MF_GRAYED : 0), IDM_PIPSWAP, TR(L"Inverser avec l'image principale\tW"));
     AppendMenuW(m, MF_STRING | (C.thin ? MF_CHECKED : 0), IDM_THIN, TR(L"Bordure fine\tB"));
-    AppendMenuW(m, MF_STRING | (C.topmost ? MF_CHECKED : 0), IDM_TOPMOST, TR(L"Toujours au premier plan"));
+    if (all) AppendMenuW(m, MF_STRING | (C.topmost ? MF_CHECKED : 0), IDM_TOPMOST, TR(L"Toujours au premier plan"));
     {
         HMENU sz = CreatePopupMenu();
         SizePreset ps[16]; int n = ParseSizes(ps, 16);

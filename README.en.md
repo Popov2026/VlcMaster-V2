@@ -207,7 +207,7 @@ each system are in `linux/README.en.md`, `macos/README.en.md` and `android/READM
 | T | Next preset size |
 | A | On top / behind |
 | F1 | List of shortcuts |
-| Right-click the picture | Menu with every function of the bar (channels, volume, pause, guide, recording, language, PiP, sizes, aspect ratio, settings…) |
+| Right-click the picture | Menu (guide, recording, language, PiP, sizes, aspect ratio, sleep timer, settings…); with the bar hidden, it also holds every function of the bar (channels, volume…) |
 | Right-click a channel | Watch / rename / hide |
 
 ## 🎮 USB remote and gamepad

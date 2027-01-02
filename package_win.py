@@ -1,6 +1,6 @@
 """Fabrique le zip Windows : HomeRunPlayer.exe, les README, la licence et ffmpeg AC-4 (dossier ffmpeg-ac4-3).
 
-    python package_win.py 3.25
+    python package_win.py 3.25.1
 
 ffmpeg-ac4-win64.zip (workflow ffmpeg-ac4.yml, pré-release ffmpeg-ac4-3) est gardé dans build/ffmpeg/ ;
 son empreinte SHA-256 est vérifiée avant d'entrer dans le zip.  Rien n'est exécuté.

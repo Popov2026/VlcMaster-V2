@@ -46,7 +46,7 @@ macOS 11 Big Sur ou plus récent, Mac Apple Silicon et Intel (appli universelle 
 - **Image** : molette = volume ; Espace = pause / lecture ; X ou ⌘. = arrêt (libère le tuner, Espace relance) ;
   ⌫ = dernière chaîne regardée ; I = incrustation (chaîne, programme, heure,
   résolution, volume) ; durée de l'incrustation au zapping et au volume réglable (⚙ › Interface, 0 = aucune) ;
-  clic droit = toutes les fonctions de la barre, format d'image, désentrelacement.
+  clic droit = format d'image, désentrelacement, PIP, arrêt auto… et toutes les fonctions de la barre quand elle est masquée.
 - **Langues** (L = menu, V = audio suivant, U = sous-titres suivants) : VF, VO (`qaa`), audiodescription
   (`qad`), sous-titres DVB ; le choix est mémorisé et réappliqué sur les autres chaînes.
 - **Enregistrement** (R) : copie du flux en `.ts` « AAAA-MM-JJ HHhMM - Chaîne - Émission.ts », jusqu'à la fin
